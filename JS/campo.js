@@ -41,6 +41,8 @@
   const horaDe = ms => ms ? new Date(ms).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
   const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const toast = (m, t = 'info') => { const f = window.mostrarToast || window.showToast; if (typeof f === 'function') f(m, t); };
+  // Proyecto cerrado: marcado a mano o con la fecha «hasta» ya pasada (el servicio terminó)
+  const esCerrado = p => !!p && (p.estado === 'CERRADO' || (!!p.hasta && String(p.hasta) < hoyStr()));
   const activo = e => e && String(e.activo == null ? 'SI' : e.activo).toUpperCase() !== 'NO' && e.activo !== false && String(e.estado || '').toUpperCase() !== 'INACTIVO';
 
   // ---------------------------------------------------------------- empleados y configuración
@@ -70,7 +72,7 @@
   }
   async function proyectosDeEncargado(id) {
     const snap = await db().collection(COL_P).where('encargado_id', '==', String(id)).get();
-    const ps = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(p => p.estado !== 'CERRADO');
+    const ps = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(p => !esCerrado(p));
     guardarCache(id, ps);
     return ps;
   }
@@ -179,9 +181,10 @@
     }
 
     function lista() {
-      const act = st.proyectos.filter(p => p.estado !== 'CERRADO'), cer = st.proyectos.filter(p => p.estado === 'CERRADO');
-      const tarjeta = p => `<button type="button" class="cp-tarjeta${p.estado === 'CERRADO' ? ' cp-cerrado' : ''}" data-abrir="${esc(p.id)}">
-        <div class="cp-tit"><i class="fas fa-helmet-safety"></i> ${esc(p.nombre)} ${p.estado === 'CERRADO' ? '<span class="cp-chip">Cerrado</span>' : ''}</div>
+      // Un solo listado: primero los vigentes y después los cerrados, que se ven opacos (cerrado a mano o con la fecha «hasta» ya pasada)
+      const act = st.proyectos.filter(p => !esCerrado(p)), cer = st.proyectos.filter(esCerrado);
+      const tarjeta = p => `<button type="button" class="cp-tarjeta${esCerrado(p) ? ' cp-cerrado' : ''}" data-abrir="${esc(p.id)}">
+        <div class="cp-tit"><i class="fas fa-helmet-safety"></i> ${esc(p.nombre)} ${esCerrado(p) ? '<span class="cp-chip">Cerrado</span>' : ''}</div>
         <div class="cp-sub">${esc(p.lugar || 'Sin lugar indicado')}</div>
         <div class="cp-meta"><span><i class="fas fa-calendar"></i> ${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</span>
           <span><i class="fas fa-user-tie"></i> ${esc(nombreCorto(p.encargado_nombre))} (${esc(p.encargado_id)})</span>
@@ -189,8 +192,8 @@
       cont.innerHTML = `<div class="cp-cab"><div><h3><i class="fas fa-helmet-safety"></i> Trabajo en campo por proyectos</h3>
           <p>Cada proyecto tiene un encargado designado por TTHH que confirma a la cuadrilla con fotografías (hora, fecha y ubicación automáticas).</p></div>
           ${st.puede ? '<button type="button" class="cp-btn cp-btn-pri" data-nuevo><i class="fas fa-plus"></i> Nuevo proyecto</button>' : ''}</div>
-        ${act.length ? `<div class="cp-grid">${act.map(tarjeta).join('')}</div>` : '<div class="cp-vacio">No hay proyectos de campo activos.</div>'}
-        ${cer.length ? `<details class="cp-cerrados"><summary>Proyectos cerrados (${cer.length})</summary><div class="cp-grid">${cer.map(tarjeta).join('')}</div></details>` : ''}`;
+        ${act.length ? '' : '<div class="cp-vacio">No hay proyectos de campo vigentes.</div>'}
+        ${(act.length || cer.length) ? `<div class="cp-grid">${[...act, ...cer].map(tarjeta).join('')}</div>` : ''}`;
       cont.querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => { st.abierto = b.dataset.abrir; st.fecha = hoyStr(); detalle(st.proyectos.find(p => p.id === st.abierto)); });
       const n = cont.querySelector('[data-nuevo]'); if (n) n.onclick = () => editor(null);
     }
@@ -208,7 +211,7 @@
       }).join('');
       const marcaron = (p.cuadrilla || []).filter(c => entradaDe(marcas[c.id])).length;
       cont.innerHTML = `<div class="cp-cab"><div><button type="button" class="cp-btn" data-volver><i class="fas fa-arrow-left"></i> Proyectos</button>
-          <h3><i class="fas fa-helmet-safety"></i> ${esc(p.nombre)} ${p.estado === 'CERRADO' ? '<span class="cp-chip">Cerrado</span>' : ''}</h3>
+          <h3><i class="fas fa-helmet-safety"></i> ${esc(p.nombre)} ${esCerrado(p) ? '<span class="cp-chip">Cerrado</span>' : ''}</h3>
           <p>${esc(p.lugar || '')} · Encargado: <b>${esc(nombreCorto(p.encargado_nombre))}</b> (${esc(p.encargado_id)}) · ${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</p></div>
           <div class="cp-acc"><input type="date" class="cp-input" value="${esc(st.fecha)}" data-fecha>
             ${st.puede ? '<button type="button" class="cp-btn" data-editar><i class="fas fa-pen"></i> Editar</button>' : ''}
