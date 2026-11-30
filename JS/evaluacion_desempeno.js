@@ -2031,6 +2031,109 @@
       if (v === original) delete c[k];
       if (Object.keys(c).length) st.cambios.set(String(id), c); else st.cambios.delete(String(id));
     };
+    // ---- Exportar / importar la asignación (Excel). Importar no guarda: deja los cambios pendientes para revisarlos y pulsar «Guardar cambios».
+    const COLS_ASIG = ['ID', 'Colaborador', 'Unidad', 'Área', 'Cargo', 'Rol de evaluación', 'ID evaluador', 'Evaluador (jefe inmediato)', 'Fecha de ingreso'];
+    const hojaXlsx = async () => {
+      if (window.asegurarXLSX) return window.asegurarXLSX();
+      if (window.XLSX) return window.XLSX;
+      throw new Error('No se pudo cargar la librería de Excel.');
+    };
+    const exportar = async () => {
+      try {
+        const X = await hojaXlsx();
+        const emps = lista();
+        const porId = new Map(emps.map(e => [String(e.id), e]));
+        const filas = emps.map(e => {
+          const evid = String(valor(e, 'evaluador_id') || '');
+          const ev = porId.get(evid);
+          return [String(e.id), e.nombre || '', unidadDe(e), areaDe(e), e.cargo || '', valor(e, 'evaluacion_rol'), evid, ev ? ev.nombre || '' : '', valor(e, 'fecha_ingreso')];
+        });
+        const ws = X.utils.aoa_to_sheet([COLS_ASIG, ...filas]);
+        ws['!cols'] = [8, 38, 22, 24, 22, 24, 12, 38, 16].map(wch => ({ wch }));
+        const ayuda = X.utils.aoa_to_sheet([
+          ['Cómo importar este archivo'],
+          ['Edita solo estas columnas: «Rol de evaluación», «ID evaluador» y «Fecha de ingreso». Las demás son de referencia.'],
+          ['Cada fila se une por «ID». Una celda vacía no cambia nada.'],
+          ['Rol de evaluación: EVALUADO, EVALUADOR, EVALUADOR Y EVALUADO o NO APLICA.'],
+          ['ID evaluador: el ID de un colaborador cuyo rol sea EVALUADOR o EVALUADOR Y EVALUADO. Si no hay ID, se usa el nombre de «Evaluador (jefe inmediato)».'],
+          ['Fecha de ingreso: AAAA-MM-DD o DD/MM/AAAA.'],
+          ['Al importar, los cambios quedan pendientes: revísalos en la tabla y pulsa «Guardar cambios».']
+        ]);
+        ayuda['!cols'] = [{ wch: 120 }];
+        const wb = X.utils.book_new();
+        X.utils.book_append_sheet(wb, ws, 'Evaluadores y evaluados');
+        X.utils.book_append_sheet(wb, ayuda, 'Instrucciones');
+        X.writeFile(wb, `Evaluadores_y_evaluados_${hoyLocal()}.xlsx`);
+      } catch (e) { toast(e.message || 'No se pudo exportar.', 'error'); }
+    };
+    const informeImportacionHtml = r => `<div class="ev-aviso ${r.errores.length ? 'ev-aviso-fb' : 'ev-aviso-recibida'}" style="flex-wrap:wrap">
+      <i class="fas ${r.errores.length ? 'fa-exclamation-triangle' : 'fa-check-circle'}"></i>
+      <span><strong>Importación de «${esc(r.archivo)}»:</strong> ${r.aplicados} colaborador(es) con cambios pendientes, ${r.sinCambio} sin cambios${r.errores.length ? `, ${r.errores.length} fila(s) con problema` : ''}. Revisa la tabla y pulsa «Guardar cambios».
+      ${r.errores.length ? `<ul class="ev-small" style="margin:6px 0 0 18px">${r.errores.slice(0, 15).map(x => `<li>${esc(x)}</li>`).join('')}${r.errores.length > 15 ? `<li>… y ${r.errores.length - 15} más</li>` : ''}</ul>` : ''}</span>
+      <button class="ev-link ev-small" data-a="cerrar-informe">Cerrar</button></div>`;
+    const importar = async archivo => {
+      try {
+        const X = await hojaXlsx();
+        const libro = X.read(await archivo.arrayBuffer(), { type: 'array' });
+        const hoja = libro.Sheets[libro.SheetNames[0]];
+        const crudas = X.utils.sheet_to_json(hoja, { defval: '', raw: false });
+        const norm = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+        const emps = lista();
+        const porId = new Map(emps.map(e => [String(e.id), e]));
+        const porNombre = new Map();
+        emps.forEach(e => { const k = norm(e.nombre); porNombre.set(k, porNombre.has(k) ? null : e); });   // null = nombre repetido
+        const errores = [], tocados = new Set(), conError = new Set();
+        const falla = (id, m) => { conError.add(id); errores.push(m); };
+        const filas = crudas.map((f, i) => {
+          const g = {};
+          Object.keys(f).forEach(k => { g[norm(k)] = String(f[k] == null ? '' : f[k]).trim(); });
+          return { n: i + 2, g };
+        }).filter(x => x.g['id']);
+        if (!filas.length) throw new Error('El archivo no tiene filas con ID. Usa el Excel que genera «Exportar».');
+        const poner = (emp, k, v) => { if (valor(emp, k) !== v) { cambiar(emp.id, k, v); tocados.add(String(emp.id)); } };
+        // 1.ª pasada: roles y fechas (los evaluadores se validan con el rol ya importado)
+        filas.forEach(({ n, g }) => {
+          const emp = porId.get(g['id']);
+          if (!emp) { falla(g['id'], `Fila ${n}: el ID ${g['id']} no existe o está inactivo.`); return; }
+          const rol = (g['rol de evaluacion'] || '').toUpperCase();
+          if (rol) {
+            if (!ROLES.includes(rol)) falla(g['id'], `Fila ${n} (${g['id']}): rol «${g['rol de evaluacion']}» no válido.`);
+            else { poner(emp, 'evaluacion_rol', rol); if (!rolEsEvaluado(rol)) poner(emp, 'evaluador_id', ''); }
+          }
+          const fi = g['fecha de ingreso'];
+          if (fi) {
+            const nf = normFecha(fi);
+            if (!nf || nf > hoyLocal()) falla(g['id'], `Fila ${n} (${g['id']}): fecha de ingreso «${fi}» no válida.`);
+            else poner(emp, 'fecha_ingreso', nf);
+          }
+        });
+        // 2.ª pasada: evaluadores
+        filas.forEach(({ n, g }) => {
+          const emp = porId.get(g['id']);
+          if (!emp) return;
+          let ev = null;
+          const evid = g['id evaluador'];
+          const evNombre = g['evaluador jefe inmediato'];
+          if (evid) {
+            ev = porId.get(evid);
+            if (!ev) { falla(g['id'], `Fila ${n} (${g['id']}): el ID de evaluador ${evid} no existe.`); return; }
+          } else if (evNombre && norm(evNombre) !== 'sin evaluador') {
+            ev = porNombre.get(norm(evNombre));
+            if (ev === undefined) { falla(g['id'], `Fila ${n} (${g['id']}): no encuentro al evaluador «${evNombre}».`); return; }
+            if (ev === null) { falla(g['id'], `Fila ${n} (${g['id']}): el nombre «${evNombre}» está repetido; usa «ID evaluador».`); return; }
+          }
+          if (!ev) return;
+          if (String(ev.id) === String(emp.id)) { falla(g['id'], `Fila ${n} (${g['id']}): nadie puede evaluarse a sí mismo.`); return; }
+          if (!valor(ev, 'evaluacion_rol').includes('EVALUADOR')) { falla(g['id'], `Fila ${n} (${g['id']}): ${ev.nombre} (${ev.id}) no tiene rol de evaluador.`); return; }
+          if (!rolEsEvaluado(valor(emp, 'evaluacion_rol'))) { falla(g['id'], `Fila ${n} (${g['id']}): con rol ${valor(emp, 'evaluacion_rol')} no se asigna evaluador.`); return; }
+          poner(emp, 'evaluador_id', String(ev.id));
+        });
+        const validos = new Set(filas.map(x => x.g['id']).filter(id => porId.has(id)));
+        st.informe = { archivo: archivo.name, aplicados: tocados.size, sinCambio: [...validos].filter(id => !tocados.has(id) && !conError.has(id)).length, errores };
+        pintarA();
+        toast(`${tocados.size} colaborador(es) con cambios pendientes${errores.length ? `; ${errores.length} fila(s) con problema` : ''}. Revisa y guarda.`, errores.length ? 'warning' : 'success');
+      } catch (e) { toast(e.message || 'No se pudo leer el archivo.', 'error'); }
+    };
     const pintarA = () => {
       const emps = lista();
       registrarAreas(emps);
@@ -2048,12 +2151,16 @@
       cont.innerHTML = `<div class="ev-root"><div class="ev-card">
         <p class="ev-muted">Define el status de cada colaborador y su jefe inmediato (evaluador). <strong>EVALUADOR</strong> califica a su equipo; <strong>EVALUADO</strong> recibe evaluaciones; un jefe puede ser ambas. La fecha de ingreso decide si corresponde el seguimiento Día 75 o la evaluación mensual.</p>
         ${sinStatus ? `<div class="ev-aviso"><i class="fas fa-info-circle"></i> ${sinStatus} colaborador(es) aún no tienen status guardado; se muestra el sugerido (supervisores: EVALUADOR Y EVALUADO, resto: EVALUADO). <button class="ev-btn ev-btn-sm" data-a="defaults">Aplicar a todos</button></div>` : ''}
+        ${st.informe ? informeImportacionHtml(st.informe) : ''}
         <div class="ev-filtros">
           <input type="search" data-a="q" placeholder="Buscar colaborador" value="${esc(st.q)}">
           ${unidades.length ? `<select class="ev-select" data-a="unidad">${opcionesSelect(unidades, st.unidad, 'Todas las unidades')}</select>` : ''}
           <select class="ev-select" data-a="area">${opcionesSelect(areas, st.area, 'Todas las áreas')}</select>
           <label class="ev-check"><input type="checkbox" data-a="solosin" ${st.soloSin ? 'checked' : ''}> Sin evaluador (${sinEval})</label>
-          <button class="ev-btn ev-btn-primary ev-ml-auto" data-a="guardar" ${!nCambios || st.guardando ? 'disabled' : ''}>${st.guardando ? '<i class="fas fa-spinner fa-spin"></i> Guardando…' : `<i class="fas fa-save"></i> Guardar cambios${nCambios ? ` (${nCambios})` : ''}`}</button>
+          <button class="ev-btn ev-ml-auto" data-a="exportar" title="Descargar el listado en Excel"><i class="fas fa-file-export"></i> Exportar</button>
+          <button class="ev-btn" data-a="importar" title="Cargar un Excel con roles, evaluadores y fechas de ingreso"><i class="fas fa-file-import"></i> Importar</button>
+          <input type="file" data-a="importar-archivo" accept=".xlsx,.xls,.csv" hidden>
+          <button class="ev-btn ev-btn-primary" data-a="guardar" ${!nCambios || st.guardando ? 'disabled' : ''}>${st.guardando ? '<i class="fas fa-spinner fa-spin"></i> Guardando…' : `<i class="fas fa-save"></i> Guardar cambios${nCambios ? ` (${nCambios})` : ''}`}</button>
         </div>
         <div class="ev-tabla-wrap"><table class="ev-tabla ev-tabla-asig">
           <thead><tr><th>Colaborador</th><th>Status</th><th>Evaluador (jefe inmediato)</th><th>Fecha de ingreso</th></tr></thead>
@@ -2093,6 +2200,7 @@
       else if (a === 'unidad') { st.unidad = el.value; st.area = ''; }
       else if (a === 'area') st.area = el.value;
       else if (a === 'solosin') st.soloSin = el.checked;
+      else if (a === 'importar-archivo') { const f = el.files && el.files[0]; el.value = ''; if (f) importar(f); return; }
       else return;
       pintarA();
     });
@@ -2105,6 +2213,9 @@
     cont.addEventListener('click', async ev => {
       const b = ev.target.closest('[data-a]');
       if (!b) return;
+      if (b.dataset.a === 'cerrar-informe') { st.informe = null; pintarA(); return; }
+      if (b.dataset.a === 'exportar') { exportar(); return; }
+      if (b.dataset.a === 'importar') { const i = cont.querySelector('[data-a="importar-archivo"]'); if (i) i.click(); return; }
       if (b.dataset.a === 'defaults') {
         lista().forEach(e => { if (!e.evaluacion_rol) cambiar(e.id, 'evaluacion_rol', rolDe(e)); });
         pintarA();
