@@ -17,6 +17,11 @@
  * ficha (al menos un apellido y un nombre que coincidan), se añade y queda marcada «por nota» (por_nota_ids).
  * Quien no tiene ficha se anota en sin_ficha (no entra a la cuadrilla: va por ID de empleado).
  *
+ * Tipo de cada persona (casco en el panel): el rol «Ingeniero» del requerimiento de Odoo, o estar nombrado en una nota
+ * que habla de ingeniería, la marca como ingeniero en tipos[id] (el resto son operadores). tipos_odoo guarda lo último que
+ * dijo Odoo: solo se añade a tipos lo que Odoo marca NUEVO y solo se quita lo que Odoo dejó de marcar, así lo que TTHH
+ * cambia a mano en el editor se respeta.
+ *
  * Datos que escribe en cada proyecto: odoo_mov_id, ov, os, cliente, estado_odoo, notas_odoo, cuadrilla_odoo_ids,
  * por_nota_ids, sin_ficha, odoo_nombre/odoo_lugar/odoo_desde/odoo_hasta (último valor de Odoo, para la comparación),
  * origen = 'odoo', odoo_sync_en. Y configuracion/campo_odoo { ultima_ejecucion, resumen, errores } con el estado.
@@ -219,6 +224,11 @@ function planificarServicioCampo_(svc, doc, contexto) {
   var odooTodos = odooIds.concat(porNota);
   // listas guardadas siempre ordenadas: si Odoo cambia el orden de las personas no se escribe nada
   var odooOrden = odooTodos.slice().sort(), porNotaOrden = porNota.slice().sort();
+  // ingenieros según Odoo: rol «Ingeniero» en el requerimiento, o nombrados en una nota que habla de ingeniería
+  var ingOdoo = [];
+  svc.personas.forEach(function (p) { if (/ingenier/i.test(p.rol || '')) { var f = buscarFichaCampo_(p.nombre, fichas); if (f) ingOdoo.push(f.id); } });
+  if (/ingenier/i.test(svc.notas || '')) porNota.forEach(function (id) { ingOdoo.push(id); });
+  ingOdoo = unicosCampo_(ingOdoo).sort();
   sinFicha = unicosCampo_(sinFicha).sort();
 
   var cerrado = CO_CERRADOS_ODOO.indexOf(svc.estadoOdoo) >= 0 || (svc.hasta && svc.hasta < hoy);
@@ -237,6 +247,7 @@ function planificarServicioCampo_(svc, doc, contexto) {
       encargado_id: '', encargado_nombre: '',
       cuadrilla: odooTodos.map(function (id) { return { id: id, nombre: porId[id].nombre }; }), cuadrilla_ids: odooTodos,
       cuadrilla_odoo_ids: odooOrden, por_nota_ids: porNotaOrden, sin_ficha: sinFicha,
+      tipos: ingOdoo.reduce(function (o, id) { o[id] = 'ingeniero'; return o; }, {}), tipos_odoo: ingOdoo,
       odoo_mov_id: svc.movId, ov: svc.ov, os: svc.os, cliente: svc.cliente, estado_odoo: svc.estadoOdoo, notas_odoo: svc.notas, origen: 'odoo',
       odoo_nombre: nombre, odoo_lugar: lugar, odoo_desde: svc.desde, odoo_hasta: svc.hasta,
       creado_por: 'odoo_sync', creado_en: new Date().toISOString()
@@ -271,6 +282,17 @@ function planificarServicioCampo_(svc, doc, contexto) {
   }
   cambiar('cuadrilla_odoo_ids', odooOrden);
   cambiar('por_nota_ids', porNotaOrden);
+  var prevIng = doc.tipos_odoo;                  // undefined: aún no se guardaba lo que dice Odoo (primera vez)
+  if (prevIng === undefined) {
+    c.tipos_odoo = ingOdoo;                       // se adopta sin tocar los tipos que ya hay
+  } else {
+    var tipos = {}, hay = false;
+    Object.keys(doc.tipos || {}).forEach(function (k) { tipos[k] = doc.tipos[k]; });
+    ingOdoo.forEach(function (id) { if (prevIng.indexOf(id) < 0 && tipos[id] !== 'ingeniero') { tipos[id] = 'ingeniero'; hay = true; } });
+    prevIng.forEach(function (id) { if (ingOdoo.indexOf(id) < 0 && tipos[id] === 'ingeniero') { delete tipos[id]; hay = true; } });
+    if (hay) c.tipos = tipos;
+    if (!igualCampo_(prevIng, ingOdoo)) c.tipos_odoo = ingOdoo;
+  }
   cambiar('sin_ficha', sinFicha);
   cambiar('estado_odoo', svc.estadoOdoo);
   cambiar('notas_odoo', svc.notas);
