@@ -450,11 +450,31 @@
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') intento(); });
   }
 
+  // Mensaje fijo para quien trabaja en campo: no hace falta internet para tomar ni guardar la foto
+  function tarjetaSinInternet(nFotos, hayConfirmacion, hayFallo) {
+    const conInternet = navigator.onLine;
+    const pendiente = nFotos || hayConfirmacion
+      ? `<i class="fas fa-cloud-arrow-up"></i> Guardado en tu teléfono, esperando señal: <b>${[nFotos ? nFotos + ' foto(s)' : '', hayConfirmacion ? 'la confirmación del día' : ''].filter(Boolean).join(' y ')}</b>. Se enviará solo.`
+      : '<i class="fas fa-circle-check"></i> Todo lo que hiciste ya está enviado.';
+    return `<div class="cp-offline${conInternet ? '' : ' cp-offline-sin'}">
+      <div class="cp-off-tit"><i class="fas ${conInternet ? 'fa-mobile-screen-button' : 'fa-signal'}"></i> ${conInternet ? 'No necesitas internet para tomar tu foto' : 'Estás sin internet: puedes trabajar igual'}</div>
+      <ol class="cp-off-pasos">
+        <li><b>Toma la foto y pulsa «Guardar»</b> aunque no haya señal. Queda guardada en tu teléfono con la fecha, la hora y tu ubicación (el GPS no usa internet).</li>
+        <li><b>Se envía sola</b> cuando abras la app con señal, con datos o Wi‑Fi. No tienes que hacer nada más.</li>
+        <li>Mientras no se envíe, <b>no borres los datos de la app ni la desinstales</b>.</li>
+      </ol>
+      <p class="cp-off-estado${hayFallo ? ' cp-mal' : ''}">${hayFallo ? '<i class="fas fa-triangle-exclamation"></i> Un envío no se pudo completar: avisa a Sistemas.' : pendiente}</p>
+      <p class="cp-peq">Antes de salir a campo, abre esta pantalla una vez con internet: así tu proyecto queda guardado en el teléfono.</p>
+    </div>`;
+  }
+
+  const etiquetaGuardar = () => navigator.onLine ? 'Guardar' : 'Guardar en el teléfono';
+
   function fotoPendienteHtml(it) {
     return `<figure class="cp-foto cp-foto-pend">
       <img src="${esc(it.foto)}" alt="Foto pendiente de envío" data-cp-ampliar>
       <figcaption><b>${esc(horaDe(msDe(it.ts_cliente)))}</b>
-        ${it.fallida ? '<span class="cp-mal">No se pudo enviar: avisa a Sistemas</span>' : '<span class="cp-chip"><i class="fas fa-cloud-arrow-up"></i> Pendiente de envío</span>'}
+        ${it.fallida ? '<span class="cp-mal">No se pudo enviar: avisa a Sistemas</span>' : '<span class="cp-chip"><i class="fas fa-cloud-arrow-up"></i> Guardada en tu teléfono · se enviará sola</span>'}
         ${it.descripcion ? `<span class="cp-desc-txt">${esc(it.descripcion)}</span>` : ''}</figcaption></figure>`;
   }
 
@@ -494,8 +514,7 @@
       const fuera = fecha < p.desde || fecha > p.hasta;
       cont.innerHTML = `<div class="cp-cab"><div>${conVolver ? '<button type="button" class="cp-btn" data-volver><i class="fas fa-arrow-left"></i></button>' : ''}
           <h3><i class="fas fa-helmet-safety"></i> ${esc(p.nombre)}</h3><p>${esc(p.lugar || '')} · ${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</p></div></div>
-        ${navigator.onLine ? '' : '<div class="cp-aviso"><i class="fas fa-wifi"></i> Sin conexión: puedes tomar fotos y confirmar igual. Se enviarán solas cuando haya señal.</div>'}
-        ${pend.length ? `<div class="cp-aviso"><i class="fas fa-cloud-arrow-up"></i> ${pend.length} pendiente(s) de envío. Se subirán solas al abrir la app con señal.</div>` : ''}
+        ${tarjetaSinInternet(pFotos.length, !!pDia, pend.some(i => i.fallida))}
         ${fuera ? `<div class="cp-aviso">Hoy está fuera de las fechas del proyecto (${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}): no se pueden tomar fotografías ni confirmar el día. Si las fechas están mal, pide a TTHH que las corrija.</div>` : ''}
         <h4 class="cp-h4">1. Fotografías del proyecto y del personal trabajando <span class="cp-peq">(${total} hoy)</span></h4>
         <button type="button" class="cp-btn cp-btn-pri cp-btn-grande" data-foto><i class="fas fa-camera"></i> Tomar fotografía</button>
@@ -519,7 +538,7 @@
         catch (e) { this.disabled = false; return toast('No se pudo guardar la confirmación: ' + (e.message || e), 'error'); }
         await sincronizarPendientes().catch(() => { });
         const sigue = (await colaTodos()).some(i => i.idLocal === idLocal);
-        toast(sigue ? 'Confirmación guardada: se enviará sola cuando haya señal' : 'Día confirmado', sigue ? 'info' : 'success');
+        toast(sigue ? 'Confirmación guardada en tu teléfono. Se enviará sola cuando tengas señal; no tienes que hacer nada más.' : 'Día confirmado', sigue ? 'info' : 'success');
         proyecto(p, conVolver);
       };
     }
@@ -529,7 +548,10 @@
       const ov = document.createElement('div');
       ov.className = 'cp-camara';
       ov.innerHTML = `<video playsinline autoplay muted></video><canvas hidden></canvas>
-        <div class="cp-cam-info" id="cpGps">Buscando ubicación…</div>
+        <div class="cp-cam-info" id="cpGps">Buscando ubicación… el GPS funciona sin internet; al aire libre es más rápido</div>
+        <div class="cp-cam-nota"><i class="fas ${navigator.onLine ? 'fa-mobile-screen-button' : 'fa-signal'}"></i> ${navigator.onLine
+          ? 'No necesitas internet: la foto se guarda en tu teléfono y se envía sola.'
+          : 'Estás sin internet y no pasa nada: la foto se guarda en tu teléfono y se envía sola cuando tengas señal.'}</div>
         <input class="cp-input cp-cam-desc" id="cpDesc" maxlength="140" placeholder="Descripción de la foto (opcional)" hidden>
         <div class="cp-cam-bar"><button type="button" class="cp-btn" data-cerrar>Cancelar</button>
           <button type="button" class="cp-disparo" data-disparar aria-label="Capturar" disabled></button>
@@ -568,7 +590,8 @@
         ov._cap = { gps: Object.assign({}, gps), ts_cliente: ahora.toISOString() };
         v.hidden = true; cv.hidden = false; desc.hidden = false;
         ov.querySelector('[data-disparar]').hidden = true; ov.querySelector('[data-cerrar]').hidden = true;
-        ov.querySelector('[data-usar]').hidden = false; ov.querySelector('[data-repetir]').hidden = false;
+        const bUsar = ov.querySelector('[data-usar]');
+        bUsar.textContent = etiquetaGuardar(); bUsar.hidden = false; ov.querySelector('[data-repetir]').hidden = false;
       };
       ov.querySelector('[data-repetir]').onclick = () => {
         jpeg = null; cv.hidden = true; v.hidden = false; desc.hidden = true; desc.value = '';
@@ -584,11 +607,11 @@
           // Primero en el teléfono (a prueba de falta de señal); luego se intenta enviar de inmediato
           await colaPoner({ idLocal, tipo: 'foto', empId: String(emp.id), proyectoId: p.id, fecha, foto: jpeg, lat: c.gps.lat, lng: c.gps.lng,
             precision: Math.round(c.gps.precision), descripcion: desc.value.trim(), ts_cliente: c.ts_cliente, creado: Date.now(), sinRed: !navigator.onLine });
-        } catch (e) { this.disabled = false; this.textContent = 'Guardar'; return toast('No se pudo guardar la foto en el teléfono: ' + (e.message || e), 'error'); }
+        } catch (e) { this.disabled = false; this.textContent = etiquetaGuardar(); return toast('No se pudo guardar la foto en el teléfono: ' + (e.message || e), 'error'); }
         cerrar();
         await sincronizarPendientes().catch(() => { });
         const sigue = (await colaTodos()).some(i => i.idLocal === idLocal);
-        toast(sigue ? 'Fotografía guardada: se enviará sola cuando haya señal' : 'Fotografía enviada', sigue ? 'info' : 'success');
+        toast(sigue ? 'Foto guardada en tu teléfono. Se enviará sola cuando tengas señal; no tienes que hacer nada más.' : 'Fotografía enviada', sigue ? 'info' : 'success');
         alTerminar();
       };
     }

@@ -77,3 +77,12 @@
 /* Proyectos que vienen de Odoo */
 .cp-chip-ambar { background: #fde68a; color: #92400e; }
 .cp-chip-odoo { background: #e0e7ff; color: #3730a3; }
+/* Mensaje «no necesitas internet» para quien trabaja en campo */
+.cp-offline { background: #ecfdf5; border: 1px solid #86efac; border-radius: 14px; padding: 12px 14px; margin: 0 0 12px; }
+.cp-offline.cp-offline-sin { background: #fffbeb; border-color: #fcd34d; }
+.cp-off-tit { font-weight: 800; font-size: 14px; color: #166534; margin-bottom: 6px; }
+.cp-offline-sin .cp-off-tit { color: #92400e; }
+.cp-off-pasos { margin: 0 0 8px; padding-left: 20px; font-size: 13px; line-height: 1.45; color: #1f2937; display: flex; flex-direction: column; gap: 5px; }
+.cp-off-estado { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: #166534; }
+.cp-offline-sin .cp-off-estado { color: #92400e; }
+.cp-cam-nota { position: absolute; top: 58px; left: 10px; right: 10px; background: rgba(22,101,52,.85); color: #fff; font-size: 12px; line-height: 1.35; padding: 6px 10px; border-radius: 8px; }
