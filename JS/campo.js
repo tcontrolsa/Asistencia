@@ -63,6 +63,8 @@
     return `<span class="cp-av cp-av-${tam || 'm'}" style="--av:${colorAv(id)}" title="${esc(nombreCorto(nombre))}"><b>${esc(iniciales(nombre))}</b>${url
       ? `<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>`;
   }
+  // OV y OS en la esquina de la tarjeta y de la cabecera del detalle
+  const esquinaIds = (p, n) => (p.ov || n.os) ? '<div class="cp-esq">' + (p.ov ? '<span title="Orden de venta">' + esc(p.ov) + '</span>' : '') + (n.os ? '<span title="Orden de servicio">' + esc(n.os) + '</span>' : '') + '</div>' : '';
   const diasEntre = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000);
   const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
   // clave: 'curso' | 'proximo' | 'cerrado'; txt: lo que dice la etiqueta de la tarjeta
@@ -233,8 +235,8 @@
       const e = estadoProyecto(p), n = partirNombre(p), c = p.cuadrilla || [], sin = sinEncargado(p) && !esCerrado(p);
       const pila = c.slice(0, 5).map(x => avatarHtml(x.id, x.nombre, 's', st.fotos)).join('') + (c.length > 5 ? `<span class="cp-av cp-av-s cp-av-mas">+${c.length - 5}</span>` : '');
       return `<button type="button" class="cp-card cp-e-${e.clave}${sin ? ' cp-e-sin' : ''}" data-abrir="${esc(p.id)}">
+        ${esquinaIds(p, n)}
         <div class="cp-card-top"><span class="cp-estado cp-estado-${e.clave}">${esc(e.txt)}</span>${sin ? '<span class="cp-estado cp-estado-sin"><i class="fas fa-user-tie"></i> Por designar</span>' : ''}${p.origen === 'odoo' ? '<span class="cp-odoo" title="Se sincroniza con Odoo">Odoo</span>' : ''}</div>
-        ${n.os ? `<div class="cp-os">${esc(n.os)}</div>` : ''}
         <div class="cp-card-tit">${esc(n.titulo)}</div>
         <div class="cp-card-linea"><i class="fas fa-location-dot"></i> <span>${esc(p.lugar || 'Sin lugar indicado')}</span></div>
         <div class="cp-card-linea"><i class="fas fa-calendar-days"></i> <span>${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</span></div>
@@ -336,7 +338,8 @@
       const esHoy = st.fecha === hoyStr();
       cont.innerHTML = `<button type="button" class="cp-btn cp-btn-atras" data-volver><i class="fas fa-arrow-left"></i> Proyectos</button>
         <div class="cp-hero cp-e-${e.clave}">
-          <div class="cp-card-top"><span class="cp-estado cp-estado-${e.clave}">${esc(e.txt)}</span>${p.origen === 'odoo' ? '<span class="cp-odoo" title="Se sincroniza con Odoo">Odoo</span>' : ''}${n.os ? `<span class="cp-os">${esc(n.os)}</span>` : ''}</div>
+          ${esquinaIds(p, n)}
+          <div class="cp-card-top"><span class="cp-estado cp-estado-${e.clave}">${esc(e.txt)}</span>${p.origen === 'odoo' ? '<span class="cp-odoo" title="Se sincroniza con Odoo">Odoo</span>' : ''}</div>
           <h3 class="cp-hero-tit">${esc(n.titulo)}</h3>
           <div class="cp-hero-meta"><span><i class="fas fa-location-dot"></i> ${esc(p.lugar || 'Sin lugar indicado')}</span><span><i class="fas fa-calendar-days"></i> ${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</span></div>
           <div class="cp-hero-pie">
@@ -346,21 +349,44 @@
               ${st.admin ? '<button type="button" class="cp-btn cp-btn-peligro-suave" data-eliminar><i class="fas fa-trash"></i> Eliminar</button>' : ''}</div>
           </div>
         </div>
-        <div class="cp-diaNav"><button type="button" class="cp-btn cp-btn-icono" data-dia="-1" aria-label="Día anterior"><i class="fas fa-chevron-left"></i></button>
-          <div class="cp-dia-centro"><b>${esc(diaLargo(st.fecha))}</b><input type="date" class="cp-input cp-input-fecha" value="${esc(st.fecha)}" data-fecha aria-label="Elegir fecha"></div>
-          <button type="button" class="cp-btn cp-btn-icono" data-dia="1" aria-label="Día siguiente"><i class="fas fa-chevron-right"></i></button>
-          ${esHoy ? '' : '<button type="button" class="cp-btn" data-hoy>Hoy</button>'}</div>
-        <div class="cp-kpis">
-          <div class="cp-kpi"><i class="fas fa-user-check"></i><div><b>${marcaron}<small>/${c.length}</small></b><span>marcaron</span></div></div>
-          <div class="cp-kpi"><i class="fas fa-camera"></i><div><b>${fotos.length}</b><span>fotos</span></div></div>
-          <div class="cp-kpi ${dia ? 'cp-kpi-ok' : 'cp-kpi-no'}"><i class="fas ${dia ? 'fa-circle-check' : 'fa-circle-xmark'}"></i><div><b>${dia ? 'Confirmado' : 'Sin confirmar'}</b><span>lugar de trabajo${dia ? ' · ' + esc(horaDe(msDe(dia.confirmado_en))) : ''}</span></div></div>
-        </div>
-        <h4 class="cp-h4"><i class="fas fa-users"></i> Cuadrilla <span class="cp-peq">(${c.length})</span></h4>
-        <div class="cp-personas">${personas || '<div class="cp-vacio">Sin personal asignado</div>'}</div>
-        ${(p.sin_ficha || []).length ? `<p class="cp-nota cp-nota-mal"><i class="fas fa-user-slash"></i> En Odoo pero sin ficha de empleado (no entran a la cuadrilla hasta que tengan ficha): ${esc(p.sin_ficha.map(nombreCorto).join(', '))}</p>` : ''}
-        ${p.origen === 'odoo' ? `<p class="cp-nota"><i class="fas fa-link"></i> Viene de Odoo${p.os ? ' · ' + esc(p.os) : ''}${p.ov ? ' · ' + esc(p.ov) : ''}. Las fechas y el personal se actualizan solos; el encargado y las fotos los manejas aquí.</p>` : ''}
-        <h4 class="cp-h4"><i class="fas fa-images"></i> Fotografías <span class="cp-peq">(${fotos.length})</span></h4>
-        ${fotos.length ? `<div class="cp-fotos">${fotos.map(f => fotoHtml(f, p.nombre)).join('')}</div>` : `<div class="cp-vacio"><i class="fas fa-camera"></i> Sin fotografías el ${esc(fechaCorta(st.fecha))}.</div>`}`;
+
+        <section class="cp-seccion">
+          <h4 class="cp-h4"><i class="fas fa-clipboard-check"></i> Seguimiento del día</h4>
+          <div class="cp-diaNav"><button type="button" class="cp-btn cp-btn-icono" data-dia="-1" aria-label="Día anterior"><i class="fas fa-chevron-left"></i></button>
+            <div class="cp-dia-centro"><b>${esc(diaLargo(st.fecha))}</b><input type="date" class="cp-input cp-input-fecha" value="${esc(st.fecha)}" data-fecha aria-label="Elegir fecha"></div>
+            <button type="button" class="cp-btn cp-btn-icono" data-dia="1" aria-label="Día siguiente"><i class="fas fa-chevron-right"></i></button>
+            ${esHoy ? '' : '<button type="button" class="cp-btn" data-hoy>Hoy</button>'}</div>
+          <div class="cp-kpis">
+            <div class="cp-kpi"><i class="fas fa-user-check"></i><div><b>${marcaron}<small>/${c.length}</small></b><span>marcaron</span></div></div>
+            <div class="cp-kpi"><i class="fas fa-camera"></i><div><b>${fotos.length}</b><span>fotos</span></div></div>
+            <div class="cp-kpi ${dia ? 'cp-kpi-ok' : 'cp-kpi-no'}"><i class="fas ${dia ? 'fa-circle-check' : 'fa-circle-xmark'}"></i><div><b>${dia ? 'Confirmado' : 'Sin confirmar'}</b><span>lugar de trabajo${dia ? ' · ' + esc(horaDe(msDe(dia.confirmado_en))) : ''}</span></div></div>
+          </div>
+        </section>
+
+        <section class="cp-seccion">
+          <h4 class="cp-h4"><i class="fas fa-users"></i> Cuadrilla <span class="cp-peq">(${c.length})</span></h4>
+          <div class="cp-personas">${personas || '<div class="cp-vacio">Sin personal asignado</div>'}</div>
+          ${(p.sin_ficha || []).length ? `<p class="cp-nota cp-nota-mal"><i class="fas fa-user-slash"></i> En Odoo pero sin ficha de empleado (no entran a la cuadrilla hasta que tengan ficha): ${esc(p.sin_ficha.map(nombreCorto).join(', '))}</p>` : ''}
+        </section>
+
+        <section class="cp-seccion">
+          <h4 class="cp-h4"><i class="fas fa-images"></i> Fotografías <span class="cp-peq">(${fotos.length})</span></h4>
+          ${fotos.length ? `<div class="cp-fotos">${fotos.map(f => fotoHtml(f, p.nombre)).join('')}</div>` : `<div class="cp-vacio"><i class="fas fa-camera"></i> Sin fotografías el ${esc(fechaCorta(st.fecha))}.</div>`}
+        </section>
+
+        <section class="cp-seccion">
+          <h4 class="cp-h4"><i class="fas fa-circle-info"></i> Datos del proyecto</h4>
+          <dl class="cp-datos">
+            <div><dt>Orden de venta</dt><dd>${esc(p.ov || '—')}</dd></div>
+            <div><dt>Orden de servicio</dt><dd>${esc(n.os || '—')}</dd></div>
+            <div><dt>Cliente</dt><dd>${esc(p.cliente || '—')}</dd></div>
+            <div><dt>Lugar</dt><dd>${esc(p.lugar || '—')}</dd></div>
+            <div><dt>Fechas</dt><dd>${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</dd></div>
+            <div><dt>Origen</dt><dd>${p.origen === 'odoo' ? '<i class="fas fa-link"></i> Odoo · se actualiza solo' : 'Creado a mano'}</dd></div>
+          </dl>
+          ${p.notas_odoo ? `<p class="cp-nota"><b>Nota del servicio en Odoo:</b> ${esc(p.notas_odoo)}</p>` : ''}
+          ${p.origen === 'odoo' ? '<p class="cp-nota"><i class="fas fa-link"></i> Las fechas y el personal vienen de Odoo y se actualizan solos; el encargado y las fotos los manejas aquí.</p>' : ''}
+        </section>`;
       cont.querySelector('[data-volver]').onclick = () => { st.abierto = null; lista(); };
       const irA = f => { if (f) { st.fecha = f; detalle(p); } };
       cont.querySelector('[data-fecha]').onchange = ev => irA(ev.target.value);
