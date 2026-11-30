@@ -51,17 +51,50 @@
   const esCerrado = p => !!p && (p.estado === 'CERRADO' || (!!p.hasta && String(p.hasta) < hoyStr()));
   const activo = e => e && String(e.activo == null ? 'SI' : e.activo).toUpperCase() !== 'NO' && e.activo !== false && String(e.estado || '').toUpperCase() !== 'INACTIVO';
 
+  // ---------------------------------------------------------------- presentación: fotos del personal, estado y fechas
+  const iniciales = n => { const t = String(n || '').trim().split(/\s+/).filter(Boolean); if (!t.length) return '?'; return (t[0].charAt(0) + ((t[2] || t[1] || '').charAt(0))).toUpperCase(); };
+  const COLORES_AV = ['#2563eb', '#7c3aed', '#db2777', '#d97706', '#059669', '#0891b2', '#dc2626', '#4f46e5'];
+  const colorAv = id => COLORES_AV[Array.from(String(id)).reduce((a, ch) => a + ch.charCodeAt(0), 0) % COLORES_AV.length];
+  // La ficha guarda un enlace (casi siempre de Google Drive): fixFotoUrl lo convierte en miniatura
+  const urlFoto = url => { if (!url) return ''; try { return (typeof window.fixFotoUrl === 'function' ? window.fixFotoUrl(url, 160) : url) || ''; } catch (e) { return ''; } };
+  // Foto del empleado; si no tiene o no carga, quedan sus iniciales sobre un color propio
+  function avatarHtml(id, nombre, tam, fotos) {
+    const url = urlFoto(fotos && fotos[String(id)]);
+    return `<span class="cp-av cp-av-${tam || 'm'}" style="--av:${colorAv(id)}" title="${esc(nombreCorto(nombre))}"><b>${esc(iniciales(nombre))}</b>${url
+      ? `<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>`;
+  }
+  const diasEntre = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000);
+  const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+  // clave: 'curso' | 'proximo' | 'cerrado'; txt: lo que dice la etiqueta de la tarjeta
+  function estadoProyecto(p) {
+    const hoy = hoyStr();
+    if (esCerrado(p)) {
+      const hace = p.hasta && String(p.hasta) < hoy ? diasEntre(p.hasta, hoy) : 0;
+      return { clave: 'cerrado', txt: hace > 0 ? (hace === 1 ? 'Terminó ayer' : `Terminó hace ${plural(hace, 'día', 'días')}`) : 'Cerrado' };
+    }
+    if (p.desde && hoy < p.desde) { const en = diasEntre(hoy, p.desde); return { clave: 'proximo', txt: en === 1 ? 'Empieza mañana' : `Empieza en ${en} días` }; }
+    const total = p.desde && p.hasta ? diasEntre(p.desde, p.hasta) + 1 : 0, dia = p.desde ? diasEntre(p.desde, hoy) + 1 : 0;
+    return { clave: 'curso', txt: total ? `En curso · día ${dia} de ${total}` : 'En curso' };
+  }
+  // «OS/00069 · Comisiona SCI…» → código de la orden de servicio y nombre del servicio, para mostrarlos por separado
+  function partirNombre(p) {
+    const m = String(p.nombre || '').match(/^(OS[^·]*?)\s*·\s*(.+)$/i);
+    return m ? { os: m[1].trim(), titulo: m[2].trim() } : { os: p.os || '', titulo: p.nombre || '' };
+  }
+
   // ---------------------------------------------------------------- empleados y configuración
   let _emps = null, _empsEn = 0;
   async function empleados() {
     if (_emps && Date.now() - _empsEn < 120000) return _emps;
     const snap = await db().collection('empleados').get();
     _emps = [];
-    snap.forEach(d => { const x = d.data() || {}; _emps.push({ id: String(x.id || d.id).trim(), nombre: x.nombre || '', area: x.area || '', cargo: x.cargo || '', telefono: x.telefono || '', activo: activo(x) }); });
+    snap.forEach(d => { const x = d.data() || {}; _emps.push({ id: String(x.id || d.id).trim(), nombre: x.nombre || '', area: x.area || '', cargo: x.cargo || '', telefono: x.telefono || '', foto_url: x.foto_url || '', activo: activo(x) }); });
     _emps.sort((a, b) => a.nombre.localeCompare(b.nombre));
     _empsEn = Date.now();
     return _emps;
   }
+  // id → enlace de la foto de cada empleado (para mostrar al personal en las tarjetas)
+  async function fotosDeEmpleados() { const m = {}; (await empleados()).forEach(e => { if (e.foto_url) m[e.id] = e.foto_url; }); return m; }
   async function leerEmpleado(id) {
     try { const s = await db().collection('empleados').doc(String(id)).get(); return s.exists ? Object.assign({ id: String(id) }, s.data()) : null; } catch (e) { return null; }
   }
@@ -171,8 +204,13 @@
   // ================================================================ PANEL DEL SUPERVISOR
   function montarPanel(cont, opts) {
     const usuario = opts.usuario || {};
+    const leerPref = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    const guardarPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
     // Borrar proyectos (con sus fotos) es solo del Admin Master y los supervisores admin; TTHH puede cerrarlos
-    const st = { proyectos: [], puede: false, abierto: null, fecha: hoyStr(), admin: !!opts.admin || String(usuario.id) === '1058' };
+    const st = {
+      proyectos: [], puede: false, abierto: null, fecha: hoyStr(), admin: !!opts.admin || String(usuario.id) === '1058',
+      tab: leerPref('cp_tab') === 'cerradas' ? 'cerradas' : 'activas', q: '', filtro: 'todas', fotos: {}
+    };
     cont.classList.add('cp-raiz');
     if (!cont._cpDelegado) { delegarAmpliar(cont); cont._cpDelegado = true; }
 
@@ -183,66 +221,151 @@
         st.proyectos = await listarProyectos();
         st.sync = await leerSyncOdoo();
       } catch (e) { cont.innerHTML = `<div class="cp-vacio cp-mal">No se pudieron cargar los proyectos: ${esc(e.message || e)}</div>`; return; }
+      try { st.fotos = await fotosDeEmpleados(); } catch (e) { st.fotos = {}; }   // sin fotos se muestran las iniciales
       // Abierto desde un aviso de la campana (modulo 'campo_proyecto')
       if (window.__cpEnlacePendiente && window.__cpEnlacePendiente.id) { st.abierto = window.__cpEnlacePendiente.id; window.__cpEnlacePendiente = null; }
       if (st.abierto) { const p = st.proyectos.find(x => x.id === st.abierto); if (p) return detalle(p); st.abierto = null; }
       lista();
     }
 
+    // ---------------------------------------------------------------- listado: pestañas, búsqueda y tarjetas
+    function tarjeta(p) {
+      const e = estadoProyecto(p), n = partirNombre(p), c = p.cuadrilla || [], sin = sinEncargado(p) && !esCerrado(p);
+      const pila = c.slice(0, 5).map(x => avatarHtml(x.id, x.nombre, 's', st.fotos)).join('') + (c.length > 5 ? `<span class="cp-av cp-av-s cp-av-mas">+${c.length - 5}</span>` : '');
+      return `<button type="button" class="cp-card cp-e-${e.clave}${sin ? ' cp-e-sin' : ''}" data-abrir="${esc(p.id)}">
+        <div class="cp-card-top"><span class="cp-estado cp-estado-${e.clave}">${esc(e.txt)}</span>${sin ? '<span class="cp-estado cp-estado-sin"><i class="fas fa-user-tie"></i> Por designar</span>' : ''}${p.origen === 'odoo' ? '<span class="cp-odoo" title="Se sincroniza con Odoo">Odoo</span>' : ''}</div>
+        ${n.os ? `<div class="cp-os">${esc(n.os)}</div>` : ''}
+        <div class="cp-card-tit">${esc(n.titulo)}</div>
+        <div class="cp-card-linea"><i class="fas fa-location-dot"></i> <span>${esc(p.lugar || 'Sin lugar indicado')}</span></div>
+        <div class="cp-card-linea"><i class="fas fa-calendar-days"></i> <span>${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</span></div>
+        <div class="cp-card-pie">
+          <div class="cp-enc">${sinEncargado(p) ? '<span class="cp-enc-vacio"><i class="fas fa-user-tie"></i> Sin encargado</span>'
+            : `${avatarHtml(p.encargado_id, p.encargado_nombre, 's', st.fotos)}<span class="cp-enc-txt"><small>Encargado</small><b>${esc(nombreCorto(p.encargado_nombre))}</b></span>`}</div>
+          <div class="cp-pila" title="${c.length} persona(s) en la cuadrilla">${pila}<span class="cp-cuenta"><i class="fas fa-users"></i> ${c.length}</span></div>
+        </div></button>`;
+    }
+
+    // Proyectos de la pestaña actual, con búsqueda y filtro aplicados y en el orden que conviene verlos
+    function visibles() {
+      const act = st.tab === 'activas';
+      let l = st.proyectos.filter(p => act ? !esCerrado(p) : esCerrado(p));
+      const cuentas = { todas: l.length, curso: 0, proximo: 0, sin: 0 };
+      l.forEach(p => { const k = estadoProyecto(p).clave; if (k === 'curso') cuentas.curso++; if (k === 'proximo') cuentas.proximo++; if (sinEncargado(p)) cuentas.sin++; });
+      if (act && st.filtro !== 'todas') l = l.filter(p => st.filtro === 'sin' ? sinEncargado(p) : estadoProyecto(p).clave === st.filtro);
+      const q = norm(st.q).split(/\s+/).filter(Boolean);
+      if (q.length) l = l.filter(p => { const t = norm([p.nombre, p.lugar, p.ov, p.os, p.cliente, p.encargado_nombre, (p.cuadrilla || []).map(x => x.nombre).join(' ')].join(' ')); return q.every(w => t.indexOf(w) >= 0); });
+      const orden = p => (sinEncargado(p) ? 0 : estadoProyecto(p).clave === 'curso' ? 1 : 2);
+      l.sort(act ? (a, b) => orden(a) - orden(b) || String(a.desde).localeCompare(String(b.desde))
+                 : (a, b) => String(b.hasta).localeCompare(String(a.hasta)));
+      return { lista: l, cuentas };
+    }
+
+    function pintar() {
+      const { lista: l, cuentas } = visibles();
+      const act = st.tab === 'activas';
+      const f = cont.querySelector('#cpFiltros');
+      if (f) {
+        f.hidden = !act;
+        f.innerHTML = [['todas', 'Todas', cuentas.todas], ['curso', 'En curso', cuentas.curso], ['proximo', 'Próximas', cuentas.proximo], ['sin', 'Por designar', cuentas.sin]]
+          .map(([k, t, n]) => `<button type="button" class="cp-filtro${st.filtro === k ? ' on' : ''}${k === 'sin' && n ? ' cp-filtro-alerta' : ''}" data-filtro="${k}">${t} <span>${n}</span></button>`).join('');
+        f.querySelectorAll('[data-filtro]').forEach(b => b.onclick = () => { st.filtro = b.dataset.filtro; pintar(); });
+      }
+      const g = cont.querySelector('#cpGrid');
+      if (!g) return;
+      if (l.length) g.innerHTML = l.map(tarjeta).join('');
+      else {
+        const hayFiltro = st.q.trim() || (act && st.filtro !== 'todas');
+        g.innerHTML = `<div class="cp-vacio cp-vacio-grande"><i class="fas ${hayFiltro ? 'fa-magnifying-glass' : act ? 'fa-helmet-safety' : 'fa-box-archive'}"></i>
+          <b>${hayFiltro ? 'Ningún proyecto coincide' : act ? 'No hay proyectos de campo vigentes' : 'Todavía no hay proyectos cerrados'}</b>
+          <span>${hayFiltro ? 'Prueba con otra búsqueda o quita el filtro.' : act ? 'Los nuevos servicios de Odoo aparecerán aquí solos.' : 'Cuando un servicio termine, pasará aquí.'}</span></div>`;
+      }
+      g.querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => { st.abierto = b.dataset.abrir; st.fecha = hoyStr(); detalle(st.proyectos.find(p => p.id === st.abierto)); });
+    }
+
     function lista() {
-      // Un solo listado: primero los vigentes y después los cerrados, que se ven opacos (cerrado a mano o con la fecha «hasta» ya pasada)
-      const act = st.proyectos.filter(p => !esCerrado(p)), cer = st.proyectos.filter(esCerrado);
-      const tarjeta = p => `<button type="button" class="cp-tarjeta${esCerrado(p) ? ' cp-cerrado' : ''}" data-abrir="${esc(p.id)}">
-        <div class="cp-tit"><i class="fas fa-helmet-safety"></i> ${esc(p.nombre)} ${esCerrado(p) ? '<span class="cp-chip">Cerrado</span>' : ''}${p.origen === 'odoo' ? ' <span class="cp-chip cp-chip-odoo" title="Se sincroniza con Odoo">Odoo</span>' : ''}</div>
-        <div class="cp-sub">${esc(p.lugar || 'Sin lugar indicado')}</div>
-        <div class="cp-meta"><span><i class="fas fa-calendar"></i> ${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</span>
-          <span><i class="fas fa-user-tie"></i> ${encargadoTxt(p)}</span>
-          <span><i class="fas fa-users"></i> ${(p.cuadrilla || []).length}</span></div></button>`;
-      const porDesignar = act.filter(sinEncargado);
+      const nAct = st.proyectos.filter(p => !esCerrado(p)).length, nCer = st.proyectos.length - nAct;
+      const sinEnc = st.proyectos.filter(p => !esCerrado(p) && sinEncargado(p)).length;
       const sy = st.sync;
       const syTxt = sy && sy.ultima_ejecucion
-        ? `<span class="cp-peq"><i class="fas fa-rotate"></i> Odoo: última sincronización ${esc(new Date(sy.ultima_ejecucion).toLocaleString('es-EC', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}` +
-          `${sy.resumen ? ` · ${Number(sy.resumen.creados) || 0} nuevo(s), ${Number(sy.resumen.actualizados) || 0} actualizado(s)` : ''}` +
+        ? `<span class="cp-sync"><i class="fas fa-rotate"></i> Odoo sincronizado ${esc(new Date(sy.ultima_ejecucion).toLocaleString('es-EC', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}` +
           `${(sy.errores || []).length ? ` · <b class="cp-mal">${sy.errores.length} error(es)</b>` : ''}</span>` : '';
-      cont.innerHTML = `<div class="cp-cab"><div><h3><i class="fas fa-helmet-safety"></i> Trabajo en campo por proyectos</h3>
-          <p>Cada proyecto tiene un encargado designado por TTHH que confirma a la cuadrilla con fotografías (hora, fecha y ubicación automáticas). Los proyectos y su personal se crean y actualizan solos desde Odoo.</p>${syTxt}</div>
+      cont.innerHTML = `<div class="cp-cab"><div><h3><i class="fas fa-helmet-safety"></i> Campo</h3>
+          <p>Personal en campo por proyecto, su encargado y las fotos que confirman el lugar de trabajo. Los proyectos se crean y actualizan solos desde Odoo.</p>${syTxt}</div>
           ${st.puede ? '<button type="button" class="cp-btn cp-btn-pri" data-nuevo><i class="fas fa-plus"></i> Nuevo proyecto</button>' : ''}</div>
-        ${(st.puede && porDesignar.length) ? `<div class="cp-aviso"><i class="fas fa-user-tie"></i> ${porDesignar.length} proyecto(s) vigente(s) sin encargado: ábrelo, pulsa <b>Editar</b> y designa a quien confirmará con fotos.</div>` : ''}
-        ${act.length ? '' : '<div class="cp-vacio">No hay proyectos de campo vigentes.</div>'}
-        ${(act.length || cer.length) ? `<div class="cp-grid">${[...act, ...cer].map(tarjeta).join('')}</div>` : ''}`;
-      cont.querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => { st.abierto = b.dataset.abrir; st.fecha = hoyStr(); detalle(st.proyectos.find(p => p.id === st.abierto)); });
+        ${(st.puede && sinEnc) ? `<div class="cp-aviso cp-aviso-clic" data-ir-sin><i class="fas fa-user-tie"></i> <span><b>${sinEnc} proyecto(s) sin encargado.</b> Ábrelo, pulsa <b>Editar</b> y designa a quien confirmará con fotos.</span> <u>Ver</u></div>` : ''}
+        <div class="cp-tabs" role="tablist">
+          <button type="button" role="tab" class="cp-tab${st.tab === 'activas' ? ' on' : ''}" data-tab="activas"><i class="fas fa-bolt"></i> Activas <span class="cp-cnt">${nAct}</span></button>
+          <button type="button" role="tab" class="cp-tab${st.tab === 'cerradas' ? ' on' : ''}" data-tab="cerradas"><i class="fas fa-box-archive"></i> Cerradas <span class="cp-cnt">${nCer}</span></button>
+        </div>
+        <div class="cp-barra">
+          <label class="cp-buscar"><i class="fas fa-magnifying-glass"></i><input type="search" id="cpBuscarPanel" placeholder="Buscar proyecto, OV, cliente o persona…" value="${esc(st.q)}" autocomplete="off"></label>
+          <div class="cp-filtros" id="cpFiltros"></div>
+        </div>
+        <div class="cp-grid" id="cpGrid"></div>`;
+      cont.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+        st.tab = b.dataset.tab; guardarPref('cp_tab', st.tab);
+        cont.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
+        pintar();
+      });
+      const q = cont.querySelector('#cpBuscarPanel'); q.oninput = () => { st.q = q.value; pintar(); };
       const n = cont.querySelector('[data-nuevo]'); if (n) n.onclick = () => editor(null);
+      const ir = cont.querySelector('[data-ir-sin]'); if (ir) ir.onclick = () => { st.tab = 'activas'; st.filtro = 'sin'; guardarPref('cp_tab', 'activas'); lista(); };
+      pintar();
     }
+
+    // ---------------------------------------------------------------- detalle del proyecto
+    const mueveDia = (f, n) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return fechaStr(d); };
+    const diaLargo = f => { const t = new Date(f + 'T12:00:00').toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1); };
 
     async function detalle(p) {
       cont.innerHTML = '<div class="cp-vacio"><i class="fas fa-spinner fa-spin"></i> Cargando el día…</div>';
       let fotos = [], marcas = {}, dia = null;
       try { [fotos, marcas, dia] = await Promise.all([fotosDia(p.id, st.fecha), marcacionesDia(p, st.fecha), diaDoc(p.id, st.fecha)]); }
       catch (e) { toast('No se pudo leer el día: ' + (e.message || e), 'error'); }
-      const filas = (p.cuadrilla || []).map(c => {
-        const regs = marcas[c.id] || [], ent = entradaDe(regs);
+      const e = estadoProyecto(p), n = partirNombre(p), c = p.cuadrilla || [];
+      const personas = c.map(x => {
+        const regs = marcas[x.id] || [], ent = entradaDe(regs);
         const campo = regs.some(r => String(r.modo || '').toUpperCase() === 'CAMPO');
-        const porNota = (p.por_nota_ids || []).indexOf(c.id) >= 0 ? ' <span class="cp-chip cp-chip-odoo" title="Está nombrado en la nota del servicio en Odoo, no en la lista de personal">por nota</span>' : '';
-        return `<tr><td><b>${esc(nombreCorto(c.nombre))}</b> <span class="cp-peq">${esc(c.id)}</span>${porNota}</td>
-          <td>${ent ? `<span class="cp-ok">${esc(String(ent.hora).slice(0, 5))}</span>${campo ? ' <span class="cp-chip">CAMPO</span>' : ''}` : '<span class="cp-mal">Sin marcar</span>'}</td></tr>`;
+        const porNota = (p.por_nota_ids || []).indexOf(x.id) >= 0;
+        return `<div class="cp-persona${ent ? '' : ' cp-persona-no'}">${avatarHtml(x.id, x.nombre, 'l', st.fotos)}
+          <div class="cp-persona-txt"><b>${esc(nombreCorto(x.nombre))}</b>
+            <span class="cp-peq">${esc(x.id)}${String(x.id) === String(p.encargado_id) ? ' · <b class="cp-enc-marca"><i class="fas fa-star"></i> Encargado</b>' : ''}${porNota ? ' · <span class="cp-chip cp-chip-odoo" title="Nombrado en la nota del servicio en Odoo, no en la lista de personal">por nota</span>' : ''}</span></div>
+          ${ent ? `<span class="cp-pill cp-pill-ok"><i class="fas fa-check"></i> ${esc(String(ent.hora).slice(0, 5))}${campo ? ' · Campo' : ''}</span>` : '<span class="cp-pill cp-pill-no">Sin marcar</span>'}</div>`;
       }).join('');
-      const marcaron = (p.cuadrilla || []).filter(c => entradaDe(marcas[c.id])).length;
-      cont.innerHTML = `<div class="cp-cab"><div><button type="button" class="cp-btn" data-volver><i class="fas fa-arrow-left"></i> Proyectos</button>
-          <h3><i class="fas fa-helmet-safety"></i> ${esc(p.nombre)} ${esCerrado(p) ? '<span class="cp-chip">Cerrado</span>' : ''}${p.origen === 'odoo' ? ' <span class="cp-chip cp-chip-odoo" title="Se sincroniza con Odoo">Odoo</span>' : ''}</h3>
-          <p>${esc(p.lugar || '')} · Encargado: <b>${encargadoTxt(p)}</b> · ${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</p></div>
-          <div class="cp-acc"><input type="date" class="cp-input" value="${esc(st.fecha)}" data-fecha>
-            ${st.puede ? '<button type="button" class="cp-btn" data-editar><i class="fas fa-pen"></i> Editar</button>' : ''}
-            ${st.admin ? '<button type="button" class="cp-btn cp-btn-peligro-suave" data-eliminar><i class="fas fa-trash"></i> Eliminar</button>' : ''}</div></div>
-        <div class="cp-resumen"><div><b>${marcaron}/${(p.cuadrilla || []).length}</b><span>marcaron</span></div>
-          <div><b>${fotos.length}</b><span>fotos</span></div>
-          <div><b class="${dia ? 'cp-ok' : 'cp-mal'}">${dia ? 'Sí' : 'No'}</b><span>lugar confirmado por el encargado${dia ? ' · ' + esc(horaDe(msDe(dia.confirmado_en))) : ''}</span></div></div>
-        <div class="cp-tabla-wrap"><table class="cp-tabla"><thead><tr><th>Colaborador</th><th>Marcación del día</th></tr></thead><tbody>${filas || '<tr><td colspan="2">Sin cuadrilla</td></tr>'}</tbody></table></div>
-        ${(p.sin_ficha || []).length ? `<p class="cp-peq cp-mal"><i class="fas fa-user-slash"></i> En Odoo pero sin ficha de empleado (no entran a la cuadrilla hasta que tengan ficha): ${esc(p.sin_ficha.map(nombreCorto).join(', '))}</p>` : ''}
-        ${p.origen === 'odoo' ? `<p class="cp-peq"><i class="fas fa-link"></i> Viene de Odoo${p.os ? ' · ' + esc(p.os) : ''}${p.ov ? ' · ' + esc(p.ov) : ''}. Las fechas y el personal se actualizan solos; la fotografía y el encargado los manejas aquí.</p>` : ''}
-        <h4 class="cp-h4">Fotografías del ${fechaCorta(st.fecha)}</h4>
-        ${fotos.length ? `<div class="cp-fotos">${fotos.map(f => fotoHtml(f, p.nombre)).join('')}</div>` : '<div class="cp-vacio">Sin fotografías ese día.</div>'}`;
+      const marcaron = c.filter(x => entradaDe(marcas[x.id])).length;
+      const esHoy = st.fecha === hoyStr();
+      cont.innerHTML = `<button type="button" class="cp-btn cp-btn-atras" data-volver><i class="fas fa-arrow-left"></i> Proyectos</button>
+        <div class="cp-hero cp-e-${e.clave}">
+          <div class="cp-card-top"><span class="cp-estado cp-estado-${e.clave}">${esc(e.txt)}</span>${p.origen === 'odoo' ? '<span class="cp-odoo" title="Se sincroniza con Odoo">Odoo</span>' : ''}${n.os ? `<span class="cp-os">${esc(n.os)}</span>` : ''}</div>
+          <h3 class="cp-hero-tit">${esc(n.titulo)}</h3>
+          <div class="cp-hero-meta"><span><i class="fas fa-location-dot"></i> ${esc(p.lugar || 'Sin lugar indicado')}</span><span><i class="fas fa-calendar-days"></i> ${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</span></div>
+          <div class="cp-hero-pie">
+            <div class="cp-enc cp-enc-grande">${sinEncargado(p) ? '<span class="cp-enc-vacio"><i class="fas fa-user-tie"></i> Sin encargado: falta designarlo</span>'
+              : `${avatarHtml(p.encargado_id, p.encargado_nombre, 'l', st.fotos)}<span class="cp-enc-txt"><small>Encargado de confirmar con fotos</small><b>${esc(nombreCorto(p.encargado_nombre))}</b></span>`}</div>
+            <div class="cp-acc">${st.puede ? `<button type="button" class="cp-btn${sinEncargado(p) ? ' cp-btn-pri' : ''}" data-editar><i class="fas fa-pen"></i> ${sinEncargado(p) ? 'Designar encargado' : 'Editar'}</button>` : ''}
+              ${st.admin ? '<button type="button" class="cp-btn cp-btn-peligro-suave" data-eliminar><i class="fas fa-trash"></i> Eliminar</button>' : ''}</div>
+          </div>
+        </div>
+        <div class="cp-diaNav"><button type="button" class="cp-btn cp-btn-icono" data-dia="-1" aria-label="Día anterior"><i class="fas fa-chevron-left"></i></button>
+          <div class="cp-dia-centro"><b>${esc(diaLargo(st.fecha))}</b><input type="date" class="cp-input cp-input-fecha" value="${esc(st.fecha)}" data-fecha aria-label="Elegir fecha"></div>
+          <button type="button" class="cp-btn cp-btn-icono" data-dia="1" aria-label="Día siguiente"><i class="fas fa-chevron-right"></i></button>
+          ${esHoy ? '' : '<button type="button" class="cp-btn" data-hoy>Hoy</button>'}</div>
+        <div class="cp-kpis">
+          <div class="cp-kpi"><i class="fas fa-user-check"></i><div><b>${marcaron}<small>/${c.length}</small></b><span>marcaron</span></div></div>
+          <div class="cp-kpi"><i class="fas fa-camera"></i><div><b>${fotos.length}</b><span>fotos</span></div></div>
+          <div class="cp-kpi ${dia ? 'cp-kpi-ok' : 'cp-kpi-no'}"><i class="fas ${dia ? 'fa-circle-check' : 'fa-circle-xmark'}"></i><div><b>${dia ? 'Confirmado' : 'Sin confirmar'}</b><span>lugar de trabajo${dia ? ' · ' + esc(horaDe(msDe(dia.confirmado_en))) : ''}</span></div></div>
+        </div>
+        <h4 class="cp-h4"><i class="fas fa-users"></i> Cuadrilla <span class="cp-peq">(${c.length})</span></h4>
+        <div class="cp-personas">${personas || '<div class="cp-vacio">Sin personal asignado</div>'}</div>
+        ${(p.sin_ficha || []).length ? `<p class="cp-nota cp-nota-mal"><i class="fas fa-user-slash"></i> En Odoo pero sin ficha de empleado (no entran a la cuadrilla hasta que tengan ficha): ${esc(p.sin_ficha.map(nombreCorto).join(', '))}</p>` : ''}
+        ${p.origen === 'odoo' ? `<p class="cp-nota"><i class="fas fa-link"></i> Viene de Odoo${p.os ? ' · ' + esc(p.os) : ''}${p.ov ? ' · ' + esc(p.ov) : ''}. Las fechas y el personal se actualizan solos; el encargado y las fotos los manejas aquí.</p>` : ''}
+        <h4 class="cp-h4"><i class="fas fa-images"></i> Fotografías <span class="cp-peq">(${fotos.length})</span></h4>
+        ${fotos.length ? `<div class="cp-fotos">${fotos.map(f => fotoHtml(f, p.nombre)).join('')}</div>` : `<div class="cp-vacio"><i class="fas fa-camera"></i> Sin fotografías el ${esc(fechaCorta(st.fecha))}.</div>`}`;
       cont.querySelector('[data-volver]').onclick = () => { st.abierto = null; lista(); };
-      cont.querySelector('[data-fecha]').onchange = e => { if (e.target.value) { st.fecha = e.target.value; detalle(p); } };
+      const irA = f => { if (f) { st.fecha = f; detalle(p); } };
+      cont.querySelector('[data-fecha]').onchange = ev => irA(ev.target.value);
+      cont.querySelectorAll('[data-dia]').forEach(b => b.onclick = () => irA(mueveDia(st.fecha, Number(b.dataset.dia))));
+      const hoy = cont.querySelector('[data-hoy]'); if (hoy) hoy.onclick = () => irA(hoyStr());
       const ed = cont.querySelector('[data-editar]'); if (ed) ed.onclick = () => editor(p);
       const el = cont.querySelector('[data-eliminar]'); if (el) el.onclick = () => eliminar(p);
     }
