@@ -41,6 +41,12 @@
   const horaDe = ms => ms ? new Date(ms).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
   const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const toast = (m, t = 'info') => { const f = window.mostrarToast || window.showToast; if (typeof f === 'function') f(m, t); };
+  // Proyectos que crea la sincronización con Odoo (JS/campo_odoo.gs) llegan sin encargado: TTHH lo designa desde el panel
+  const sinEncargado = p => !!p && !p.encargado_id;
+  const encargadoTxt = p => sinEncargado(p) ? '<span class="cp-chip cp-chip-ambar">Por designar</span>' : `${esc(nombreCorto(p.encargado_nombre))} (${esc(p.encargado_id)})`;
+  async function leerSyncOdoo() {
+    try { const s = await db().collection('configuracion').doc('campo_odoo').get(); return s.exists ? s.data() : null; } catch (e) { return null; }
+  }
   // Proyecto cerrado: marcado a mano o con la fecha «hasta» ya pasada (el servicio terminó)
   const esCerrado = p => !!p && (p.estado === 'CERRADO' || (!!p.hasta && String(p.hasta) < hoyStr()));
   const activo = e => e && String(e.activo == null ? 'SI' : e.activo).toUpperCase() !== 'NO' && e.activo !== false && String(e.estado || '').toUpperCase() !== 'INACTIVO';
@@ -84,7 +90,7 @@
   async function campana(para, titulo, texto, proyectoId, sufijo) {
     const FB = window.FirebaseBackend;
     if (!para || !FB || !FB.crearAvisoCampana) return;
-    return FB.crearAvisoCampana({ para: String(para), tipo: 'campo_encargado', titulo, texto, enlace: { modulo: 'campo', id: proyectoId }, clave: `campo_${proyectoId}_${sufijo}_${para}` });
+    return FB.crearAvisoCampana({ para: String(para), tipo: 'campo_encargado', titulo, texto, enlace: { modulo: 'campo_proyecto', id: proyectoId }, clave: `campo_${proyectoId}_${sufijo}_${para}` });
   }
   async function whatsapp(emp, texto) {
     const WA = window.OpenWAService;
@@ -175,7 +181,10 @@
       try {
         st.puede = await puedeGestionar(usuario.id, opts.admin);
         st.proyectos = await listarProyectos();
+        st.sync = await leerSyncOdoo();
       } catch (e) { cont.innerHTML = `<div class="cp-vacio cp-mal">No se pudieron cargar los proyectos: ${esc(e.message || e)}</div>`; return; }
+      // Abierto desde un aviso de la campana (modulo 'campo_proyecto')
+      if (window.__cpEnlacePendiente && window.__cpEnlacePendiente.id) { st.abierto = window.__cpEnlacePendiente.id; window.__cpEnlacePendiente = null; }
       if (st.abierto) { const p = st.proyectos.find(x => x.id === st.abierto); if (p) return detalle(p); st.abierto = null; }
       lista();
     }
@@ -184,14 +193,21 @@
       // Un solo listado: primero los vigentes y después los cerrados, que se ven opacos (cerrado a mano o con la fecha «hasta» ya pasada)
       const act = st.proyectos.filter(p => !esCerrado(p)), cer = st.proyectos.filter(esCerrado);
       const tarjeta = p => `<button type="button" class="cp-tarjeta${esCerrado(p) ? ' cp-cerrado' : ''}" data-abrir="${esc(p.id)}">
-        <div class="cp-tit"><i class="fas fa-helmet-safety"></i> ${esc(p.nombre)} ${esCerrado(p) ? '<span class="cp-chip">Cerrado</span>' : ''}</div>
+        <div class="cp-tit"><i class="fas fa-helmet-safety"></i> ${esc(p.nombre)} ${esCerrado(p) ? '<span class="cp-chip">Cerrado</span>' : ''}${p.origen === 'odoo' ? ' <span class="cp-chip cp-chip-odoo" title="Se sincroniza con Odoo">Odoo</span>' : ''}</div>
         <div class="cp-sub">${esc(p.lugar || 'Sin lugar indicado')}</div>
         <div class="cp-meta"><span><i class="fas fa-calendar"></i> ${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</span>
-          <span><i class="fas fa-user-tie"></i> ${esc(nombreCorto(p.encargado_nombre))} (${esc(p.encargado_id)})</span>
+          <span><i class="fas fa-user-tie"></i> ${encargadoTxt(p)}</span>
           <span><i class="fas fa-users"></i> ${(p.cuadrilla || []).length}</span></div></button>`;
+      const porDesignar = act.filter(sinEncargado);
+      const sy = st.sync;
+      const syTxt = sy && sy.ultima_ejecucion
+        ? `<span class="cp-peq"><i class="fas fa-rotate"></i> Odoo: última sincronización ${esc(new Date(sy.ultima_ejecucion).toLocaleString('es-EC', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}` +
+          `${sy.resumen ? ` · ${Number(sy.resumen.creados) || 0} nuevo(s), ${Number(sy.resumen.actualizados) || 0} actualizado(s)` : ''}` +
+          `${(sy.errores || []).length ? ` · <b class="cp-mal">${sy.errores.length} error(es)</b>` : ''}</span>` : '';
       cont.innerHTML = `<div class="cp-cab"><div><h3><i class="fas fa-helmet-safety"></i> Trabajo en campo por proyectos</h3>
-          <p>Cada proyecto tiene un encargado designado por TTHH que confirma a la cuadrilla con fotografías (hora, fecha y ubicación automáticas).</p></div>
+          <p>Cada proyecto tiene un encargado designado por TTHH que confirma a la cuadrilla con fotografías (hora, fecha y ubicación automáticas). Los proyectos y su personal se crean y actualizan solos desde Odoo.</p>${syTxt}</div>
           ${st.puede ? '<button type="button" class="cp-btn cp-btn-pri" data-nuevo><i class="fas fa-plus"></i> Nuevo proyecto</button>' : ''}</div>
+        ${(st.puede && porDesignar.length) ? `<div class="cp-aviso"><i class="fas fa-user-tie"></i> ${porDesignar.length} proyecto(s) vigente(s) sin encargado: ábrelo, pulsa <b>Editar</b> y designa a quien confirmará con fotos.</div>` : ''}
         ${act.length ? '' : '<div class="cp-vacio">No hay proyectos de campo vigentes.</div>'}
         ${(act.length || cer.length) ? `<div class="cp-grid">${[...act, ...cer].map(tarjeta).join('')}</div>` : ''}`;
       cont.querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => { st.abierto = b.dataset.abrir; st.fecha = hoyStr(); detalle(st.proyectos.find(p => p.id === st.abierto)); });
@@ -206,13 +222,14 @@
       const filas = (p.cuadrilla || []).map(c => {
         const regs = marcas[c.id] || [], ent = entradaDe(regs);
         const campo = regs.some(r => String(r.modo || '').toUpperCase() === 'CAMPO');
-        return `<tr><td><b>${esc(nombreCorto(c.nombre))}</b> <span class="cp-peq">${esc(c.id)}</span></td>
+        const porNota = (p.por_nota_ids || []).indexOf(c.id) >= 0 ? ' <span class="cp-chip cp-chip-odoo" title="Está nombrado en la nota del servicio en Odoo, no en la lista de personal">por nota</span>' : '';
+        return `<tr><td><b>${esc(nombreCorto(c.nombre))}</b> <span class="cp-peq">${esc(c.id)}</span>${porNota}</td>
           <td>${ent ? `<span class="cp-ok">${esc(String(ent.hora).slice(0, 5))}</span>${campo ? ' <span class="cp-chip">CAMPO</span>' : ''}` : '<span class="cp-mal">Sin marcar</span>'}</td></tr>`;
       }).join('');
       const marcaron = (p.cuadrilla || []).filter(c => entradaDe(marcas[c.id])).length;
       cont.innerHTML = `<div class="cp-cab"><div><button type="button" class="cp-btn" data-volver><i class="fas fa-arrow-left"></i> Proyectos</button>
-          <h3><i class="fas fa-helmet-safety"></i> ${esc(p.nombre)} ${esCerrado(p) ? '<span class="cp-chip">Cerrado</span>' : ''}</h3>
-          <p>${esc(p.lugar || '')} · Encargado: <b>${esc(nombreCorto(p.encargado_nombre))}</b> (${esc(p.encargado_id)}) · ${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</p></div>
+          <h3><i class="fas fa-helmet-safety"></i> ${esc(p.nombre)} ${esCerrado(p) ? '<span class="cp-chip">Cerrado</span>' : ''}${p.origen === 'odoo' ? ' <span class="cp-chip cp-chip-odoo" title="Se sincroniza con Odoo">Odoo</span>' : ''}</h3>
+          <p>${esc(p.lugar || '')} · Encargado: <b>${encargadoTxt(p)}</b> · ${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</p></div>
           <div class="cp-acc"><input type="date" class="cp-input" value="${esc(st.fecha)}" data-fecha>
             ${st.puede ? '<button type="button" class="cp-btn" data-editar><i class="fas fa-pen"></i> Editar</button>' : ''}
             ${st.admin ? '<button type="button" class="cp-btn cp-btn-peligro-suave" data-eliminar><i class="fas fa-trash"></i> Eliminar</button>' : ''}</div></div>
@@ -220,6 +237,8 @@
           <div><b>${fotos.length}</b><span>fotos</span></div>
           <div><b class="${dia ? 'cp-ok' : 'cp-mal'}">${dia ? 'Sí' : 'No'}</b><span>lugar confirmado por el encargado${dia ? ' · ' + esc(horaDe(msDe(dia.confirmado_en))) : ''}</span></div></div>
         <div class="cp-tabla-wrap"><table class="cp-tabla"><thead><tr><th>Colaborador</th><th>Marcación del día</th></tr></thead><tbody>${filas || '<tr><td colspan="2">Sin cuadrilla</td></tr>'}</tbody></table></div>
+        ${(p.sin_ficha || []).length ? `<p class="cp-peq cp-mal"><i class="fas fa-user-slash"></i> En Odoo pero sin ficha de empleado (no entran a la cuadrilla hasta que tengan ficha): ${esc(p.sin_ficha.map(nombreCorto).join(', '))}</p>` : ''}
+        ${p.origen === 'odoo' ? `<p class="cp-peq"><i class="fas fa-link"></i> Viene de Odoo${p.os ? ' · ' + esc(p.os) : ''}${p.ov ? ' · ' + esc(p.ov) : ''}. Las fechas y el personal se actualizan solos; la fotografía y el encargado los manejas aquí.</p>` : ''}
         <h4 class="cp-h4">Fotografías del ${fechaCorta(st.fecha)}</h4>
         ${fotos.length ? `<div class="cp-fotos">${fotos.map(f => fotoHtml(f, p.nombre)).join('')}</div>` : '<div class="cp-vacio">Sin fotografías ese día.</div>'}`;
       cont.querySelector('[data-volver]').onclick = () => { st.abierto = null; lista(); };
@@ -296,6 +315,7 @@
       ov.className = 'cp-modal';
       ov.innerHTML = `<div class="cp-modal-caja" role="dialog" aria-modal="true">
         <h3>${nuevo ? 'Nuevo proyecto de campo' : 'Editar proyecto'}</h3>
+        ${d.origen === 'odoo' ? '<div class="cp-aviso"><i class="fas fa-link"></i> Este proyecto se sincroniza con Odoo: nombre, lugar, fechas y personal se actualizan solos cuando cambian allá. Lo que añadas a mano se conserva; quien venga de Odoo solo se quita quitándolo en Odoo. Aquí designas al encargado.</div>' : ''}
         <label>Nombre del proyecto<input class="cp-input" id="cpNombre" maxlength="80" value="${esc(d.nombre)}"></label>
         <label>Lugar / referencia<input class="cp-input" id="cpLugar" maxlength="120" value="${esc(d.lugar)}"></label>
         <div class="cp-fila2"><label>Desde<input type="date" class="cp-input" id="cpDesde" value="${esc(d.desde)}"></label>

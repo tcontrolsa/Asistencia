@@ -1,0 +1,452 @@
+/**
+ * TCONTROL · Campo: sincronización automática con Odoo (proyectos de campo y su personal)
+ *
+ * Cada hora lee de Odoo (SOLO LECTURA, JSON-RPC) las órdenes de servicio / movilizaciones que están en curso o empiezan
+ * en los próximos 30 días y mantiene en Firestore (colección campo_proyectos, la de la pestaña «Campo» del Supervisor)
+ * una tarjeta por servicio con su cuadrilla:
+ *   · Servicio nuevo con personal que tenga ficha → crea el proyecto, SIN encargado («por designar») y avisa a TTHH
+ *     (campana + WhatsApp, datos mínimos). TTHH lo designa desde el panel y a esa persona se le avisa.
+ *   · Servicio ya cargado → actualiza nombre, lugar, fechas y cuadrilla SOLO si cambiaron en Odoo (tres vías: se
+ *     compara con lo último que dio Odoo, así lo que TTHH edita a mano se conserva mientras Odoo no lo cambie).
+ *     Quien TTHH añadió a mano a la cuadrilla se conserva; quien Odoo quitó, se quita.
+ *   · Servicio cerrado/cancelado en Odoo o con la fecha «hasta» vencida → el proyecto pasa a CERRADO (nunca se reabre).
+ *   · Cambios en la cuadrilla de un proyecto con encargado → aviso por campana al encargado.
+ *
+ * Personal de un servicio = requerimientos de tipo «personal» (recursos asignados). Además, si la NOTA del servicio
+ * nombra a alguien (p. ej. «Personal de Ingeniería asignado, Jhonny Pumalema y Bladimir Aimara») y esa persona tiene
+ * ficha (al menos un apellido y un nombre que coincidan), se añade y queda marcada «por nota» (por_nota_ids).
+ * Quien no tiene ficha se anota en sin_ficha (no entra a la cuadrilla: va por ID de empleado).
+ *
+ * Datos que escribe en cada proyecto: odoo_mov_id, ov, os, cliente, estado_odoo, notas_odoo, cuadrilla_odoo_ids,
+ * por_nota_ids, sin_ficha, odoo_nombre/odoo_lugar/odoo_desde/odoo_hasta (último valor de Odoo, para la comparación),
+ * origen = 'odoo', odoo_sync_en. Y configuracion/campo_odoo { ultima_ejecucion, resumen, errores } con el estado.
+ *
+ * Propiedades del script (Configuración del proyecto → Propiedades del script): ODOO_URL (https://…odoo.com),
+ * ODOO_DB, ODOO_USER, ODOO_API_KEY. Conviene un usuario de Odoo de solo lectura. La clave NUNCA se escribe en el
+ * código ni en el registro de ejecución.
+ *
+ * Usa: fetchFirestore_ (firestore_servidor.gs), notifBaseFirestore_, valorFirestore_, crearNotificacion_, whatsappA_,
+ *      nombreCorto_ (notificaciones.gs), valorAvisoAlm_ (aviso_almuerzos.gs), listarEmpleadosFirestore_,
+ *      destinatariosTthhPermisos_ (permisos_escalado.gs), EVAL_PROYECTO_FIRESTORE / EVAL_API_KEY_FIREBASE.
+ *
+ * Desde el editor (▶):
+ *   probarOdooCampo()         comprueba la conexión con Odoo (sin mostrar credenciales)
+ *   simularCampoOdoo()        NO cambia nada: muestra qué crearía/actualizaría/cerraría ahora
+ *   sincronizarCampoOdoo()    aplica los cambios (lo que ejecuta el activador)
+ *   instalarCampoOdoo()       activador cada hora
+ */
+
+var CO_COL = 'campo_proyectos';
+var CO_CFG = 'configuracion/campo_odoo';
+var CO_ZONA = 'America/Guayaquil';
+var CO_DIAS_ADELANTE = 30;           // los servicios que empiezan en los próximos 30 días ya tienen su tarjeta
+var CO_CTX = { lang: 'es_EC', active_test: false };
+var CO_MODELO_MOV = 'x_os_movilizacion';
+var CO_MODELO_REQ = 'x_os_mov_requerimiento';
+var CO_MODELO_OS = 'x_orden_servicio';
+var CO_CERRADOS_ODOO = ['cerrada', 'cancelada'];
+
+// ================================================================ Odoo (JSON-RPC, solo lectura)
+function odooCfgCampo_() {
+  var p = PropertiesService.getScriptProperties();
+  var c = { url: String(p.getProperty('ODOO_URL') || '').replace(/\/+$/, ''), db: p.getProperty('ODOO_DB'), user: p.getProperty('ODOO_USER'), key: p.getProperty('ODOO_API_KEY') };
+  if (!c.url || !c.db || !c.user || !c.key) throw new Error('Faltan propiedades del script: ODOO_URL, ODOO_DB, ODOO_USER y/o ODOO_API_KEY');
+  return c;
+}
+
+function odooRpcCampo_(servicio, metodo, args) {
+  var cfg = odooCfgCampo_();
+  var res = UrlFetchApp.fetch(cfg.url + '/jsonrpc', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({ jsonrpc: '2.0', method: 'call', params: { service: servicio, method: metodo, args: args }, id: 1 })
+  });
+  if (res.getResponseCode() !== 200) throw new Error('Odoo respondió HTTP ' + res.getResponseCode());
+  var d = JSON.parse(res.getContentText());
+  if (d.error) throw new Error('Odoo: ' + String((d.error.data && d.error.data.message) || d.error.message || 'error').slice(0, 200));
+  return d.result;
+}
+
+function odooUidCampo_() {
+  var cache = CacheService.getScriptCache();
+  var g = cache.get('odoo_uid_campo');
+  if (g) return Number(g);
+  var cfg = odooCfgCampo_();
+  var uid = odooRpcCampo_('common', 'authenticate', [cfg.db, cfg.user, cfg.key, {}]);
+  if (!uid) throw new Error('Odoo rechazó la autenticación (revisa ODOO_DB, ODOO_USER y ODOO_API_KEY)');
+  cache.put('odoo_uid_campo', String(uid), 6 * 3600);
+  return Number(uid);
+}
+
+function odooEjecutarCampo_(modelo, metodo, args, kw) {
+  var cfg = odooCfgCampo_();
+  return odooRpcCampo_('object', 'execute_kw', [cfg.db, odooUidCampo_(), cfg.key, modelo, metodo, args, kw || {}]);
+}
+function odooBuscarCampo_(modelo, dominio, campos) {
+  return odooEjecutarCampo_(modelo, 'search_read', [dominio], { fields: campos, context: CO_CTX, order: 'id' });
+}
+function odooLeerCampo_(modelo, ids, campos) {
+  var out = [];
+  for (var i = 0; i < ids.length; i += 150) {
+    out = out.concat(odooEjecutarCampo_(modelo, 'read', [ids.slice(i, i + 150)], { fields: campos, context: CO_CTX }));
+  }
+  return out;
+}
+
+// Servicios (movilizaciones) en curso o próximos, más los ya seguidos que siguen abiertos, con su personal, OS, OV y cliente
+function leerServiciosOdooCampo_(hoy, idsSeguimiento) {
+  var hasta = sumarDiasCampo_(hoy, CO_DIAS_ADELANTE);
+  var campos = ['x_name', 'x_studio_os_id', 'x_studio_ubicacion', 'x_studio_estado', 'x_studio_fecha_inicio', 'x_studio_fecha_fin', 'x_studio_notas'];
+  var movs = odooBuscarCampo_(CO_MODELO_MOV, [['x_studio_fecha_fin', '>=', hoy], ['x_studio_fecha_inicio', '<=', hasta]], campos);
+  var vistos = {};
+  movs.forEach(function (m) { vistos[m.id] = true; });
+  var faltan = (idsSeguimiento || []).filter(function (id) { return !vistos[id]; });
+  if (faltan.length) movs = movs.concat(odooLeerCampo_(CO_MODELO_MOV, faltan, campos));
+  if (!movs.length) return [];
+
+  var movIds = movs.map(function (m) { return m.id; });
+  var reqs = odooBuscarCampo_(CO_MODELO_REQ, [['x_studio_movilizacion_id', 'in', movIds], ['x_studio_tipo', '=', 'personal']],
+    ['x_studio_movilizacion_id', 'x_studio_resource_ids', 'x_studio_role_id']);
+  var resIds = {}, osIds = {};
+  reqs.forEach(function (r) { (r.x_studio_resource_ids || []).forEach(function (i) { resIds[i] = true; }); });
+  movs.forEach(function (m) { if (m.x_studio_os_id) osIds[m.x_studio_os_id[0]] = true; });
+  var recursos = {}, ordenes = {};
+  var rid = Object.keys(resIds).map(Number);
+  if (rid.length) odooLeerCampo_('resource.resource', rid, ['name']).forEach(function (r) { recursos[r.id] = String(r.name || '').replace(/\s+/g, ' ').trim(); });
+  var oid = Object.keys(osIds).map(Number);
+  if (oid.length) odooLeerCampo_(CO_MODELO_OS, oid, ['display_name', 'x_orden_de_venta_relacionada', 'x_partner_id']).forEach(function (o) { ordenes[o.id] = o; });
+
+  return movs.map(function (m) {
+    var os = m.x_studio_os_id ? ordenes[m.x_studio_os_id[0]] : null;
+    var personas = [];
+    reqs.forEach(function (r) {
+      if (!r.x_studio_movilizacion_id || r.x_studio_movilizacion_id[0] !== m.id) return;
+      (r.x_studio_resource_ids || []).forEach(function (i) { if (recursos[i]) personas.push({ nombre: recursos[i], rol: r.x_studio_role_id ? r.x_studio_role_id[1] : '' }); });
+    });
+    return {
+      movId: m.id, os: os ? os.display_name : (m.x_studio_os_id ? m.x_studio_os_id[1] : ''), nombreServicio: String(m.x_name || '').replace(/\s+/g, ' ').trim(),
+      ubicacion: String(m.x_studio_ubicacion || '').trim(), estadoOdoo: m.x_studio_estado || '', desde: m.x_studio_fecha_inicio || '', hasta: m.x_studio_fecha_fin || '',
+      notas: String(m.x_studio_notas || '').trim(),
+      ov: os && os.x_orden_de_venta_relacionada ? os.x_orden_de_venta_relacionada[1] : '', cliente: os && os.x_partner_id ? os.x_partner_id[1] : '',
+      personas: personas
+    };
+  });
+}
+
+// ================================================================ cruce de nombres con las fichas (funciones puras)
+function tokensCampo_(s) {
+  return String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(function (t) { return t.length > 0; });
+}
+// distancia ≤ 1 (una letra de más, de menos, distinta o dos juntas cambiadas de lugar: JHONNY ≈ JOHNNY)
+function casiIgualCampo_(a, b) {
+  if (a === b) return true;
+  var la = a.length, lb = b.length;
+  if (Math.abs(la - lb) > 1) return false;
+  var i = 0;
+  while (i < la && i < lb && a.charAt(i) === b.charAt(i)) i++;
+  if (la === lb) {
+    if (a.substr(i + 1) === b.substr(i + 1)) return true;
+    return a.charAt(i) === b.charAt(i + 1) && a.charAt(i + 1) === b.charAt(i) && a.substr(i + 2) === b.substr(i + 2);
+  }
+  return la > lb ? a.substr(i + 1) === b.substr(i) : b.substr(i + 1) === a.substr(i);
+}
+function mismoTokenCampo_(a, b) { return a === b || (a.length >= 5 && b.length >= 5 && casiIgualCampo_(a, b)); }
+
+// Ficha que corresponde a un nombre de Odoo (APELLIDOS NOMBRES). null si no hay una clara y única
+function buscarFichaCampo_(nombre, fichas) {
+  var t = tokensCampo_(nombre);
+  if (!t.length) return null;
+  var mejor = null, segundo = 0;
+  fichas.forEach(function (f) {
+    var u = f._tokens || (f._tokens = tokensCampo_(f.nombre));
+    var ok = 0;
+    t.forEach(function (a) { if (u.some(function (b) { return mismoTokenCampo_(a, b); })) ok++; });
+    var score = ok / Math.max(t.length, u.length);
+    if (ok >= 2 && score >= 0.75) {
+      if (!mejor || score > mejor.score) { segundo = mejor ? mejor.score : segundo; mejor = { ficha: f, score: score }; }
+      else if (score > segundo) segundo = score;
+    }
+  });
+  return mejor && mejor.score > segundo ? mejor.ficha : null;
+}
+
+// Personas nombradas en un texto libre (nota del servicio): al menos un apellido (1.º o 2.º término) y un nombre
+function fichasEnTextoCampo_(texto, fichas) {
+  var n = tokensCampo_(texto);
+  if (!n.length) return [];
+  return fichas.filter(function (f) {
+    var u = f._tokens || (f._tokens = tokensCampo_(f.nombre));
+    if (u.length < 3) return false;
+    var apellido = false, nombre = false, total = 0;
+    u.forEach(function (t, i) {
+      if (t.length < 3) return;
+      if (n.some(function (x) { return mismoTokenCampo_(t, x); })) { total++; if (i < 2) apellido = true; else nombre = true; }
+    });
+    return total >= 2 && apellido && nombre;
+  });
+}
+
+// ================================================================ planificación (funciones puras)
+function sumarDiasCampo_(fecha, dias) {
+  var d = new Date(fecha + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
+function unicosCampo_(lista) {
+  var v = {}, out = [];
+  lista.forEach(function (x) { if (!v[x]) { v[x] = true; out.push(x); } });
+  return out;
+}
+function igualCampo_(a, b) { return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b); }
+
+/**
+ * Qué hacer con un servicio de Odoo.
+ *   doc = el proyecto que ya existe en Firestore (o null).  contexto = { hoy, fichas: [{id, nombre}] }
+ * Devuelve { accion: 'crear'|'actualizar'|'nada'|'omitir', motivo, campos, resumen:{agregados, quitados}, sinFicha, porNota }
+ * `campos` solo trae lo que hay que escribir (todo, si se crea).
+ */
+function planificarServicioCampo_(svc, doc, contexto) {
+  var fichas = contexto.fichas, hoy = contexto.hoy;
+  var porId = {};
+  fichas.forEach(function (f) { porId[f.id] = f; });
+
+  var odooIds = [], sinFicha = [];
+  svc.personas.forEach(function (p) {
+    var f = buscarFichaCampo_(p.nombre, fichas);
+    if (f) odooIds.push(f.id); else sinFicha.push(p.nombre);
+  });
+  odooIds = unicosCampo_(odooIds);
+  var porNota = fichasEnTextoCampo_(svc.notas, fichas).map(function (f) { return f.id; }).filter(function (id) { return odooIds.indexOf(id) < 0; });
+  var odooTodos = odooIds.concat(porNota);
+  // listas guardadas siempre ordenadas: si Odoo cambia el orden de las personas no se escribe nada
+  var odooOrden = odooTodos.slice().sort(), porNotaOrden = porNota.slice().sort();
+  sinFicha = unicosCampo_(sinFicha).sort();
+
+  var cerrado = CO_CERRADOS_ODOO.indexOf(svc.estadoOdoo) >= 0 || (svc.hasta && svc.hasta < hoy);
+  var nombre = (svc.os ? svc.os + ' · ' : '') + svc.nombreServicio;
+  var lugar = [svc.ubicacion, svc.cliente, svc.ov].filter(function (x) { return x; }).join(' · ');
+  var plan = { accion: 'nada', motivo: '', campos: {}, resumen: { agregados: [], quitados: [] }, sinFicha: sinFicha, porNota: porNota };
+
+  if (!doc) {
+    if (svc.estadoOdoo === 'borrador' || svc.estadoOdoo === 'cancelada') { plan.accion = 'omitir'; plan.motivo = 'estado ' + svc.estadoOdoo; return plan; }
+    if (cerrado) { plan.accion = 'omitir'; plan.motivo = 'ya terminó'; return plan; }
+    if (!svc.desde || !svc.hasta) { plan.accion = 'omitir'; plan.motivo = 'sin fechas'; return plan; }
+    if (!odooTodos.length) { plan.accion = 'omitir'; plan.motivo = sinFicha.length ? 'su personal no tiene ficha (' + sinFicha.join(', ') + ')' : 'sin personal asignado'; return plan; }
+    plan.accion = 'crear';
+    plan.campos = {
+      nombre: nombre, lugar: lugar, desde: svc.desde, hasta: svc.hasta, estado: 'ACTIVO',
+      encargado_id: '', encargado_nombre: '',
+      cuadrilla: odooTodos.map(function (id) { return { id: id, nombre: porId[id].nombre }; }), cuadrilla_ids: odooTodos,
+      cuadrilla_odoo_ids: odooOrden, por_nota_ids: porNotaOrden, sin_ficha: sinFicha,
+      odoo_mov_id: svc.movId, ov: svc.ov, os: svc.os, cliente: svc.cliente, estado_odoo: svc.estadoOdoo, notas_odoo: svc.notas, origen: 'odoo',
+      odoo_nombre: nombre, odoo_lugar: lugar, odoo_desde: svc.desde, odoo_hasta: svc.hasta,
+      creado_por: 'odoo_sync', creado_en: new Date().toISOString()
+    };
+    plan.resumen.agregados = odooTodos.slice();
+    return plan;
+  }
+
+  // ---- proyecto existente: tres vías
+  var c = {};
+  var cambiar = function (clave, valor) { if (!igualCampo_(doc[clave], valor)) c[clave] = valor; };
+  [['nombre', nombre, 'odoo_nombre'], ['lugar', lugar, 'odoo_lugar'], ['desde', svc.desde, 'odoo_desde'], ['hasta', svc.hasta, 'odoo_hasta']].forEach(function (x) {
+    var campo = x[0], valorOdoo = x[1], sombra = x[2];
+    if (!valorOdoo) return;
+    if (doc[sombra] === undefined) { c[sombra] = valorOdoo; return; }            // primera vez: se adopta sin pisar lo que hay
+    if (doc[sombra] !== valorOdoo) { c[campo] = valorOdoo; c[sombra] = valorOdoo; }  // Odoo cambió: manda Odoo
+  });
+
+  var previoOdoo = doc.cuadrilla_odoo_ids || [];
+  var actuales = doc.cuadrilla_ids || [];
+  var manuales = actuales.filter(function (id) { return previoOdoo.indexOf(id) < 0; });
+  var nuevos = unicosCampo_(odooTodos.concat(manuales));
+  // se conserva el orden de la cuadrilla actual y se agregan al final los nuevos
+  var ordenados = actuales.filter(function (id) { return nuevos.indexOf(id) >= 0; }).concat(nuevos.filter(function (id) { return actuales.indexOf(id) < 0; }));
+  plan.resumen.agregados = ordenados.filter(function (id) { return actuales.indexOf(id) < 0; });
+  plan.resumen.quitados = actuales.filter(function (id) { return ordenados.indexOf(id) < 0; });
+  var nombres = {};
+  (doc.cuadrilla || []).forEach(function (x) { nombres[x.id] = x.nombre; });
+  if (!igualCampo_(actuales, ordenados)) {
+    c.cuadrilla = ordenados.map(function (id) { return { id: id, nombre: (porId[id] && porId[id].nombre) || nombres[id] || id }; });
+    c.cuadrilla_ids = ordenados;
+  }
+  cambiar('cuadrilla_odoo_ids', odooOrden);
+  cambiar('por_nota_ids', porNotaOrden);
+  cambiar('sin_ficha', sinFicha);
+  cambiar('estado_odoo', svc.estadoOdoo);
+  cambiar('notas_odoo', svc.notas);
+  cambiar('ov', svc.ov); cambiar('os', svc.os); cambiar('cliente', svc.cliente);
+  if (doc.odoo_mov_id !== svc.movId) c.odoo_mov_id = svc.movId;
+  if (doc.origen !== 'odoo') c.origen = 'odoo';
+  // cierra, nunca reabre
+  if (cerrado && doc.estado !== 'CERRADO') c.estado = 'CERRADO';
+
+  if (Object.keys(c).length) {
+    // si lo único que cambió es la «sombra» o datos informativos no hace falta avisar; igual se guarda
+    plan.accion = 'actualizar';
+    c.odoo_sync_en = new Date().toISOString();
+    plan.campos = c;
+  }
+  return plan;
+}
+
+// ================================================================ Firestore
+function listarProyectosCampo_() {
+  var lista = [], token = '';
+  do {
+    var url = notifBaseFirestore_() + '/' + CO_COL + '?pageSize=300&key=' + EVAL_API_KEY_FIREBASE + (token ? '&pageToken=' + encodeURIComponent(token) : '');
+    var res = fetchFirestore_(url, { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) throw new Error('No se pudo leer ' + CO_COL + ': ' + res.getContentText().slice(0, 200));
+    var d = JSON.parse(res.getContentText());
+    (d.documents || []).forEach(function (doc) {
+      var p = valorAvisoAlm_({ mapValue: { fields: doc.fields || {} } }) || {};
+      p.id = doc.name.split('/').pop();
+      p._nombreDoc = doc.name;
+      p._updateTime = doc.updateTime;
+      lista.push(p);
+    });
+    token = d.nextPageToken || '';
+  } while (token);
+  return lista;
+}
+
+function nombreDocCampo_(id) {
+  return 'projects/' + EVAL_PROYECTO_FIRESTORE + '/databases/(default)/documents/' + CO_COL + '/' + id;
+}
+
+// Crea (doc nulo: solo si no existe), actualiza campos concretos solo si nadie lo tocó desde que se leyó (doc con
+// _updateTime) o, con `siExiste`, actualiza campos sueltos de un documento que ya existe sin más condición
+function escribirProyectoCampo_(id, campos, doc, siExiste) {
+  var fields = {};
+  Object.keys(campos).forEach(function (k) { fields[k] = valorFirestore_(campos[k]); });
+  var condicion = siExiste ? { exists: true } : (doc ? { updateTime: doc._updateTime } : { exists: false });
+  var write = { update: { name: nombreDocCampo_(id), fields: fields }, updateMask: { fieldPaths: Object.keys(campos) }, currentDocument: condicion };
+  var res = fetchFirestore_(notifBaseFirestore_().replace(/\/documents$/, '/documents:commit') + '?key=' + EVAL_API_KEY_FIREBASE, {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify({ writes: [write] })
+  });
+  if (res.getResponseCode() !== 200) { Logger.log('Proyecto ' + id + ' no escrito (' + res.getResponseCode() + '): ' + res.getContentText().slice(0, 200)); return false; }
+  return true;
+}
+
+function guardarEstadoCampoOdoo_(estado) {
+  var fields = {};
+  Object.keys(estado).forEach(function (k) { fields[k] = valorFirestore_(estado[k]); });
+  fetchFirestore_(notifBaseFirestore_() + '/' + CO_CFG + '?key=' + EVAL_API_KEY_FIREBASE, {
+    method: 'patch', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify({ fields: fields })
+  });
+}
+
+// ================================================================ avisos
+function fechaCortaCampo_(f) { var m = String(f || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+
+function avisarNuevoProyectoCampo_(id, c) {
+  var tthh = [];
+  try { tthh = destinatariosTthhPermisos_(); } catch (e) { Logger.log('TTHH no disponible: ' + e); }
+  var texto = '«' + c.nombre + '» · ' + fechaCortaCampo_(c.desde) + ' al ' + fechaCortaCampo_(c.hasta) + ' · ' + c.cuadrilla_ids.length + ' persona(s)';
+  var wa = '📍 Nuevo proyecto de campo desde Odoo: ' + texto + '.\n\nFalta designar al encargado: panel → *Campo* → *Editar*.';
+  var okWa = 0;
+  tthh.forEach(function (t) {
+    crearNotificacion_({ para: String(t.id), tipo: 'campo_nuevo', titulo: 'Proyecto de campo por designar', texto: texto,
+      enlace: { modulo: 'campo_proyecto', id: id }, clave: 'campo_odoo_' + id + '_nuevo_' + t.id });
+    var r = whatsappA_(t.id, wa);
+    if (r && r.ok) okWa++;
+  });
+  return 'TTHH ' + tthh.length + ' (campana) · WhatsApp ' + okWa + '/' + tthh.length;
+}
+
+function avisarCambioCuadrillaCampo_(doc, plan, fichasPorId) {
+  if (!doc.encargado_id || (!plan.resumen.agregados.length && !plan.resumen.quitados.length)) return;
+  var n = function (ids) { return ids.map(function (i) { return nombreCorto_((fichasPorId[i] && fichasPorId[i].nombre) || i); }).join(', '); };
+  var partes = [];
+  if (plan.resumen.agregados.length) partes.push('se suma ' + n(plan.resumen.agregados));
+  if (plan.resumen.quitados.length) partes.push('sale ' + n(plan.resumen.quitados));
+  crearNotificacion_({ para: String(doc.encargado_id), tipo: 'campo_cuadrilla', titulo: 'Cambió la cuadrilla de tu proyecto',
+    texto: (doc.nombre || '') + ' · ' + partes.join(' · '), enlace: { modulo: 'campo_proyecto', id: doc.id },
+    clave: 'campo_odoo_' + doc.id + '_cuad_' + Utilities.formatDate(new Date(), CO_ZONA, 'yyyyMMddHH') + '_' + doc.encargado_id });
+}
+
+// ================================================================ ejecución
+function sincronizarCampoOdoo() { conCandadoCampoOdoo_(true); }
+function simularCampoOdoo() { conCandadoCampoOdoo_(false); }
+function conCandadoCampoOdoo_(aplicar) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) { Logger.log('Otra ejecución en curso'); return; }
+  try { ejecutarCampoOdoo_(aplicar); } finally { lock.releaseLock(); }
+}
+
+function ejecutarCampoOdoo_(aplicar) {
+  var hoy = Utilities.formatDate(new Date(), CO_ZONA, 'yyyy-MM-dd');
+  var resumen = { creados: 0, actualizados: 0, sin_cambios: 0, omitidos: 0 }, errores = [];
+  var fichas = listarEmpleadosFirestore_().filter(function (e) {
+    return String(e.activo == null ? 'SI' : e.activo).toUpperCase() !== 'NO' && String(e.estado || '').toUpperCase() !== 'INACTIVO';
+  }).map(function (e) { return { id: String(e.id), nombre: String(e.nombre || '') }; });
+  var fichasPorId = {};
+  fichas.forEach(function (f) { fichasPorId[f.id] = f; });
+
+  var docs = listarProyectosCampo_();
+  var porMov = {}, porNombre = {};
+  docs.forEach(function (d) { if (d.odoo_mov_id != null) porMov[d.odoo_mov_id] = d; else if (d.nombre) porNombre[d.nombre] = d; });
+  var seguimiento = docs.filter(function (d) { return d.odoo_mov_id != null && d.estado !== 'CERRADO'; }).map(function (d) { return Number(d.odoo_mov_id); });
+
+  var servicios = leerServiciosOdooCampo_(hoy, seguimiento);
+  Logger.log((aplicar ? 'SINCRONIZACIÓN' : 'SIMULACIÓN (no cambia nada)') + ' · ' + hoy + ' · ' + servicios.length + ' servicio(s) de Odoo en curso o próximos · ' + docs.length + ' proyecto(s) en Campo');
+
+  servicios.forEach(function (svc) {
+    var etiqueta = '[' + svc.movId + '] ' + (svc.os ? svc.os + ' · ' : '') + svc.nombreServicio + ' (' + svc.desde + ' → ' + svc.hasta + ', ' + svc.estadoOdoo + ')';
+    try {
+      var doc = porMov[svc.movId] || porNombre[(svc.os ? svc.os + ' · ' : '') + svc.nombreServicio] || null;
+      var plan = planificarServicioCampo_(svc, doc, { hoy: hoy, fichas: fichas });
+      var detalle = plan.resumen.agregados.length || plan.resumen.quitados.length ? ' · personal +' + plan.resumen.agregados.length + ' −' + plan.resumen.quitados.length : '';
+      if (plan.sinFicha.length) detalle += ' · SIN FICHA: ' + plan.sinFicha.join(', ');
+      if (plan.porNota.length) detalle += ' · por nota: ' + plan.porNota.map(function (i) { return nombreCorto_(fichasPorId[i].nombre); }).join(', ');
+
+      if (plan.accion === 'omitir') { resumen.omitidos++; Logger.log('— omitido ' + etiqueta + ': ' + plan.motivo); return; }
+      if (plan.accion === 'nada') { resumen.sin_cambios++; Logger.log('= sin cambios ' + etiqueta); return; }
+      if (plan.accion === 'crear') {
+        var id = 'odoo_mov_' + svc.movId;
+        Logger.log('+ CREAR ' + etiqueta + ' · ' + plan.campos.cuadrilla_ids.length + ' persona(s)' + detalle + ' · sin encargado');
+        if (aplicar) {
+          if (!escribirProyectoCampo_(id, plan.campos, null)) { errores.push('No se pudo crear ' + id); return; }
+          var av = avisarNuevoProyectoCampo_(id, plan.campos);
+          escribirProyectoCampo_(id, { aviso_tthh: av }, null, true);
+          Logger.log('   avisos: ' + av);
+        }
+        resumen.creados++;
+      } else {
+        Logger.log('~ ACTUALIZAR ' + etiqueta + ' · campos: ' + Object.keys(plan.campos).filter(function (k) { return k !== 'odoo_sync_en'; }).join(', ') + detalle);
+        if (aplicar) {
+          if (!escribirProyectoCampo_(doc.id, plan.campos, doc)) { errores.push('Cambio rechazado en ' + doc.id + ' (alguien lo editó a la vez; se reintenta en la próxima)'); return; }
+          avisarCambioCuadrillaCampo_(doc, plan, fichasPorId);
+        }
+        resumen.actualizados++;
+      }
+    } catch (e) {
+      errores.push(etiqueta + ': ' + (e.message || e));
+      Logger.log('✗ ' + etiqueta + ': ' + (e.message || e));
+    }
+  });
+
+  Logger.log('Resumen: ' + JSON.stringify(resumen) + (errores.length ? ' · errores: ' + errores.join(' | ') : ''));
+  if (aplicar) guardarEstadoCampoOdoo_({ ultima_ejecucion: new Date().toISOString(), resumen: resumen, errores: errores, servicios_odoo: servicios.length });
+}
+
+// ================================================================ editor (▶)
+function probarOdooCampo() {
+  try {
+    var cfg = odooCfgCampo_();
+    var v = odooRpcCampo_('common', 'version', []);
+    Logger.log('Odoo ' + cfg.url.replace(/^https?:\/\//, '') + ' · versión ' + (v && v.server_version));
+    var uid = odooUidCampo_();
+    var n = odooEjecutarCampo_(CO_MODELO_MOV, 'search_count', [[]], { context: CO_CTX });
+    Logger.log('Autenticación correcta (uid ' + uid + ') · movilizaciones visibles: ' + n);
+  } catch (e) {
+    Logger.log('No se pudo conectar con Odoo: ' + (e.message || e));
+  }
+}
+
+function instalarCampoOdoo() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'sincronizarCampoOdoo') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('sincronizarCampoOdoo').timeBased().everyHours(1).create();
+  Logger.log('Activador instalado: sincronizarCampoOdoo cada hora.');
+}

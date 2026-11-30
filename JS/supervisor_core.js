@@ -10112,6 +10112,7 @@ function montarCampanaPanel(session) {
     rrhh: tienePermisoAdmin(session),
     onAbrir: enlace => {
       if (enlace.modulo === 'visitas') { cambiarPanel('visitas'); return; }
+      if (enlace.modulo === 'campo_proyecto') { window.__cpEnlacePendiente = enlace; cambiarPanel('campo'); return; }   // aviso de un proyecto de campo (JS/campo.js)
       if (enlace.modulo === 'campo') { window.abrirPermisoCampo(enlace.empleadoId); return; }
       if (enlace.modulo === 'permisos') { cambiarPanel('permisos'); cargarPanelPermisos(enlace); return; }
       if (enlace.modulo !== 'desempeno') return;

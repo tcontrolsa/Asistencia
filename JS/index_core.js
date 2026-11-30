@@ -9037,7 +9037,7 @@ function abrirEnlaceAviso(enlace) {
     } else if (enlace.modulo === 'permisos') {
         window.__pmEnlacePendiente = enlace;
         navigateTo('permisos');
-    } else if (enlace.modulo === 'campo') {
+    } else if (enlace.modulo === 'campo_proyecto') {
         navigateTo('campo');
     }
 }

@@ -74,3 +74,6 @@
 .cp-btn-peligro:disabled { background: #fca5a5; border-color: #fca5a5; cursor: not-allowed; }
 .cp-btn-peligro-suave { color: #b91c1c; border-color: #fecaca; background: #fff5f5; }
 .cp-lista-elim { margin: 0; padding-left: 18px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+/* Proyectos que vienen de Odoo */
+.cp-chip-ambar { background: #fde68a; color: #92400e; }
+.cp-chip-odoo { background: #e0e7ff; color: #3730a3; }
