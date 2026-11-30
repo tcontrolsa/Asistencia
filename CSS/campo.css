@@ -209,3 +209,24 @@
 .cp-datos dt { font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #94a3b8; margin: 0 0 2px; }
 .cp-datos dd { margin: 0; font-size: 13px; font-weight: 600; color: #1e293b; word-break: break-word; }
 @media (max-width: 560px) { .cp-card .cp-card-top, .cp-hero .cp-card-top { padding-right: 0; padding-top: 30px; } }
+
+/* Cascos por tipo de persona: blanco = ingeniero, azul = operador, dorado = encargado */
+.cp-avw { position: relative; display: inline-flex; flex: 0 0 auto; }
+.cp-pila .cp-avw + .cp-avw { margin-left: -9px; }
+.cp-casco { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%; background: #1e293b; border: 1.5px solid #fff; font-size: 8.5px; line-height: 1; flex: 0 0 auto; }
+.cp-avw .cp-casco { position: absolute; right: -4px; bottom: -3px; }
+.cp-avw .cp-av-l ~ .cp-casco { width: 21px; height: 21px; font-size: 11px; right: -5px; bottom: -4px; }
+.cp-casco-ingeniero i { color: #ffffff; }
+.cp-casco-operador i { color: #3b82f6; }
+.cp-casco-encargado { background: #422006; }
+.cp-casco-encargado i { color: #fbbf24; }
+.cp-leyenda { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; color: #475569; margin: 0 0 10px; }
+.cp-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+.cp-rol { font-weight: 700; }
+.cp-rol-ingeniero { color: #475569; }
+.cp-rol-operador { color: #2563eb; }
+.cp-rol-encargado { color: #b45309; }
+.cp-hero-pie-sin-linea { margin-top: 0; padding-top: 0; border-top: 0; }
+.cp-item-fila { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #f1f5f9; padding-right: 8px; }
+.cp-item-fila .cp-item { flex: 1; border-bottom: 0; }
+.cp-tipo { font: inherit; font-size: 12px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 4px 6px; background: #fff; color: #334155; }
