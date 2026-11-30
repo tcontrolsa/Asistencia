@@ -241,17 +241,26 @@
     // ---------------------------------------------------------------- listado: pestañas, búsqueda y tarjetas
     function tarjeta(p) {
       const e = estadoProyecto(p), n = partirNombre(p), c = p.cuadrilla || [], sin = sinEncargado(p) && !esCerrado(p);
-      const pila = c.slice(0, 5).map(x => avatarHtml(x.id, x.nombre, 's', st.fotos, rolDePersona(p, x.id))).join('') + (c.length > 5 ? `<span class="cp-av cp-av-s cp-av-mas">+${c.length - 5}</span>` : '');
+      // La cuadrilla se muestra sin el encargado (ya tiene su propio bloque) y con las fotos separadas, sin pisarse
+      const resto = c.filter(x => String(x.id) !== String(p.encargado_id));
+      const MAX = 6;
+      const equipo = resto.slice(0, MAX).map(x => avatarHtml(x.id, x.nombre, 'm', st.fotos, rolDePersona(p, x.id))).join('')
+        + (resto.length > MAX ? `<span class="cp-av cp-av-m cp-av-mas" title="${resto.length - MAX} más">+${resto.length - MAX}</span>` : '');
+      const lugar = String(p.lugar || '').replace(/\s*·\s*OV\d+\s*$/i, '');   // la OV ya está en la esquina
       return `<button type="button" class="cp-card cp-e-${e.clave}${sin ? ' cp-e-sin' : ''}" data-abrir="${esc(p.id)}">
         ${esquinaIds(p, n)}
         <div class="cp-card-top"><span class="cp-estado cp-estado-${e.clave}">${esc(e.txt)}</span>${sin ? '<span class="cp-estado cp-estado-sin"><i class="fas fa-user-tie"></i> Por designar</span>' : ''}${p.origen === 'odoo' ? '<span class="cp-odoo" title="Se sincroniza con Odoo">Odoo</span>' : ''}</div>
         <div class="cp-card-tit">${esc(n.titulo)}</div>
-        <div class="cp-card-linea"><i class="fas fa-location-dot"></i> <span>${esc(p.lugar || 'Sin lugar indicado')}</span></div>
-        <div class="cp-card-linea"><i class="fas fa-calendar-days"></i> <span>${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</span></div>
+        <div class="cp-card-datos">
+          <span class="cp-dato"><i class="fas fa-location-dot"></i>${esc(lugar || 'Sin lugar indicado')}</span>
+          <span class="cp-dato"><i class="fas fa-calendar-days"></i>${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</span>
+        </div>
         <div class="cp-card-pie">
-          <div class="cp-enc">${sinEncargado(p) ? '<span class="cp-enc-vacio"><i class="fas fa-user-tie"></i> Sin encargado</span>'
-            : `${avatarHtml(p.encargado_id, p.encargado_nombre, 's', st.fotos, 'encargado')}<span class="cp-enc-txt"><small>Encargado</small><b>${esc(nombreCorto(p.encargado_nombre))}</b></span>`}</div>
-          <div class="cp-pila" title="${c.length} persona(s) en la cuadrilla">${pila}<span class="cp-cuenta"><i class="fas fa-users"></i> ${c.length}</span></div>
+          <div class="cp-pie-col cp-pie-enc"><span class="cp-pie-lbl">Encargado</span>
+            ${sinEncargado(p) ? '<span class="cp-enc-vacio"><i class="fas fa-user-tie"></i> Sin encargado</span>'
+              : `<div class="cp-enc">${avatarHtml(p.encargado_id, p.encargado_nombre, 'm', st.fotos, 'encargado')}<b class="cp-enc-nombre">${esc(nombreCorto(p.encargado_nombre))}</b></div>`}</div>
+          <div class="cp-pie-col cp-pie-eq"><span class="cp-pie-lbl">Cuadrilla · ${resto.length}</span>
+            <div class="cp-equipo">${equipo || '<span class="cp-peq">Sin más personal</span>'}</div></div>
         </div></button>`;
     }
 

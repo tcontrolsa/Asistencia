@@ -230,3 +230,21 @@
 .cp-item-fila { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #f1f5f9; padding-right: 8px; }
 .cp-item-fila .cp-item { flex: 1; border-bottom: 0; }
 .cp-tipo { font: inherit; font-size: 12px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 4px 6px; background: #fff; color: #334155; }
+
+/* Tarjeta rediseñada: datos en una línea y pie con Encargado y Cuadrilla, sin fotos encimadas */
+.cp-grid { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+.cp-card { gap: 8px; padding: 14px 16px 14px; }
+.cp-card-datos { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.cp-dato { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: #475569; }
+.cp-dato i { color: #94a3b8; width: 14px; text-align: center; }
+.cp-card .cp-card-pie { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 10px 22px; align-items: start; }
+.cp-pie-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cp-pie-lbl { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
+.cp-pie-enc .cp-enc { gap: 10px; }
+.cp-enc-nombre { font-size: 13px; font-weight: 700; color: #0f172a; line-height: 1.2; max-width: 150px; overflow-wrap: anywhere; }
+.cp-equipo { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+.cp-equipo .cp-avw + .cp-avw, .cp-equipo .cp-av + .cp-av { margin-left: 0; }
+@media (max-width: 480px) {
+  .cp-grid { grid-template-columns: 1fr; }
+  .cp-card .cp-card-pie { grid-template-columns: 1fr; }
+}
