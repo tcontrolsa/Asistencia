@@ -375,7 +375,7 @@
         const soloHosp = (p.solo_hospedaje_ids || []).indexOf(x.id) >= 0;
         return `<div class="cp-persona${ent ? '' : ' cp-persona-no'}">${avatarHtml(x.id, x.nombre, 'l', st.fotos, rol)}
           <div class="cp-persona-txt"><b>${esc(nombreCorto(x.nombre))}</b>
-            <span class="cp-peq">${esc(x.id)} · <b class="cp-rol cp-rol-${rol}">${ROLES_CASCO[rol]}</b>${porNota ? ' · <span class="cp-chip cp-chip-odoo" title="Nombrado en la nota del servicio en Odoo, no en la lista de personal">por nota</span>' : ''}${soloHosp ? ' · <span class="cp-chip cp-chip-hosp" title="En Odoo consta solo en el hospedaje, no en el requerimiento de personal: ya se avisó a TTHH para que lo corrijan"><i class="fas fa-bed"></i> solo hospedaje</span>' : ''}</span></div>
+            <span class="cp-peq">${esc(x.id)} · <b class="cp-rol cp-rol-${rol}">${ROLES_CASCO[rol]}</b>${porNota ? ' · <span class="cp-chip cp-chip-odoo" title="Nombrado en la nota del servicio en Odoo, no en la lista de personal">por nota</span>' : ''}${/^9d{3}$/.test(String(x.id)) ? ' · <span class="cp-chip cp-chip-ext" title="Colaborador externo (personal de apoyo, no es de planta)"><i class="fas fa-user-tag"></i> externo</span>' : ''}${soloHosp ? ' · <span class="cp-chip cp-chip-hosp" title="En Odoo consta solo en el hospedaje, no en el requerimiento de personal: ya se avisó a TTHH para que lo corrijan"><i class="fas fa-bed"></i> solo hospedaje</span>' : ''}</span></div>
           ${ent ? `<span class="cp-pill cp-pill-ok"><i class="fas fa-check"></i> ${esc(String(ent.hora).slice(0, 5))}${campo ? ' · Campo' : ''}</span>` : '<span class="cp-pill cp-pill-no">Sin marcar</span>'}</div>`;
       }).join('');
       const marcaron = c.filter(x => entradaDe(marcas[x.id])).length;
