@@ -9488,6 +9488,12 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     });
+    // Mis EPP (página aparte para todos; pide la contraseña de la app)
+    document.getElementById('navItemMisEpp')?.addEventListener('click', () => {
+        if (!isAuthenticated) return;
+        cerrarMenuMas();
+        window.open('epp.html', '_blank');
+    });
     // Despacho de EPP (página aparte; pide la contraseña de la app)
     document.getElementById('navItemEpp')?.addEventListener('click', () => {
         if (!isAuthenticated) return;
