@@ -15,6 +15,10 @@
  * Personal de un servicio = requerimientos de tipo «personal» (recursos asignados). Además, si la NOTA del servicio
  * nombra a alguien (p. ej. «Personal de Ingeniería asignado, Jhonny Pumalema y Bladimir Aimara») y esa persona tiene
  * ficha (al menos un apellido y un nombre que coincidan), se añade y queda marcada «por nota» (por_nota_ids).
+ * También cuentan los nombres escritos en la DESCRIPCIÓN del requerimiento de personal (x_studio_descripcion_solicitada,
+ * x_studio_nota_solicitud y x_studio_notas_asignacion) cuando el requerimiento está «asignado»: p. ej. «1 Ingeniero (Mick
+ * Valencia) / 1 Técnico (Pedro Andrade)» aunque en «Recursos asignados» solo esté uno. Cada línea aporta su cargo: la que
+ * dice «Ingeniero» marca a quien nombra como ingeniero. Quedan como «por nota».
  * Quien no tiene ficha se anota en sin_ficha (no entra a la cuadrilla: va por ID de empleado).
  *
  * Tipo de cada persona (casco en el panel): el rol «Ingeniero» del requerimiento de Odoo, o estar nombrado en una nota
@@ -110,7 +114,8 @@ function leerServiciosOdooCampo_(hoy, idsSeguimiento) {
 
   var movIds = movs.map(function (m) { return m.id; });
   var reqs = odooBuscarCampo_(CO_MODELO_REQ, [['x_studio_movilizacion_id', 'in', movIds], ['x_studio_tipo', '=', 'personal']],
-    ['x_studio_movilizacion_id', 'x_studio_resource_ids', 'x_studio_role_id']);
+    ['x_studio_movilizacion_id', 'x_studio_resource_ids', 'x_studio_role_id', 'x_studio_estado_req',
+     'x_studio_descripcion_solicitada', 'x_studio_nota_solicitud', 'x_studio_notas_asignacion']);
   var resIds = {}, osIds = {};
   reqs.forEach(function (r) { (r.x_studio_resource_ids || []).forEach(function (i) { resIds[i] = true; }); });
   movs.forEach(function (m) { if (m.x_studio_os_id) osIds[m.x_studio_os_id[0]] = true; });
@@ -122,9 +127,14 @@ function leerServiciosOdooCampo_(hoy, idsSeguimiento) {
 
   return movs.map(function (m) {
     var os = m.x_studio_os_id ? ordenes[m.x_studio_os_id[0]] : null;
-    var personas = [];
+    var personas = [], lineasReq = [];
     reqs.forEach(function (r) {
       if (!r.x_studio_movilizacion_id || r.x_studio_movilizacion_id[0] !== m.id) return;
+      if (r.x_studio_estado_req === 'asignado') {
+        [r.x_studio_descripcion_solicitada, r.x_studio_nota_solicitud, r.x_studio_notas_asignacion].forEach(function (t) {
+          String(t || '').split(/[\n;]+/).forEach(function (l) { l = l.trim(); if (l) lineasReq.push(l); });
+        });
+      }
       (r.x_studio_resource_ids || []).forEach(function (i) { if (recursos[i]) personas.push({ nombre: recursos[i], rol: r.x_studio_role_id ? r.x_studio_role_id[1] : '' }); });
     });
     return {
@@ -132,7 +142,7 @@ function leerServiciosOdooCampo_(hoy, idsSeguimiento) {
       ubicacion: String(m.x_studio_ubicacion || '').trim(), estadoOdoo: m.x_studio_estado || '', desde: m.x_studio_fecha_inicio || '', hasta: m.x_studio_fecha_fin || '',
       notas: String(m.x_studio_notas || '').trim(),
       ov: os && os.x_orden_de_venta_relacionada ? os.x_orden_de_venta_relacionada[1] : '', cliente: os && os.x_partner_id ? os.x_partner_id[1] : '',
-      personas: personas
+      personas: personas, lineasReq: lineasReq
     };
   });
 }
@@ -221,13 +231,23 @@ function planificarServicioCampo_(svc, doc, contexto) {
   });
   odooIds = unicosCampo_(odooIds);
   var porNota = fichasEnTextoCampo_(svc.notas, fichas).map(function (f) { return f.id; }).filter(function (id) { return odooIds.indexOf(id) < 0; });
+  var deNota = porNota.slice();   // los de la nota del servicio (los de las líneas de requerimiento llevan su propio cargo)
+  // nombres en la descripción de los requerimientos asignados: cuentan aunque el recurso no esté enlazado en Odoo
+  var ingLinea = [];
+  (svc.lineasReq || []).forEach(function (l) {
+    fichasEnTextoCampo_(l, fichas).forEach(function (f) {
+      if (odooIds.indexOf(f.id) < 0 && porNota.indexOf(f.id) < 0) porNota.push(f.id);
+      if (/ingenier/i.test(l)) ingLinea.push(f.id);
+    });
+  });
   var odooTodos = odooIds.concat(porNota);
   // listas guardadas siempre ordenadas: si Odoo cambia el orden de las personas no se escribe nada
   var odooOrden = odooTodos.slice().sort(), porNotaOrden = porNota.slice().sort();
   // ingenieros según Odoo: rol «Ingeniero» en el requerimiento, o nombrados en una nota que habla de ingeniería
   var ingOdoo = [];
   svc.personas.forEach(function (p) { if (/ingenier/i.test(p.rol || '')) { var f = buscarFichaCampo_(p.nombre, fichas); if (f) ingOdoo.push(f.id); } });
-  if (/ingenier/i.test(svc.notas || '')) porNota.forEach(function (id) { ingOdoo.push(id); });
+  if (/ingenier/i.test(svc.notas || '')) deNota.forEach(function (id) { ingOdoo.push(id); });
+  ingLinea.forEach(function (id) { ingOdoo.push(id); });
   ingOdoo = unicosCampo_(ingOdoo).sort();
   sinFicha = unicosCampo_(sinFicha).sort();
 
