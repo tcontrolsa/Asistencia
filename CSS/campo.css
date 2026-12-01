@@ -257,6 +257,10 @@
 .cp-enc-sel-t { display: block; font-weight: 600; margin-bottom: 6px; }
 #cpEncLista { display: flex; flex-wrap: wrap; gap: 6px; }
 .cp-chip-enc { border: 1px solid #cbd5e1; background: #fff; color: #0f172a; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.cp-chip-enc { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 5px; }
 .cp-chip-enc:hover { border-color: #b8860b; }
+.cp-item { align-items: center; }
+.cp-item .cp-av { flex: none; }
+.cp-item-nom { min-width: 0; }
 .cp-chip-enc-on { background: #fef3c7; border-color: #b8860b; color: #78350f; font-weight: 700; }
 .cp-nota-hosp { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }

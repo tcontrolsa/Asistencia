@@ -534,14 +534,14 @@
       const pintarEnc = () => {
         const ids = [...sel.keys()]; if (encId && !sel.has(encId)) ids.unshift(encId);
         const nom = id => sel.get(id) || (emps.find(e => e.id === id) || {}).nombre || d.encargado_nombre || id;
-        $('#cpEncLista').innerHTML = ids.length ? ids.map(id => `<button type="button" class="cp-chip-enc${id === encId ? ' cp-chip-enc-on' : ''}" data-enc="${esc(id)}" aria-pressed="${id === encId}">${id === encId ? '<i class="fas fa-hard-hat"></i> ' : ''}${esc(nombreCorto(nom(id)))} <span class="cp-peq">${esc(id)}</span></button>`).join('')
+        $('#cpEncLista').innerHTML = ids.length ? ids.map(id => `<button type="button" class="cp-chip-enc${id === encId ? ' cp-chip-enc-on' : ''}" data-enc="${esc(id)}" aria-pressed="${id === encId}">${avatarHtml(id, nom(id), 's', st.fotos, id === encId ? 'encargado' : '')}<span>${esc(nombreCorto(nom(id)))}</span> <span class="cp-peq">${esc(id)}</span></button>`).join('')
           : '<span class="cp-peq">Primero elige la cuadrilla abajo; aquí podrás elegir al encargado con un clic.</span>';
       };
       $('#cpEncLista').onclick = e => { const b = e.target.closest('[data-enc]'); if (!b) return; encId = encId === b.dataset.enc ? '' : b.dataset.enc; pintarEnc(); };
       const pintar = () => {
         const q = norm($('#cpBuscar').value);
         const vis = emps.filter(e => sel.has(e.id) || !q || norm(`${e.nombre} ${e.id} ${e.area}`).includes(q)).slice(0, 80);
-        $('#cpLista').innerHTML = vis.map(e => `<div class="cp-item-fila"><label class="cp-item"><input type="checkbox" data-id="${esc(e.id)}"${sel.has(e.id) ? ' checked' : ''}> ${esc(e.nombre)} <span class="cp-peq">${esc(e.id)} · ${esc(e.area)}</span></label>` +
+        $('#cpLista').innerHTML = vis.map(e => `<div class="cp-item-fila"><label class="cp-item"><input type="checkbox" data-id="${esc(e.id)}"${sel.has(e.id) ? ' checked' : ''}> ${avatarHtml(e.id, e.nombre, 's', st.fotos)} <span class="cp-item-nom">${esc(e.nombre)} <span class="cp-peq">${esc(e.id)} · ${esc(e.area)}</span></span></label>` +
           `<select class="cp-tipo" data-tipo="${esc(e.id)}" title="Tipo de persona (casco)"${sel.has(e.id) ? '' : ' hidden'}><option value="operador">Operador</option><option value="ingeniero"${tipos[e.id] === 'ingeniero' ? ' selected' : ''}>Ingeniero</option></select></div>`).join('') || '<div class="cp-vacio">Sin coincidencias</div>';
         $('#cpCuenta').textContent = `(${sel.size} elegidas)`;
       };
