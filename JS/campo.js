@@ -42,6 +42,8 @@
   const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const toast = (m, t = 'info') => { const f = window.mostrarToast || window.showToast; if (typeof f === 'function') f(m, t); };
   // Proyectos que crea la sincronización con Odoo (JS/campo_odoo.gs) llegan sin encargado: TTHH lo designa desde el panel
+  // Colaboradores externos (serie 9000): no necesitan marcar asistencia en campo
+  const esExterno = id => /^9d{3}$/.test(String(id));
   const sinEncargado = p => !!p && !p.encargado_id;
   const encargadoTxt = p => sinEncargado(p) ? '<span class="cp-chip cp-chip-ambar">Por designar</span>' : `${esc(nombreCorto(p.encargado_nombre))} (${esc(p.encargado_id)})`;
   async function leerSyncOdoo() {
@@ -373,12 +375,13 @@
         const porNota = (p.por_nota_ids || []).indexOf(x.id) >= 0;
         const rol = rolDePersona(p, x.id);
         const soloHosp = (p.solo_hospedaje_ids || []).indexOf(x.id) >= 0;
-        return `<div class="cp-persona${ent ? '' : ' cp-persona-no'}">${avatarHtml(x.id, x.nombre, 'l', st.fotos, rol)}
+        return `<div class="cp-persona${ent || esExterno(x.id) ? '' : ' cp-persona-no'}">${avatarHtml(x.id, x.nombre, 'l', st.fotos, rol)}
           <div class="cp-persona-txt"><b>${esc(nombreCorto(x.nombre))}</b>
-            <span class="cp-peq">${esc(x.id)} · <b class="cp-rol cp-rol-${rol}">${ROLES_CASCO[rol]}</b>${porNota ? ' · <span class="cp-chip cp-chip-odoo" title="Nombrado en la nota del servicio en Odoo, no en la lista de personal">por nota</span>' : ''}${/^9d{3}$/.test(String(x.id)) ? ' · <span class="cp-chip cp-chip-ext" title="Colaborador externo (personal de apoyo, no es de planta)"><i class="fas fa-user-tag"></i> externo</span>' : ''}${soloHosp ? ' · <span class="cp-chip cp-chip-hosp" title="En Odoo consta solo en el hospedaje, no en el requerimiento de personal: ya se avisó a TTHH para que lo corrijan"><i class="fas fa-bed"></i> solo hospedaje</span>' : ''}</span></div>
-          ${ent ? `<span class="cp-pill cp-pill-ok"><i class="fas fa-check"></i> ${esc(String(ent.hora).slice(0, 5))}${campo ? ' · Campo' : ''}</span>` : '<span class="cp-pill cp-pill-no">Sin marcar</span>'}</div>`;
+            <span class="cp-peq">${esc(x.id)} · <b class="cp-rol cp-rol-${rol}">${ROLES_CASCO[rol]}</b>${porNota ? ' · <span class="cp-chip cp-chip-odoo" title="Nombrado en la nota del servicio en Odoo, no en la lista de personal">por nota</span>' : ''}${esExterno(x.id) ? ' · <span class="cp-chip cp-chip-ext" title="Colaborador externo (personal de apoyo, no es de planta)"><i class="fas fa-user-tag"></i> externo</span>' : ''}${soloHosp ? ' · <span class="cp-chip cp-chip-hosp" title="En Odoo consta solo en el hospedaje, no en el requerimiento de personal: ya se avisó a TTHH para que lo corrijan"><i class="fas fa-bed"></i> solo hospedaje</span>' : ''}</span></div>
+          ${ent ? `<span class="cp-pill cp-pill-ok"><i class="fas fa-check"></i> ${esc(String(ent.hora).slice(0, 5))}${campo ? ' · Campo' : ''}</span>` : esExterno(x.id) ? '<span class="cp-pill cp-pill-ext" title="El personal externo no necesita marcar asistencia">No requiere marcar</span>' : '<span class="cp-pill cp-pill-no">Sin marcar</span>'}</div>`;
       }).join('');
-      const marcaron = c.filter(x => entradaDe(marcas[x.id])).length;
+      const obligados = c.filter(x => !esExterno(x.id));   // los externos no cuentan para «marcaron»
+      const marcaron = obligados.filter(x => entradaDe(marcas[x.id])).length;
       const esHoy = st.fecha === hoyStr();
       cont.innerHTML = `<button type="button" class="cp-btn cp-btn-atras" data-volver><i class="fas fa-arrow-left"></i> Proyectos</button>
         <div class="cp-hero cp-e-${e.clave}">
@@ -418,7 +421,7 @@
             <button type="button" class="cp-btn cp-btn-icono" data-dia="1" aria-label="Día siguiente"><i class="fas fa-chevron-right"></i></button>
             ${esHoy ? '' : '<button type="button" class="cp-btn" data-hoy>Hoy</button>'}</div>
           <div class="cp-kpis">
-            <div class="cp-kpi"><i class="fas fa-user-check"></i><div><b>${marcaron}<small>/${c.length}</small></b><span>marcaron</span></div></div>
+            <div class="cp-kpi"><i class="fas fa-user-check"></i><div><b>${marcaron}<small>/${obligados.length}</small></b><span>marcaron</span></div></div>
             <div class="cp-kpi"><i class="fas fa-camera"></i><div><b>${fotos.length}</b><span>fotos</span></div></div>
             <div class="cp-kpi ${dia ? 'cp-kpi-ok' : 'cp-kpi-no'}"><i class="fas ${dia ? 'fa-circle-check' : 'fa-circle-xmark'}"></i><div><b>${dia ? 'Confirmado' : 'Sin confirmar'}</b><span>lugar de trabajo${dia ? ' · ' + esc(horaDe(msDe(dia.confirmado_en))) : ''}</span></div></div>
           </div>
@@ -510,6 +513,7 @@
       const d = p ? JSON.parse(JSON.stringify(p)) : { nombre: '', lugar: '', desde: hoyStr(), hasta: hoyStr(), estado: 'ACTIVO', encargado_id: '', encargado_nombre: '', cuadrilla: [] };
       const sel = new Map((d.cuadrilla || []).map(c => [c.id, c.nombre]));
       const tipos = Object.assign({}, d.tipos || {});   // id → 'ingeniero' (el resto son operadores)
+      let encId = d.encargado_id || '';   // el encargado se elige con un clic entre las personas de la cuadrilla
       const ov = document.createElement('div');
       ov.className = 'cp-modal';
       ov.innerHTML = `<div class="cp-modal-caja" role="dialog" aria-modal="true">
@@ -519,14 +523,21 @@
         <label>Lugar / referencia<input class="cp-input" id="cpLugar" maxlength="120" value="${esc(d.lugar)}"></label>
         <div class="cp-fila2"><label>Desde<input type="date" class="cp-input" id="cpDesde" value="${esc(d.desde)}"></label>
           <label>Hasta<input type="date" class="cp-input" id="cpHasta" value="${esc(d.hasta)}"></label></div>
-        <label>Encargado de confirmar (con fotografías)<select class="cp-input" id="cpEnc"><option value="">— elegir —</option>
-          ${emps.map(e => `<option value="${esc(e.id)}"${e.id === d.encargado_id ? ' selected' : ''}>${esc(e.nombre)} (${esc(e.id)})</option>`).join('')}</select></label>
+        <div class="cp-enc-sel"><span class="cp-enc-sel-t">Encargado de confirmar (con fotografías)</span><div id="cpEncLista"></div></div>
         <label>Cuadrilla <span class="cp-peq" id="cpCuenta"></span><input class="cp-input" id="cpBuscar" placeholder="Buscar por nombre, ID o área…"></label>
         <div class="cp-lista" id="cpLista"></div>
         ${nuevo ? '' : `<label class="cp-check"><input type="checkbox" id="cpCerrar"${d.estado === 'CERRADO' ? ' checked' : ''}> Proyecto cerrado</label>`}
         <div class="cp-modal-pie"><button type="button" class="cp-btn" data-x>Cancelar</button><button type="button" class="cp-btn cp-btn-pri" data-ok>Guardar</button></div></div>`;
       document.body.appendChild(ov);
       const $ = s => ov.querySelector(s);
+      // Solo se ofrece a las personas asignadas al proyecto (la cuadrilla); un clic elige o quita al encargado
+      const pintarEnc = () => {
+        const ids = [...sel.keys()]; if (encId && !sel.has(encId)) ids.unshift(encId);
+        const nom = id => sel.get(id) || (emps.find(e => e.id === id) || {}).nombre || d.encargado_nombre || id;
+        $('#cpEncLista').innerHTML = ids.length ? ids.map(id => `<button type="button" class="cp-chip-enc${id === encId ? ' cp-chip-enc-on' : ''}" data-enc="${esc(id)}" aria-pressed="${id === encId}">${id === encId ? '<i class="fas fa-hard-hat"></i> ' : ''}${esc(nombreCorto(nom(id)))} <span class="cp-peq">${esc(id)}</span></button>`).join('')
+          : '<span class="cp-peq">Primero elige la cuadrilla abajo; aquí podrás elegir al encargado con un clic.</span>';
+      };
+      $('#cpEncLista').onclick = e => { const b = e.target.closest('[data-enc]'); if (!b) return; encId = encId === b.dataset.enc ? '' : b.dataset.enc; pintarEnc(); };
       const pintar = () => {
         const q = norm($('#cpBuscar').value);
         const vis = emps.filter(e => sel.has(e.id) || !q || norm(`${e.nombre} ${e.id} ${e.area}`).includes(q)).slice(0, 80);
@@ -538,15 +549,16 @@
       $('#cpLista').onchange = e => {
         const t = e.target.closest('[data-tipo]');
         if (t) { if (t.value === 'ingeniero') tipos[t.dataset.tipo] = 'ingeniero'; else delete tipos[t.dataset.tipo]; return; }
-        const c = e.target.closest('[data-id]'); if (!c) return; const emp = emps.find(x => x.id === c.dataset.id); c.checked ? sel.set(emp.id, emp.nombre) : (sel.delete(emp.id), delete tipos[emp.id]); const fila = c.closest('.cp-item-fila'); if (fila) fila.querySelector('.cp-tipo').hidden = !c.checked; $('#cpCuenta').textContent = `(${sel.size} elegidas)`; };
-      pintar();
+        const c = e.target.closest('[data-id]'); if (!c) return; const emp = emps.find(x => x.id === c.dataset.id); c.checked ? sel.set(emp.id, emp.nombre) : (sel.delete(emp.id), delete tipos[emp.id], encId === emp.id && (encId = '')); pintarEnc(); const fila = c.closest('.cp-item-fila'); if (fila) fila.querySelector('.cp-tipo').hidden = !c.checked; $('#cpCuenta').textContent = `(${sel.size} elegidas)`; };
+      pintar(); pintarEnc();
       $('[data-x]').onclick = () => ov.remove();
       $('[data-ok]').onclick = async () => {
-        const nombre = $('#cpNombre').value.trim(), desde = $('#cpDesde').value, hasta = $('#cpHasta').value, encId = $('#cpEnc').value;
+        const nombre = $('#cpNombre').value.trim(), desde = $('#cpDesde').value, hasta = $('#cpHasta').value;
         if (!nombre) return toast('Escribe el nombre del proyecto', 'warning');
         if (!desde || !hasta || hasta < desde) return toast('Revisa las fechas: «Hasta» no puede ser anterior a «Desde»', 'warning');
-        if (!encId) return toast('Elige al encargado del proyecto', 'warning');
         if (!sel.size) return toast('Elige al menos una persona de la cuadrilla', 'warning');
+        if (!encId) return toast('Pulsa el nombre de quien será el encargado del proyecto', 'warning');
+        if (!sel.has(encId) && encId !== d.encargado_id) return toast('El encargado debe estar en la cuadrilla del proyecto', 'warning');
         const enc = emps.find(e => e.id === encId);
         const reg = {
           nombre, lugar: $('#cpLugar').value.trim(), desde, hasta,
