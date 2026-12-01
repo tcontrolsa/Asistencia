@@ -44,7 +44,7 @@
     cargando: false, revisando: false, porRevisar: 0, enviando: false, timer: null, pausaHasta: 0, ultimaConsulta: 0,
     avisados: null, ultimoRecordatorio: 0, audio: null, prefsAbiertas: false
   };
-  const PREF = Object.assign({ sonido: true, voz: true, cadaMin: 10 }, (() => { try { return JSON.parse(localStorage.getItem(KEY_PREF) || '{}'); } catch (e) { return {}; } })());
+  const PREF = Object.assign({ sonido: true, voz: true, cadaMin: 10, avisarResuelto: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY_PREF) || '{}'); } catch (e) { return {}; } })());
   const db = () => window.firebase.firestore();
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -381,9 +381,25 @@
   window.spAvisos = () => { SP.verAvisos = !SP.verAvisos; pintar(); };
   window.spRespuesta = i => { const t = $('spTexto'); if (t) { t.value = RESPUESTAS[i]; t.focus(); } };
   window.spTecla = ev => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); window.spEnviar(); } };
+  // Aviso por WhatsApp al colaborador cuando se marca resuelto desde el botón (el cierre con la respuesta rápida ya le escribe)
+  async function avisarResuelto(ticketId) {
+    let chatId = '', t = null;
+    for (const k in SP.cache) { t = ((SP.cache[k] || {}).tickets || []).find(x => x.id === ticketId); if (t) { chatId = k; break; } }
+    if (!chatId) return false;
+    const e = (t.empleadoId && SP.emps.get(t.empleadoId)) || empleadoDe(chatId);
+    const p = String((e && e.nombre) || '').trim().split(/\s+/);
+    const nombre = p[2] || p[0] || '';
+    const cuando = t.fecha ? ` del ${t.fecha}` : '';
+    const texto = `Hola${nombre ? ' ' + nombre.charAt(0) + nombre.slice(1).toLowerCase() : ''}, tu reporte de soporte${cuando} quedó resuelto ✅. Si el problema continúa, envía un nuevo reporte desde el formulario de soporte de la app.`;
+    try { await api('POST', '/messages/send-text', { chatId, text: texto }); return true; } catch (err) { console.warn('Soporte: aviso de resuelto', err); return false; }
+  }
   window.spEstado = async function (ticketId, estado) {
     pintar();
-    if (await marcarTicket(ticketId, estado)) aviso(estado === 'resuelto' ? 'Requerimiento marcado como resuelto' : 'Requerimiento reabierto');
+    if (await marcarTicket(ticketId, estado)) {
+      if (estado === 'resuelto' && PREF.avisarResuelto) {
+        aviso((await avisarResuelto(ticketId)) ? 'Marcado como resuelto y colaborador avisado por WhatsApp' : 'Marcado como resuelto, pero no se pudo avisar por WhatsApp');
+      } else aviso(estado === 'resuelto' ? 'Requerimiento marcado como resuelto' : 'Requerimiento reabierto');
+    }
     pintar();
   };
   window.spEnviar = async function () {
@@ -670,6 +686,7 @@
       <h4><i class="fas fa-bell"></i> Avisos de soporte</h4>
       <label><input type="checkbox" ${PREF.sonido ? 'checked' : ''} onchange="spPref('sonido', this.checked)"> Tono al llegar un reporte</label>
       <label><input type="checkbox" ${PREF.voz ? 'checked' : ''} onchange="spPref('voz', this.checked)"> Anunciar con voz («Tienes 3 soportes pendientes»)</label>
+      <label><input type="checkbox" ${PREF.avisarResuelto ? 'checked' : ''} onchange="spPref('avisarResuelto', this.checked)"> Avisar por WhatsApp al colaborador cuando marque «resuelto»</label>
       <label>Recordar los pendientes cada
         <select onchange="spPref('cadaMin', Number(this.value))">${[[0, 'nunca'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [30, '30 min'], [60, '1 hora']]
           .map(([v, t]) => `<option value="${v}" ${PREF.cadaMin === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
