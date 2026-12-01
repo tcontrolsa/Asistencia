@@ -19,6 +19,11 @@
  * x_studio_nota_solicitud y x_studio_notas_asignacion) cuando el requerimiento está «asignado»: p. ej. «1 Ingeniero (Mick
  * Valencia) / 1 Técnico (Pedro Andrade)» aunque en «Recursos asignados» solo esté uno. Cada línea aporta su cargo: la que
  * dice «Ingeniero» marca a quien nombra como ingeniero. Quedan como «por nota».
+ * SOLO HOSPEDAJE: quien se nombra únicamente en el requerimiento de HOSPEDAJE asignado (p. ej. la lista de la reserva del hotel)
+ * y tiene ficha, también entra a la cuadrilla y queda en solo_hospedaje_ids («solo hospedaje» en el panel). Es un respaldo para
+ * cuando Odoo no refleja a esa persona en el requerimiento de personal: se avisa UNA vez por persona y servicio a TTHH
+ * (campana + WhatsApp, solo_hospedaje_avisados) para que la incluyan en el requerimiento de personal de la OS en Odoo. Cuando
+ * lo hagan, deja de ser «solo hospedaje» sola.
  * Quien no tiene ficha se anota en sin_ficha (no entra a la cuadrilla: va por ID de empleado).
  *
  * Tipo de cada persona (casco en el panel): el rol «Ingeniero» del requerimiento de Odoo, o estar nombrado en una nota
@@ -113,8 +118,8 @@ function leerServiciosOdooCampo_(hoy, idsSeguimiento) {
   if (!movs.length) return [];
 
   var movIds = movs.map(function (m) { return m.id; });
-  var reqs = odooBuscarCampo_(CO_MODELO_REQ, [['x_studio_movilizacion_id', 'in', movIds], ['x_studio_tipo', '=', 'personal']],
-    ['x_studio_movilizacion_id', 'x_studio_resource_ids', 'x_studio_role_id', 'x_studio_estado_req',
+  var reqs = odooBuscarCampo_(CO_MODELO_REQ, [['x_studio_movilizacion_id', 'in', movIds], ['x_studio_tipo', 'in', ['personal', 'hospedaje']]],
+    ['x_studio_movilizacion_id', 'x_studio_tipo', 'x_studio_resource_ids', 'x_studio_role_id', 'x_studio_estado_req',
      'x_studio_descripcion_solicitada', 'x_studio_nota_solicitud', 'x_studio_notas_asignacion']);
   var resIds = {}, osIds = {};
   reqs.forEach(function (r) { (r.x_studio_resource_ids || []).forEach(function (i) { resIds[i] = true; }); });
@@ -127,14 +132,16 @@ function leerServiciosOdooCampo_(hoy, idsSeguimiento) {
 
   return movs.map(function (m) {
     var os = m.x_studio_os_id ? ordenes[m.x_studio_os_id[0]] : null;
-    var personas = [], lineasReq = [];
+    var personas = [], lineasReq = [], lineasHosp = [];
     reqs.forEach(function (r) {
       if (!r.x_studio_movilizacion_id || r.x_studio_movilizacion_id[0] !== m.id) return;
+      var esHosp = r.x_studio_tipo === 'hospedaje';
       if (r.x_studio_estado_req === 'asignado') {
         [r.x_studio_descripcion_solicitada, r.x_studio_nota_solicitud, r.x_studio_notas_asignacion].forEach(function (t) {
-          String(t || '').split(/[\n;]+/).forEach(function (l) { l = l.trim(); if (l) lineasReq.push(l); });
+          String(t || '').split(/[\n;]+/).forEach(function (l) { l = l.trim(); if (l) (esHosp ? lineasHosp : lineasReq).push(l); });
         });
       }
+      if (esHosp) return;   // el hospedaje solo aporta nombres de sus textos, no recursos
       (r.x_studio_resource_ids || []).forEach(function (i) { if (recursos[i]) personas.push({ nombre: recursos[i], rol: r.x_studio_role_id ? r.x_studio_role_id[1] : '' }); });
     });
     return {
@@ -142,7 +149,7 @@ function leerServiciosOdooCampo_(hoy, idsSeguimiento) {
       ubicacion: String(m.x_studio_ubicacion || '').trim(), estadoOdoo: m.x_studio_estado || '', desde: m.x_studio_fecha_inicio || '', hasta: m.x_studio_fecha_fin || '',
       notas: String(m.x_studio_notas || '').trim(),
       ov: os && os.x_orden_de_venta_relacionada ? os.x_orden_de_venta_relacionada[1] : '', cliente: os && os.x_partner_id ? os.x_partner_id[1] : '',
-      personas: personas, lineasReq: lineasReq
+      personas: personas, lineasReq: lineasReq, lineasHosp: lineasHosp
     };
   });
 }
@@ -240,7 +247,15 @@ function planificarServicioCampo_(svc, doc, contexto) {
       if (/ingenier/i.test(l)) ingLinea.push(f.id);
     });
   });
-  var odooTodos = odooIds.concat(porNota);
+  // nombres que constan SOLO en el hospedaje asignado (reserva de hotel): entran a la cuadrilla y se avisa a TTHH para que los incluyan en Odoo
+  var soloHosp = [];
+  (svc.lineasHosp || []).forEach(function (l) {
+    fichasEnTextoCampo_(l, fichas).forEach(function (f) {
+      if (odooIds.indexOf(f.id) < 0 && porNota.indexOf(f.id) < 0 && soloHosp.indexOf(f.id) < 0) soloHosp.push(f.id);
+    });
+  });
+  soloHosp.sort();
+  var odooTodos = odooIds.concat(porNota).concat(soloHosp);
   // listas guardadas siempre ordenadas: si Odoo cambia el orden de las personas no se escribe nada
   var odooOrden = odooTodos.slice().sort(), porNotaOrden = porNota.slice().sort();
   // ingenieros según Odoo: rol «Ingeniero» en el requerimiento, o nombrados en una nota que habla de ingeniería
@@ -254,7 +269,7 @@ function planificarServicioCampo_(svc, doc, contexto) {
   var cerrado = CO_CERRADOS_ODOO.indexOf(svc.estadoOdoo) >= 0 || (svc.hasta && svc.hasta < hoy);
   var nombre = (svc.os ? svc.os + ' · ' : '') + svc.nombreServicio;
   var lugar = [svc.ubicacion, svc.cliente, svc.ov].filter(function (x) { return x; }).join(' · ');
-  var plan = { accion: 'nada', motivo: '', campos: {}, resumen: { agregados: [], quitados: [] }, sinFicha: sinFicha, porNota: porNota };
+  var plan = { accion: 'nada', motivo: '', campos: {}, resumen: { agregados: [], quitados: [] }, sinFicha: sinFicha, porNota: porNota, soloHospedaje: soloHosp };
 
   if (!doc) {
     if (svc.estadoOdoo === 'borrador' || svc.estadoOdoo === 'cancelada') { plan.accion = 'omitir'; plan.motivo = 'estado ' + svc.estadoOdoo; return plan; }
@@ -266,7 +281,7 @@ function planificarServicioCampo_(svc, doc, contexto) {
       nombre: nombre, lugar: lugar, desde: svc.desde, hasta: svc.hasta, estado: 'ACTIVO',
       encargado_id: '', encargado_nombre: '',
       cuadrilla: odooTodos.map(function (id) { return { id: id, nombre: porId[id].nombre }; }), cuadrilla_ids: odooTodos,
-      cuadrilla_odoo_ids: odooOrden, por_nota_ids: porNotaOrden, sin_ficha: sinFicha,
+      cuadrilla_odoo_ids: odooOrden, por_nota_ids: porNotaOrden, solo_hospedaje_ids: soloHosp, sin_ficha: sinFicha,
       tipos: ingOdoo.reduce(function (o, id) { o[id] = 'ingeniero'; return o; }, {}), tipos_odoo: ingOdoo,
       odoo_mov_id: svc.movId, ov: svc.ov, os: svc.os, cliente: svc.cliente, estado_odoo: svc.estadoOdoo, notas_odoo: svc.notas, origen: 'odoo',
       odoo_nombre: nombre, odoo_lugar: lugar, odoo_desde: svc.desde, odoo_hasta: svc.hasta,
@@ -302,6 +317,7 @@ function planificarServicioCampo_(svc, doc, contexto) {
   }
   cambiar('cuadrilla_odoo_ids', odooOrden);
   cambiar('por_nota_ids', porNotaOrden);
+  cambiar('solo_hospedaje_ids', soloHosp);
   var prevIng = doc.tipos_odoo;                  // undefined: aún no se guardaba lo que dice Odoo (primera vez)
   if (prevIng === undefined) {
     c.tipos_odoo = ingOdoo;                       // se adopta sin tocar los tipos que ya hay
@@ -395,6 +411,26 @@ function avisarNuevoProyectoCampo_(id, c) {
   return 'TTHH ' + tthh.length + ' (campana) · WhatsApp ' + okWa + '/' + tthh.length;
 }
 
+// Quien consta solo en el hospedaje: UN aviso a TTHH por persona y servicio (solo_hospedaje_avisados) para que lo corrijan en Odoo
+function avisarSoloHospedajeCampo_(id, nombre, ids, fichasPorId, previos) {
+  var tthh = [];
+  try { tthh = destinatariosTthhPermisos_(); } catch (e) { Logger.log('TTHH no disponible: ' + e); }
+  var quienes = ids.map(function (i) { return nombreCorto_((fichasPorId[i] && fichasPorId[i].nombre) || i) + ' (' + i + ')'; }).join(', ');
+  var varios = ids.length > 1;
+  var texto = '«' + nombre + '»: ' + quienes + (varios ? ' constan' : ' consta') + ' solo en el hospedaje de Odoo; se ' + (varios ? 'añadieron' : 'añadió') + ' a Campo.';
+  var wa = '📋 ' + texto + '\n\nPide que ' + (varios ? 'los incluyan' : 'lo incluyan') + ' en el requerimiento de *personal* de la OS en Odoo (recursos asignados o su descripción) para que quede como asignación oficial.';
+  var okWa = 0;
+  tthh.forEach(function (t) {
+    crearNotificacion_({ para: String(t.id), tipo: 'campo_hospedaje', titulo: 'Personal solo en el hospedaje de Odoo', texto: texto,
+      enlace: { modulo: 'campo_proyecto', id: id }, clave: 'campo_odoo_' + id + '_hosp_' + ids.join('-') + '_' + t.id });
+    var r = whatsappA_(t.id, wa);
+    if (r && r.ok) okWa++;
+  });
+  var resumen = 'TTHH ' + tthh.length + ' (campana) · WhatsApp ' + okWa + '/' + tthh.length;
+  escribirProyectoCampo_(id, { solo_hospedaje_avisados: unicosCampo_((previos || []).concat(ids)).sort(), aviso_hospedaje: resumen }, null, true);
+  return resumen;
+}
+
 function avisarCambioCuadrillaCampo_(doc, plan, fichasPorId) {
   if (!doc.encargado_id || (!plan.resumen.agregados.length && !plan.resumen.quitados.length)) return;
   var n = function (ids) { return ids.map(function (i) { return nombreCorto_((fichasPorId[i] && fichasPorId[i].nombre) || i); }).join(', '); };
@@ -461,6 +497,9 @@ function ejecutarCampoOdoo_(aplicar) {
       var detalle = plan.resumen.agregados.length || plan.resumen.quitados.length ? ' · personal +' + plan.resumen.agregados.length + ' −' + plan.resumen.quitados.length : '';
       if (plan.sinFicha.length) detalle += ' · SIN FICHA: ' + plan.sinFicha.join(', ');
       if (plan.porNota.length) detalle += ' · por nota: ' + plan.porNota.map(function (i) { return nombreCorto_(fichasPorId[i].nombre); }).join(', ');
+      if (plan.soloHospedaje.length) detalle += ' · SOLO HOSPEDAJE: ' + plan.soloHospedaje.map(function (i) { return nombreCorto_(fichasPorId[i].nombre); }).join(', ');
+      var avisadosHosp = (doc && doc.solo_hospedaje_avisados) || [];
+      var nuevosHosp = plan.soloHospedaje.filter(function (i) { return avisadosHosp.indexOf(i) < 0; });
 
       if (plan.accion === 'omitir') { resumen.omitidos++; Logger.log('— omitido ' + etiqueta + ': ' + plan.motivo); return; }
       if (plan.accion === 'nada') { resumen.sin_cambios++; Logger.log('= sin cambios ' + etiqueta); return; }
@@ -472,6 +511,7 @@ function ejecutarCampoOdoo_(aplicar) {
           var av = avisarNuevoProyectoCampo_(id, plan.campos);
           escribirProyectoCampo_(id, { aviso_tthh: av }, null, true);
           Logger.log('   avisos: ' + av);
+          if (nuevosHosp.length) Logger.log('   aviso solo hospedaje: ' + avisarSoloHospedajeCampo_(id, plan.campos.nombre, nuevosHosp, fichasPorId, []));
         }
         resumen.creados++;
       } else {
@@ -479,6 +519,7 @@ function ejecutarCampoOdoo_(aplicar) {
         if (aplicar) {
           if (!escribirProyectoCampo_(doc.id, plan.campos, doc)) { errores.push('Cambio rechazado en ' + doc.id + ' (alguien lo editó a la vez; se reintenta en la próxima)'); return; }
           avisarCambioCuadrillaCampo_(doc, plan, fichasPorId);
+          if (nuevosHosp.length) Logger.log('   aviso solo hospedaje: ' + avisarSoloHospedajeCampo_(doc.id, doc.nombre || plan.campos.nombre, nuevosHosp, fichasPorId, avisadosHosp));
         }
         resumen.actualizados++;
       }

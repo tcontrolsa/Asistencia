@@ -248,3 +248,7 @@
   .cp-grid { grid-template-columns: 1fr; }
   .cp-card .cp-card-pie { grid-template-columns: 1fr; }
 }
+
+/* Personas que constan solo en el hospedaje de Odoo */
+.cp-chip-hosp { background: #fef3c7; color: #92400e; }
+.cp-nota-hosp { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }

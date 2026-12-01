@@ -372,9 +372,10 @@
         const campo = regs.some(r => String(r.modo || '').toUpperCase() === 'CAMPO');
         const porNota = (p.por_nota_ids || []).indexOf(x.id) >= 0;
         const rol = rolDePersona(p, x.id);
+        const soloHosp = (p.solo_hospedaje_ids || []).indexOf(x.id) >= 0;
         return `<div class="cp-persona${ent ? '' : ' cp-persona-no'}">${avatarHtml(x.id, x.nombre, 'l', st.fotos, rol)}
           <div class="cp-persona-txt"><b>${esc(nombreCorto(x.nombre))}</b>
-            <span class="cp-peq">${esc(x.id)} · <b class="cp-rol cp-rol-${rol}">${ROLES_CASCO[rol]}</b>${porNota ? ' · <span class="cp-chip cp-chip-odoo" title="Nombrado en la nota del servicio en Odoo, no en la lista de personal">por nota</span>' : ''}</span></div>
+            <span class="cp-peq">${esc(x.id)} · <b class="cp-rol cp-rol-${rol}">${ROLES_CASCO[rol]}</b>${porNota ? ' · <span class="cp-chip cp-chip-odoo" title="Nombrado en la nota del servicio en Odoo, no en la lista de personal">por nota</span>' : ''}${soloHosp ? ' · <span class="cp-chip cp-chip-hosp" title="En Odoo consta solo en el hospedaje, no en el requerimiento de personal: ya se avisó a TTHH para que lo corrijan"><i class="fas fa-bed"></i> solo hospedaje</span>' : ''}</span></div>
           ${ent ? `<span class="cp-pill cp-pill-ok"><i class="fas fa-check"></i> ${esc(String(ent.hora).slice(0, 5))}${campo ? ' · Campo' : ''}</span>` : '<span class="cp-pill cp-pill-no">Sin marcar</span>'}</div>`;
       }).join('');
       const marcaron = c.filter(x => entradaDe(marcas[x.id])).length;
@@ -427,6 +428,7 @@
           <h4 class="cp-h4"><i class="fas fa-users"></i> Cuadrilla <span class="cp-peq">(${c.length})</span></h4>
           ${leyendaCascos()}
           <div class="cp-personas">${personas || '<div class="cp-vacio">Sin personal asignado</div>'}</div>
+          ${(p.solo_hospedaje_ids || []).length ? `<p class="cp-nota cp-nota-hosp"><i class="fas fa-bed"></i> ${(p.solo_hospedaje_ids || []).length === 1 ? 'Una persona consta' : (p.solo_hospedaje_ids || []).length + ' personas constan'} solo en el hospedaje de Odoo y se añadió a la cuadrilla. TTHH ya fue avisado para que la incluyan en el requerimiento de personal de la OS; cuando lo hagan, esta marca desaparece sola.</p>` : ''}
           ${(p.sin_ficha || []).length ? `<p class="cp-nota cp-nota-mal"><i class="fas fa-user-slash"></i> En Odoo pero sin ficha de empleado (no entran a la cuadrilla hasta que tengan ficha): ${esc(p.sin_ficha.map(nombreCorto).join(', '))}</p>` : ''}
         </section>
 
