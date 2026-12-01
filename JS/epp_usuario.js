@@ -40,8 +40,13 @@
     setTimeout(() => t.remove(), 3200);
   }
 
+  let ocupado = false;   // una acción a la vez: un segundo toque en Enviar no crea otra solicitud
   async function intentar(fn, exito) {
+    if (ocupado) return;
+    ocupado = true;
+    document.querySelectorAll('[data-a="siguiente"]').forEach(b => { b.disabled = true; });
     try { await fn(); if (exito) aviso(exito); } catch (e) { aviso(e.message || 'No se pudo completar', 'error'); }
+    finally { ocupado = false; }
     pintar();
   }
 
