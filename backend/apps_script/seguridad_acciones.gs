@@ -29,6 +29,7 @@ var NIVEL_ACCION = {
   listarDesvinculados: 'gestor',
 
   guardarConfiguracionWhatsApp: 'gestor',
+  campoSincronizarOdoo: 'gestor',   // botón «Sincronizar con Odoo» de Campo (campo_odoo.gs); allí se exige además master, admin o TTHH
   eliminarEmpleadoDefinitivo: 'admin',
   resetearPinesEmpleados: 'admin',
 

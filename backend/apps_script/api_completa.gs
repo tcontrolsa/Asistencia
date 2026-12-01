@@ -323,6 +323,10 @@ function doPost(e) {
         return ContentService.createTextOutput(JSON.stringify(emitirSesionFirebase(data)))
           .setMimeType(ContentService.MimeType.JSON);
       }
+      // Campo (campo_odoo.gs): botón «Sincronizar con Odoo» del panel; la sesión ya la comprobó rechazoSeguridad_
+      if (data.accion === 'campoSincronizarOdoo' && typeof campoSincronizarManual === 'function') {
+        return ContentService.createTextOutput(JSON.stringify(campoSincronizarManual(data))).setMimeType(ContentService.MimeType.JSON);
+      }
       // Avisos emergentes (push_fcm.gs): la app lo llama tras crear un aviso en la campana para enviarlo al instante
       if (data.accion === 'empujarPush' && typeof empujarPush === 'function') {
         return ContentService.createTextOutput(JSON.stringify(empujarPush())).setMimeType(ContentService.MimeType.JSON);

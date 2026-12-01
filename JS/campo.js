@@ -310,7 +310,8 @@
           `${(sy.errores || []).length ? ` · <b class="cp-mal">${sy.errores.length} error(es)</b>` : ''}</span>` : '';
       cont.innerHTML = `<div class="cp-cab"><div><h3><i class="fas fa-helmet-safety"></i> Campo</h3>
           <p>Personal en campo por proyecto, su encargado y las fotos que confirman el lugar de trabajo. Los proyectos se crean y actualizan solos desde Odoo.</p>${syTxt}${leyendaCascos()}</div>
-          ${st.puede ? '<button type="button" class="cp-btn cp-btn-pri" data-nuevo><i class="fas fa-plus"></i> Nuevo proyecto</button>' : ''}</div>
+          ${st.puede ? '<div class="cp-acc"><button type="button" class="cp-btn" data-sync title="Trae ahora de Odoo los servicios y su personal (si no, se hace solo cada hora)"><i class="fas fa-rotate"></i> Sincronizar con Odoo</button>' +
+          '<button type="button" class="cp-btn cp-btn-pri" data-nuevo><i class="fas fa-plus"></i> Nuevo proyecto</button></div>' : ''}</div>
         ${(st.puede && sinEnc) ? `<div class="cp-aviso cp-aviso-clic" data-ir-sin><i class="fas fa-user-tie"></i> <span><b>${sinEnc} proyecto(s) sin encargado.</b> Ábrelo, pulsa <b>Editar</b> y designa a quien confirmará con fotos.</span> <u>Ver</u></div>` : ''}
         <div class="cp-tabs" role="tablist">
           <button type="button" role="tab" class="cp-tab${st.tab === 'activas' ? ' on' : ''}" data-tab="activas"><i class="fas fa-bolt"></i> Activas <span class="cp-cnt">${nAct}</span></button>
@@ -328,8 +329,32 @@
       });
       const q = cont.querySelector('#cpBuscarPanel'); q.oninput = () => { st.q = q.value; pintar(); };
       const n = cont.querySelector('[data-nuevo]'); if (n) n.onclick = () => editor(null);
+      const sy2 = cont.querySelector('[data-sync]'); if (sy2) sy2.onclick = () => sincronizarAhora(sy2);
       const ir = cont.querySelector('[data-ir-sin]'); if (ir) ir.onclick = () => { st.tab = 'activas'; st.filtro = 'sin'; guardarPref('cp_tab', 'activas'); lista(); };
       pintar();
+    }
+
+    // Botón «Sincronizar con Odoo»: pide al servidor la misma sincronización que corre cada hora, con tu sesión de seguridad
+    async function sincronizarAhora(btn) {
+      const html = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sincronizando…';
+      const fin = () => { btn.disabled = false; btn.innerHTML = html; };
+      try {
+        let idToken = '';
+        try { const u = window.firebase.auth().currentUser; if (u) idToken = await u.getIdToken(); } catch (e) { }
+        if (!idToken) { fin(); return toast('Tu sesión de seguridad no está activa. Recarga la página y confirma tu contraseña.', 'warning'); }
+        const r = await window.FirebaseBackend._post({ accion: 'campoSincronizarOdoo', idToken });
+        if (!r || r.ok !== true) {
+          fin();
+          const motivo = r && r.error ? String(r.error) : '';
+          // un servidor sin esta acción responde «API Key inválida» (la pasa a otra vía): se explica con claridad
+          if (/API Key inv/i.test(motivo)) return toast('El servidor todavía no tiene esta función. Avisa a Sistemas.', 'error');
+          return toast(motivo || (r && r.sinSesion && 'Tu sesión de seguridad no está activa. Recarga la página.') || 'No se pudo sincronizar con Odoo. Inténtalo de nuevo.', 'error');
+        }
+        const m = r.resumen || {}, errs = r.errores || [];
+        toast(errs.length ? `Sincronizado con ${errs.length} error(es): ${String(errs[0]).slice(0, 120)}`
+          : `Sincronizado con Odoo: ${Number(m.creados) || 0} nuevo(s), ${Number(m.actualizados) || 0} actualizado(s)`, errs.length ? 'warning' : 'success');
+        await cargar();
+      } catch (e) { fin(); toast('No se pudo sincronizar con Odoo: ' + (e.message || e), 'error'); }
     }
 
     // ---------------------------------------------------------------- detalle del proyecto

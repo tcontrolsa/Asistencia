@@ -411,8 +411,29 @@ function sincronizarCampoOdoo() { conCandadoCampoOdoo_(true); }
 function simularCampoOdoo() { conCandadoCampoOdoo_(false); }
 function conCandadoCampoOdoo_(aplicar) {
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(20000)) { Logger.log('Otra ejecución en curso'); return; }
-  try { ejecutarCampoOdoo_(aplicar); } finally { lock.releaseLock(); }
+  if (!lock.tryLock(20000)) { Logger.log('Otra ejecución en curso'); return null; }
+  try { return ejecutarCampoOdoo_(aplicar); } finally { lock.releaseLock(); }
+}
+
+/**
+ * Botón «Sincronizar con Odoo» del panel Campo (acción 'campoSincronizarOdoo' de api_completa.gs). rechazoSeguridad_ ya verificó
+ * la sesión de Firebase y que sea gestor (deja a la persona en p._quien); aquí se exige master, admin o TTHH, igual que la
+ * pestaña Campo. Hace lo mismo que el activador horario y devuelve el resumen; un candado de 20 s evita repetirla sin querer.
+ */
+function campoSincronizarManual(p) {
+  var quien = p && p._quien;
+  if (!quien) return { ok: false, sinSesion: true, error: 'Tu sesión de seguridad no está activa. Recarga la página y confirma tu contraseña.' };
+  if (quien.rol !== 'master' && quien.rol !== 'admin' && !esTthhSeguridad_(quien.uid)) return { ok: false, error: 'No tienes permiso para sincronizar Campo con Odoo.' };
+  var cache = CacheService.getScriptCache();
+  if (cache.get('campo_odoo_manual')) return { ok: false, error: 'Se acaba de sincronizar. Espera unos segundos y vuelve a intentarlo.' };
+  cache.put('campo_odoo_manual', '1', 20);
+  try {
+    var r = conCandadoCampoOdoo_(true);
+    if (!r) return { ok: false, error: 'Hay otra sincronización en curso. Vuelve a intentarlo en un momento.' };
+    return { ok: true, resumen: r.resumen, errores: r.errores, servicios: r.servicios };
+  } catch (e) {
+    return { ok: false, error: 'No se pudo sincronizar con Odoo: ' + String((e && e.message) || e).slice(0, 200) };
+  }
 }
 
 function ejecutarCampoOdoo_(aplicar) {
@@ -469,6 +490,7 @@ function ejecutarCampoOdoo_(aplicar) {
 
   Logger.log('Resumen: ' + JSON.stringify(resumen) + (errores.length ? ' · errores: ' + errores.join(' | ') : ''));
   if (aplicar) guardarEstadoCampoOdoo_({ ultima_ejecucion: new Date().toISOString(), resumen: resumen, errores: errores, servicios_odoo: servicios.length });
+  return { resumen: resumen, errores: errores, servicios: servicios.length };
 }
 
 // ================================================================ editor (▶)
