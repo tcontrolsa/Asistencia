@@ -197,7 +197,9 @@ function fichasEnTextoCampo_(texto, fichas) {
   if (!n.length) return [];
   return fichas.filter(function (f) {
     var u = f._tokens || (f._tokens = tokensCampo_(f.nombre));
-    if (u.length < 3) return false;
+    if (u.length < 2) return false;
+    // ficha de solo dos términos (p. ej. «GUAMAN KEVIN», personal externo con el nombre como consta en una lista): deben estar los dos
+    if (u.length === 2) return u.every(function (t) { return t.length >= 3 && n.some(function (x) { return mismoTokenCampo_(t, x); }); });
     var apellido = false, nombre = false, total = 0;
     u.forEach(function (t, i) {
       if (t.length < 3) return;
