@@ -1609,6 +1609,18 @@ function obtenerDiasHabiles(inicio, fin) {
  * Evita que usuarios nuevos o de reciente registro sean marcados erróneamente
  * con inasistencias injustificadas en períodos o días previos a su ingreso.
  */
+// Primer día con una marcación real. Una marcación es prueba de que la persona ya trabajaba: nunca se descarta
+// por ser anterior a la fecha de ingreso de la ficha (2026-12-02: el reporte de 2011 ignoraba 11 días con marcaciones).
+function primerRegistroRealEmpleado(e) {
+  const regs = Array.isArray(e && e.registros) ? e.registros : [];
+  let min = '';
+  regs.forEach(r => {
+    const f = (typeof normalizarFechaStr === 'function') ? normalizarFechaStr(r.fecha) : (r.fecha ? String(r.fecha).slice(0, 10) : '');
+    if (f && /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= '2020-01-01' && (!min || f < min)) min = f;
+  });
+  return min;
+}
+
 function obtenerFechaInicioEfectivaEmpleado(e, rangoIniFallback) {
   if (!e) return rangoIniFallback;
 
@@ -1617,7 +1629,8 @@ function obtenerFechaInicioEfectivaEmpleado(e, rangoIniFallback) {
   if (fIngRaw && String(fIngRaw).trim().length >= 10) {
     const fi = (typeof normalizarFechaStr === 'function') ? normalizarFechaStr(fIngRaw) : String(fIngRaw).slice(0, 10);
     if (fi && /^\d{4}-\d{2}-\d{2}$/.test(fi) && fi >= '2020-01-01') {
-      return fi;
+      const pr = primerRegistroRealEmpleado(e);
+      return (pr && pr < fi) ? pr : fi;
     }
   }
 
@@ -1626,7 +1639,8 @@ function obtenerFechaInicioEfectivaEmpleado(e, rangoIniFallback) {
   if (rawCreado && String(rawCreado).trim().length >= 10) {
     const fc = (typeof normalizarFechaStr === 'function') ? normalizarFechaStr(rawCreado) : String(rawCreado).slice(0, 10);
     if (fc && /^\d{4}-\d{2}-\d{2}$/.test(fc) && fc >= '2020-01-01') {
-      return fc;
+      const pr = primerRegistroRealEmpleado(e);
+      return (pr && pr < fc) ? pr : fc;
     }
   }
 

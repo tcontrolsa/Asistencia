@@ -202,17 +202,34 @@ var window = (typeof window !== 'undefined') ? window : globalThis;
     return ['PASANTE', 'PASANTIA', 'PASANTÍA'].some(p => cargo.includes(p) || area.includes(p) || tipo.includes(p));
   }
 
+  // Primer día con una marcación real: nunca se descarta por ser anterior a la fecha de ingreso de la ficha
+  function primerRegistroRealEmpleado(e) {
+    const regs = Array.isArray(e && e.registros) ? e.registros : [];
+    let min = '';
+    regs.forEach(r => {
+      const f = normalizarFechaStr(r.fecha);
+      if (f && /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= '2020-01-01' && (!min || f < min)) min = f;
+    });
+    return min;
+  }
+
   function obtenerFechaInicioEfectivaEmpleado(e, rangoIniFallback) {
     if (!e) return rangoIniFallback;
     const fIngRaw = e.fecha_ingreso || e.fechaIngreso || e.fecha_inicio || e.fechaInicio;
     if (fIngRaw && String(fIngRaw).trim().length >= 10) {
       const fi = normalizarFechaStr(fIngRaw);
-      if (fi && /^\d{4}-\d{2}-\d{2}$/.test(fi) && fi >= '2020-01-01') return fi;
+      if (fi && /^\d{4}-\d{2}-\d{2}$/.test(fi) && fi >= '2020-01-01') {
+        const pr = primerRegistroRealEmpleado(e);
+        return (pr && pr < fi) ? pr : fi;
+      }
     }
     const rawCreado = e.creado || e.createTime || e.fechaRegistro || e.fecha_creacion || e.fecha_registro || e.fechaCreacion || e.createdAt;
     if (rawCreado && String(rawCreado).trim().length >= 10) {
       const fc = normalizarFechaStr(rawCreado);
-      if (fc && /^\d{4}-\d{2}-\d{2}$/.test(fc) && fc >= '2020-01-01') return fc;
+      if (fc && /^\d{4}-\d{2}-\d{2}$/.test(fc) && fc >= '2020-01-01') {
+        const pr = primerRegistroRealEmpleado(e);
+        return (pr && pr < fc) ? pr : fc;
+      }
     }
     const regs = Array.isArray(e.registros) ? e.registros : [];
     if (regs.length > 0) {
