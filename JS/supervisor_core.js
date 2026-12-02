@@ -9492,10 +9492,16 @@ async function _cargarDatosCompletos(force = false, silencioso = false, forceShe
     let periodoSelectDash = $('periodoMensualDash');
     let tardanzaSelect = $('periodoTardanzas');
     let kpiDetallePeriodo = $('kpiDetallePeriodo');
-    if (periodoSelect) periodoSelect.innerHTML = periodos.map((p, i) => `<option value="${i}">${p.label}</option>`).join('');
-    if (periodoSelectDash) periodoSelectDash.innerHTML = periodos.map((p, i) => `<option value="${i}">${p.label}</option>`).join('');
-    if (tardanzaSelect) tardanzaSelect.innerHTML = periodos.map((p, i) => `<option value="${i}">${p.label}</option>`).join('');
-    if (kpiDetallePeriodo) kpiDetallePeriodo.innerHTML = periodos.map((p, i) => `<option value="${i}">${p.label}</option>`).join('');
+    // Cada actualización de fondo vuelve a armar las listas de períodos: si no se conserva lo elegido, el selector salta
+    // solo al período actual (2026-12-02). Se restaura por el texto del período, que no cambia si aparece uno nuevo.
+    const repoblarPeriodos = sel => {
+      if (!sel) return;
+      const previo = sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].text : '';
+      sel.innerHTML = periodos.map((p, i) => `<option value="${i}">${p.label}</option>`).join('');
+      const i = previo ? [...sel.options].findIndex(o => o.text === previo) : -1;
+      if (i > 0) sel.selectedIndex = i;
+    };
+    [periodoSelect, periodoSelectDash, tardanzaSelect, kpiDetallePeriodo].forEach(repoblarPeriodos);
 
     $('lastUpdate').textContent = new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
     cargarPanelActual();
