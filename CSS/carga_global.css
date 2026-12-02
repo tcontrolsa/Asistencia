@@ -1,0 +1,45 @@
+/* Carga global: barra, botón ocupado, avisos de espera y esqueletos (JS/carga_global.js) */
+.tc-barra { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 2147483000; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .2s ease; }
+.tc-barra.activa { opacity: 1; }
+.tc-barra span { position: absolute; top: 0; bottom: 0; left: 0; width: 34%; border-radius: 3px; background: linear-gradient(90deg, #6366f1, #8b5cf6, #ec4899); animation: tc-barra 1.05s ease-in-out infinite; }
+@keyframes tc-barra { 0% { transform: translateX(-110%); } 100% { transform: translateX(320%); } }
+
+/* Botón con acción en curso: spinner y sin clics (no se toca su propiedad disabled) */
+html .tc-cargando.tc-cargando { position: relative !important; color: transparent !important; text-shadow: none !important; pointer-events: none !important; cursor: progress !important; }
+html .tc-cargando.tc-cargando *, html .tc-cargando.tc-cargando i, html .tc-cargando.tc-cargando span { color: transparent !important; text-shadow: none !important; }
+html .tc-cargando.tc-cargando::after { content: ''; position: absolute; inset: 0; margin: auto; width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid rgba(100, 116, 139, .45); border-top-color: #4f46e5; animation: tc-giro .7s linear infinite; }
+html .tc-cargando.btn-primary::after, html .tc-cargando.btn-success::after, html .tc-cargando.btn-danger::after, html .tc-cargando[class*="primar"]::after, html .tc-cargando[class*="success"]::after { border-color: rgba(255, 255, 255, .45); border-top-color: #fff; }
+@keyframes tc-giro { to { transform: rotate(360deg); } }
+
+/* Avisos de espera y de conexión */
+.tc-aviso { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 86px); transform: translate(-50%, 14px); z-index: 2147483000; max-width: calc(100vw - 28px);
+  display: flex; align-items: center; gap: 9px; padding: 10px 16px; border-radius: 999px; background: #0f172a; color: #fff; font-size: 13px; font-weight: 600;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, .35); opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease; }
+.tc-aviso.visible { opacity: 1; transform: translate(-50%, 0); }
+.tc-aviso small { font-weight: 500; opacity: .75; }
+.tc-aviso.lento { background: #92400e; }
+.tc-giro { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: tc-giro .7s linear infinite; flex: none; }
+.tc-offline { position: fixed; top: 0; left: 0; right: 0; z-index: 2147483000; display: flex; justify-content: center; align-items: center; gap: 8px; padding: 7px 12px; background: #b91c1c; color: #fff; font-size: 12.5px; font-weight: 700;
+  transform: translateY(-110%); transition: transform .25s ease; pointer-events: none; }
+.tc-offline.visible { transform: none; }
+
+/* Esqueletos */
+.tc-esq { display: grid; gap: 12px; padding: 4px 0; }
+.tc-esq-l, .tc-esq-circ, .tc-esq-tarjeta, .tc-esq-cab span, .tc-esq-fila-t span { display: block; border-radius: 10px;
+  background: linear-gradient(100deg, #e2e8f0 30%, #f1f5f9 50%, #e2e8f0 70%) 0 0 / 220% 100%; animation: tc-brillo 1.3s linear infinite; }
+@keyframes tc-brillo { 0% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
+.tc-esq-l { height: 11px; margin: 7px 0; } .tc-esq-l.alto { height: 20px; }
+.tc-esq-l.w35 { width: 35%; } .tc-esq-l.w40 { width: 40%; } .tc-esq-l.w55 { width: 55%; } .tc-esq-l.w60 { width: 60%; } .tc-esq-l.w70 { width: 70%; } .tc-esq-l.w90 { width: 90%; }
+.tc-esq-circ { width: 42px; height: 42px; border-radius: 50%; flex: none; } .tc-esq-circ.grande { width: 72px; height: 72px; }
+.tc-esq-fila { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #fff; border: 1px solid #eef2f7; border-radius: 14px; } .tc-esq-fila > div { flex: 1; }
+.tc-esq-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.tc-esq-tarjeta { height: auto; padding: 14px 16px; background: #fff; border: 1px solid #eef2f7; animation: none; }
+.tc-esq-tarjeta .tc-esq-l { animation: tc-brillo 1.3s linear infinite; }
+.tc-esq-perfil { display: flex; align-items: center; gap: 16px; padding: 8px 4px; } .tc-esq-perfil > div { flex: 1; }
+.tc-esq-tabla { display: grid; gap: 8px; }
+.tc-esq-cab, .tc-esq-fila-t { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 10px; }
+.tc-esq-cab span { height: 12px; } .tc-esq-fila-t span { height: 26px; border-radius: 8px; }
+.tc-esq-texto { padding: 6px 0; }
+@media (prefers-reduced-motion: reduce) {
+  .tc-barra span, .tc-giro, .tc-cargando::after, .tc-esq-l, .tc-esq-circ, .tc-esq-cab span, .tc-esq-fila-t span { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
