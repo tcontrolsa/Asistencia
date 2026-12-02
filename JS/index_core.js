@@ -4917,63 +4917,11 @@ function renderHomePage() {
                     </div>
                 </div>
                 ` : ''}
-                <div class="credencial-profesional ${esCumpleanosHoy ? 'birthday-glow' : ''}">
-                    <!-- ponytail: Adornos curvados rojos estilo credencial corporativa Liceria & Co -->
-                    <div class="credencial-decorative-top"></div>
-                    <div class="credencial-decorative-bottom"></div>
-
-                    <!-- Header con Logotipo Oficial T Control -->
-                    <div class="credencial-brand-header">
-                        <img src="./assets/images/Logotipo T Control.png" alt="TCONTROL - Tecnología en Control Industrial" class="credencial-logo-img">
-                    </div>
-
-                    <div class="photo-name-section">
-                        <div class="photo-frame rectangular-frame" style="position: relative;">
-                            ${esCumpleanosHoy ? `
-                            <div class="birthday-hat-overlay">
-                                <div class="birthday-hat-badge">🥳</div>
-                            </div>` : ''}
-                            <div onclick="showPhotoModal('${empleado.foto_url || ''}')">
-                                ${empleado.foto_url && empleado.foto_url.trim() ?
-            `<img class="employee-photo-profesional rectangular-photo" src="${empleado.foto_url}" alt="Foto" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'">
-             <div class="employee-photo-placeholder-profesional rectangular-photo" style="display:none;">👤</div>` :
-            `<div class="employee-photo-placeholder-profesional rectangular-photo">👤</div>`
-        }
-                            </div>
-                            <div class="photo-edit-badge" onclick="triggerProfilePhotoUpload(event)" title="Cambiar foto de perfil">
-                                <i class="fas fa-camera"></i>
-                            </div>
-                            <div class="photo-verified">
-                                <i class="fas fa-check"></i>
-                            </div>
-                            <div class="employee-id-badge">ID: ${empleado.id || '---'}</div>
-                        </div>
-                        <!-- Insignias debajo del ID del usuario -->
-                        <div class="insignias-container-credencial" style="margin-top: 38px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 0px; position: relative; z-index: 20;">
-                            ${generarInsigniasHTMLCompacto(stats)}
-                        </div>
-                        <div style="margin-top: 15px; margin-bottom: 4px;">
-                            <div style="color: #64748b; font-size: clamp(11px, 3.2vw, 13px); font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">
-                                ${(() => {
-            const h = new Date().getHours();
-            if (h >= 5 && h < 12) return 'Buenos días';
-            if (h >= 12 && h < 18) return 'Buenas tardes';
-            return 'Buenas noches';
-        })()}
-                            </div>
-                            <div class="employee-name-profesional" style="margin-top: 2px; font-weight: 900; font-size: clamp(14px, 4.2vw, 17px); color: #0f172a; letter-spacing: 0.5px; text-transform: uppercase;">${primerNombre} ${apellido}</div>
-                        </div>
-
-                        <!-- Badge Rojo de Cargo / Rol (Estilo Liceria & Co) -->
-                        <div>
-                            <div class="employee-cargo-pill-badge">${empleado.cargo || 'COLABORADOR'}</div>
-                        </div>
-                        <div style="margin-top: 6px; color: #64748b; font-size: clamp(11px, 3vw, 13px); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">${empleado.area || 'General'}</div>
-
-                    </div>
-                    
-
-                    
+                ${window.TcPestanas.barra('inicio', [
+                    { id: 'hoy', texto: 'Hoy', icono: 'fa-clock' },
+                    { id: 'credencial', texto: 'Mi credencial', icono: 'fa-id-card' }])}
+                <div data-pest="hoy">
+                <div style="border-radius: 20px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 8px 24px -8px rgba(15,23,42,.12); background: #fff;">
                     <div class="status-section">
                         <div class="status-title" style="white-space: nowrap !important; font-size: clamp(9px, 2.8vw, 11.5px) !important; text-align: center; display: block; width: 100%; letter-spacing: 0.5px; margin-bottom: 10px;">ESTADO DE ASISTENCIA - HOY</div>
                         <div class="status-grid">
@@ -4991,18 +4939,7 @@ function renderHomePage() {
                             </div>
                         </div>
                     </div>
-                    
-                    <!-- Footer simplificado -->
-                    <div class="credencial-footer-profesional" style="padding: 12px 15px; border-top: 1px solid #f1f5f9; background: #f8fafc; text-align: center;">
-                         <div style="width: 100%; color: #64748b; font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px;">TCONTROL S.A. © 2026</div>
-                         <div style="margin-top: 4px;">
-                             <a href="javascript:void(0)" onclick="window.abrirModalAvisoPrivacidad()" style="color: #0284c7; text-decoration: none; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 6px; background: #eff6ff; border: 1px solid #dbeafe;">
-                                 <i class="fas fa-shield-halved"></i> Aviso Legal y Protección de Datos (LOPDP)
-                             </a>
-                         </div>
-                    </div>
                 </div>
-                
                 <!-- SECCIÓN REPORTE FUERA DE ÁREA / ESTADO DE HOY -->
                 ${(configEstado && !tieneEntrada && !tieneSalida) ? `
                     <div class="card-reporte-fuera-confirmado" style="margin-top: 14px; margin-bottom: 8px; border-radius: 16px; border: 1.5px solid ${configEstado.border}; background: ${configEstado.bg}; padding: 14px 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.04); text-align: left;">
@@ -5101,9 +5038,76 @@ function renderHomePage() {
                         <i class="fas fa-sliders-h"></i> CONFIGURACIÓN DEL SISTEMA
                     </button>
                 ` : ''}
+                </div>
+            
+                <div data-pest="credencial" class="credencial-profesional ${esCumpleanosHoy ? 'birthday-glow' : ''}">
+                    <!-- ponytail: Adornos curvados rojos estilo credencial corporativa Liceria & Co -->
+                    <div class="credencial-decorative-top"></div>
+                    <div class="credencial-decorative-bottom"></div>
+
+                    <!-- Header con Logotipo Oficial T Control -->
+                    <div class="credencial-brand-header">
+                        <img src="./assets/images/Logotipo T Control.png" alt="TCONTROL - Tecnología en Control Industrial" class="credencial-logo-img">
+                    </div>
+
+                    <div class="photo-name-section">
+                        <div class="photo-frame rectangular-frame" style="position: relative;">
+                            ${esCumpleanosHoy ? `
+                            <div class="birthday-hat-overlay">
+                                <div class="birthday-hat-badge">🥳</div>
+                            </div>` : ''}
+                            <div onclick="showPhotoModal('${empleado.foto_url || ''}')">
+                                ${empleado.foto_url && empleado.foto_url.trim() ?
+            `<img class="employee-photo-profesional rectangular-photo" src="${empleado.foto_url}" alt="Foto" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'">
+             <div class="employee-photo-placeholder-profesional rectangular-photo" style="display:none;">👤</div>` :
+            `<div class="employee-photo-placeholder-profesional rectangular-photo">👤</div>`
+        }
+                            </div>
+                            <div class="photo-edit-badge" onclick="triggerProfilePhotoUpload(event)" title="Cambiar foto de perfil">
+                                <i class="fas fa-camera"></i>
+                            </div>
+                            <div class="photo-verified">
+                                <i class="fas fa-check"></i>
+                            </div>
+                            <div class="employee-id-badge">ID: ${empleado.id || '---'}</div>
+                        </div>
+                        <!-- Insignias debajo del ID del usuario -->
+                        <div class="insignias-container-credencial" style="margin-top: 38px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 0px; position: relative; z-index: 20;">
+                            ${generarInsigniasHTMLCompacto(stats)}
+                        </div>
+                        <div style="margin-top: 15px; margin-bottom: 4px;">
+                            <div style="color: #64748b; font-size: clamp(11px, 3.2vw, 13px); font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">
+                                ${(() => {
+            const h = new Date().getHours();
+            if (h >= 5 && h < 12) return 'Buenos días';
+            if (h >= 12 && h < 18) return 'Buenas tardes';
+            return 'Buenas noches';
+        })()}
+                            </div>
+                            <div class="employee-name-profesional" style="margin-top: 2px; font-weight: 900; font-size: clamp(14px, 4.2vw, 17px); color: #0f172a; letter-spacing: 0.5px; text-transform: uppercase;">${primerNombre} ${apellido}</div>
+                        </div>
+
+                        <!-- Badge Rojo de Cargo / Rol (Estilo Liceria & Co) -->
+                        <div>
+                            <div class="employee-cargo-pill-badge">${empleado.cargo || 'COLABORADOR'}</div>
+                        </div>
+                        <div style="margin-top: 6px; color: #64748b; font-size: clamp(11px, 3vw, 13px); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">${empleado.area || 'General'}</div>
+
+                    </div>
+                    <!-- Footer simplificado -->
+                    <div class="credencial-footer-profesional" style="padding: 12px 15px; border-top: 1px solid #f1f5f9; background: #f8fafc; text-align: center;">
+                         <div style="width: 100%; color: #64748b; font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px;">TCONTROL S.A. © 2026</div>
+                         <div style="margin-top: 4px;">
+                             <a href="javascript:void(0)" onclick="window.abrirModalAvisoPrivacidad()" style="color: #0284c7; text-decoration: none; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 6px; background: #eff6ff; border: 1px solid #dbeafe;">
+                                 <i class="fas fa-shield-halved"></i> Aviso Legal y Protección de Datos (LOPDP)
+                             </a>
+                         </div>
+                    </div>
+                </div>
             </div>
         `;
 
+    window.TcPestanas.montar(mainContent, 'inicio', { inicial: 'hoy' });
     actualizarBotonPrincipal();
 
     // ====== RELOJ EN VIVO ======
@@ -9127,7 +9131,7 @@ async function renderHorasExtrasPage() {
     const mainContent = document.getElementById('mainContent');
     mainContent.innerHTML = `
             <div class="page" style="padding-top: 0;">
-                <div class="glass-card" style="position: sticky; top: -16px; z-index: 100; margin-bottom: 16px; padding: 16px; border-radius: 0 0 16px 16px; border-top: none; margin-left: -16px; margin-right: -16px; margin-top: -16px; background: rgba(255,255,255,0.92); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 8px 32px rgba(0,0,0,0.06); border-bottom: 1px solid rgba(226, 232, 240, 0.8);">
+                <div class="glass-card" style="position: relative; margin-bottom: 12px; padding: 16px; border-radius: 0 0 16px 16px; border-top: none; margin-left: -16px; margin-right: -16px; margin-top: -16px; background: rgba(255,255,255,0.92); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 8px 32px rgba(0,0,0,0.06); border-bottom: 1px solid rgba(226, 232, 240, 0.8);">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
                         <div>
                             <h3 class="fw-bold mb-0" style="font-size: 20px; color: #1e293b;">Autorización Extras</h3>
@@ -9154,12 +9158,19 @@ async function renderHorasExtrasPage() {
                     </div>
                 </div>
                 
-                <div id="listaTaller" class="mt-2" style="display: flex; flex-direction: column; gap: 10px; padding: 0 4px 24px 4px;">
+                <div class="tcp-barra" id="extrasEstados" role="tablist" aria-label="Estado de la autorización">
+                        <button type="button" role="tab" class="tcp-tab" onclick="elegirEstadoExtras('TODOS')" data-estado="TODOS" aria-selected="true">Todos <b class="tcp-n" style="background:#64748b">0</b></button>
+                        <button type="button" role="tab" class="tcp-tab" onclick="elegirEstadoExtras('SI')" data-estado="SI" aria-selected="false">Autorizados <b class="tcp-n" style="background:#16a34a">0</b></button>
+                        <button type="button" role="tab" class="tcp-tab" onclick="elegirEstadoExtras('NO')" data-estado="NO" aria-selected="false">Sin autorizar <b class="tcp-n">0</b></button>
+                    </div>
+
+                <div id="listaTaller" class="mt-2 tcp-rejilla" style="padding: 0 4px 24px 4px;">
                     ${typeof tcEsq === 'function' ? tcEsq('lista', 5) : '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div><p class="mt-2 text-muted">Cargando personal...</p></div>'}
                 </div>
             </div>
         `;
 
+    window.estadoExtras = 'TODOS';
     await cargarEmpleadosTaller();
     ajustarLayout();
 }
@@ -9195,23 +9206,46 @@ async function cargarEmpleadosTaller() {
     }
 }
 
-window.dibujarEmpleadosTaller = function (lista) {
-    const container = document.getElementById('listaTaller');
+// Estado elegido en las pestañas de Extras: TODOS | SI (autorizados) | NO (sin autorizar). CAMPO cuenta como autorizado.
+window.estadoExtras = 'TODOS';
+const extrasAutorizado = per => per.ubicacion === 'CAMPO' || per.authExtras === 'SI';
+// Personal que cumple cargo y búsqueda; las pestañas aplican además el estado
+function extrasFiltrar(lista, conEstado) {
     const selectCargo = document.getElementById('filtroCargoExtras');
     const cargoFiltro = selectCargo ? selectCargo.value : 'TODOS';
     const buscador = document.getElementById('buscarExtras');
     const busqueda = buscador ? buscador.value.toLowerCase().trim() : '';
-
-    const filtrados = lista.filter(per => {
+    return lista.filter(per => {
         const cumpleCargo = (cargoFiltro === 'TODOS') || ((per.cargo || 'OPERARIO') === cargoFiltro);
         const cumpleBusqueda = !busqueda ||
             (per.nombre || '').toLowerCase().includes(busqueda) ||
             (per.id || '').toString().includes(busqueda);
-        return cumpleCargo && cumpleBusqueda;
+        const cumpleEstado = !conEstado || window.estadoExtras === 'TODOS' || (window.estadoExtras === 'SI') === extrasAutorizado(per);
+        return cumpleCargo && cumpleBusqueda && cumpleEstado;
     });
+}
+function actualizarPestanasExtras() {
+    const base = extrasFiltrar(tallerEmpleadosCache || [], false);
+    const n = { TODOS: base.length, SI: base.filter(extrasAutorizado).length };
+    n.NO = n.TODOS - n.SI;
+    document.querySelectorAll('#extrasEstados [data-estado]').forEach(b => {
+        b.setAttribute('aria-selected', b.dataset.estado === window.estadoExtras ? 'true' : 'false');
+        const c = b.querySelector('.tcp-n'); if (c) c.textContent = n[b.dataset.estado];
+    });
+}
+window.elegirEstadoExtras = function (estado) {
+    window.estadoExtras = estado;
+    dibujarEmpleadosTaller(tallerEmpleadosCache);
+};
+
+window.dibujarEmpleadosTaller = function (lista) {
+    const container = document.getElementById('listaTaller');
+    const filtrados = extrasFiltrar(lista, true);
+    actualizarPestanasExtras();
+    container.classList.add('tcp-rejilla');
 
     if (filtrados.length === 0) {
-        container.innerHTML = `<div class="text-center py-4 text-muted"><i class="fas fa-user-slash d-block mb-2"></i>No hay personal que coincida</div>`;
+        container.innerHTML = `<div class="text-center py-4 text-muted tcp-ancho"><i class="fas fa-user-slash d-block mb-2"></i>No hay personal que coincida</div>`;
         return;
     }
 
@@ -9274,24 +9308,13 @@ window.toggleAutorizacionExtraLocal = async function (empleadoId, autorizado) {
     const emp = tallerEmpleadosCache.find(p => p.id === empleadoId);
     if (emp) {
         emp.authExtras = autorizado ? 'SI' : 'NO';
+        actualizarPestanasExtras();
     }
     await toggleAutorizacionExtra(empleadoId, autorizado);
 };
 
 window.toggleTodosFiltrados = async function (autorizado) {
-    const selectCargo = document.getElementById('filtroCargoExtras');
-    const cargo = selectCargo ? selectCargo.value : 'TODOS';
-    const buscador = document.getElementById('buscarExtras');
-    const busqueda = buscador ? buscador.value.toLowerCase().trim() : '';
-
-    const filtrados = tallerEmpleadosCache.filter(per => {
-        if (per.ubicacion === 'CAMPO') return false;
-        const cumpleCargo = (cargo === 'TODOS') || ((per.cargo || 'OPERARIO') === cargo);
-        const cumpleBusqueda = !busqueda ||
-            (per.nombre || '').toLowerCase().includes(busqueda) ||
-            (per.id || '').toString().includes(busqueda);
-        return cumpleCargo && cumpleBusqueda;
-    });
+    const filtrados = extrasFiltrar(tallerEmpleadosCache, true).filter(per => per.ubicacion !== 'CAMPO');
 
     if (filtrados.length === 0) {
         mostrarToast('No hay empleados modificables en este filtro', 'info');

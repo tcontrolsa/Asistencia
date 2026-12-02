@@ -822,7 +822,7 @@
     if (st.cargando) { c.innerHTML = `<div class="ev-root">${st.embebido ? '' : heroHtml()}<div class="ev-card ev-cargando">${typeof tcEsq === 'function' ? tcEsq('tarjetas', 3) : '<i class="fas fa-spinner fa-spin"></i>'}<p class="ev-muted" style="text-align:center">Cargando evaluaciones…</p></div></div>`; return; }
     if (st.vista === 'form') { c.innerHTML = `<div class="ev-root">${formHtml(st)}</div>`; return; }
     if (st.vista === 'detalle') { c.innerHTML = `<div class="ev-root">${vistaDetalle(st)}</div>`; if (window.TcPestanas && c.querySelector('.tcp-barra')) window.TcPestanas.montar(c, 'ev-detalle'); arriba(st); return; }
-    if (st.vista === 'persona') { c.innerHTML = `<div class="ev-root">${personaHtml(st)}</div>`; arriba(st); return; }
+    if (st.vista === 'persona') { c.innerHTML = `<div class="ev-root">${personaHtml(st)}</div>`; if (window.TcPestanas && c.querySelector('.tcp-barra')) window.TcPestanas.montar(c, 'ev-persona'); arriba(st); return; }
     c.innerHTML = `<div class="ev-root">${st.embebido ? '' : heroHtml()}${st.error ? `<div class="ev-card ev-error-card"><i class="fas fa-exclamation-triangle"></i> ${esc(st.error)} <button class="ev-link" data-ev="recargar">Reintentar</button></div>` : ''}${listaConPestanas(st)}${pieMedicion()}</div>`;
     if (window.TcPestanas && c.querySelector('.tcp-barra')) {
       const nuevas = st.mias.some(e => e.estado === 'enviada');
@@ -1820,9 +1820,13 @@
         <div class="ev-kpi"><span>Vs. anterior</span><strong class="${delta === null ? '' : delta >= 0 ? 'ev-ok' : 'ev-danger'}">${delta === null ? '—' : puntos(delta)}</strong><small>${ant ? esc(etiquetaPeriodo(ant.periodo)) : 'Sin evaluación previa'}</small></div>
         <div class="ev-kpi"><span>Estado</span><strong class="ev-kpi-txt">${ult.estado === 'confirmada' ? 'Recibida' : 'Sin abrir'}</strong><small>${ult.proximaEvaluacion ? 'Próxima: ' + fechaCorta(ult.proximaEvaluacion) : ''}</small></div>
       </div>
-      <div class="ev-card"><h4 class="ev-h4">Evolución del resultado</h4>${lineaSvg(evals.map(e => ({ t: etiquetaCorta(e.periodo), v: Number(e.porcentaje) })), { titulo: 'Evolución de ' + nombre })}
+      ${window.TcPestanas ? window.TcPestanas.barra('ev-persona', [
+        { id: 'evol', texto: 'Evolución', icono: 'fa-chart-line' },
+        ...(items.length ? [{ id: 'comp', texto: 'Competencias', icono: 'fa-list-check' }] : []),
+        { id: 'hist', texto: 'Historial', icono: 'fa-clock-rotate-left', n: evals.length }]) : ''}
+      <div class="ev-card" data-pest="evol"><h4 class="ev-h4">Evolución del resultado</h4>${lineaSvg(evals.map(e => ({ t: etiquetaCorta(e.periodo), v: Number(e.porcentaje) })), { titulo: 'Evolución de ' + nombre })}
         <p class="ev-muted ev-small">Líneas guía: ${NIVELES.filter(n => Number(n.min) > 0).slice().reverse().map(n => `${Math.round(Number(n.min) * 100)} % ${esc(n.n)}`).join(' · ')}. Mira la tendencia de varios meses, no un mes aislado.</p></div>
-      <div class="ev-grid2">
+      <div class="ev-grid2" data-pest="evol">
         <div class="ev-card"><h4 class="ev-h4">Dimensiones · ${esc(etiquetaPeriodo(ult.periodo))}</h4>
           <div class="ev-dims">${DIMENSIONES.map(d => {
             const pd = promedio(evals.map(e => Number((e.dimensiones[d.k] || {}).porcentaje || 0)));
@@ -1834,7 +1838,7 @@
           ${ult.compromisos ? `<div class="ev-texto ev-mt"><h4>Compromisos vigentes</h4><p>${esc(ult.compromisos)}</p></div>` : ''}
         </div>
       </div>
-      ${items.length ? `<div class="ev-card"><h4 class="ev-h4">Las ${ITEMS.length} competencias</h4>
+      ${items.length ? `<div class="ev-card" data-pest="comp"><h4 class="ev-h4">Las ${ITEMS.length} competencias</h4>
         <div class="ev-tabla-wrap ev-tabla-libre"><table class="ev-tabla">
           <thead><tr><th>Competencia</th><th class="ev-num">Peso</th><th class="ev-num">Última</th><th class="ev-num">Promedio</th><th>Histórico</th></tr></thead>
           <tbody>${items.map(x => `<tr><td>${x.i + 1}. ${esc(x.it.c)}</td><td class="ev-num">${x.it.peso}%</td>
@@ -1842,7 +1846,7 @@
             <td class="ev-num">${(Math.round(x.prom * 10) / 10).toString()}</td>
             <td><div class="ev-mini">${evC.map(e => { const v = Number(e.calificaciones[x.i]) || 0; return `<span class="${claseNota(v)}" style="height:${Math.round(v / escalaMax() * 100)}%" title="${esc(etiquetaPeriodo(e.periodo))}: ${v}"></span>`; }).join('')}</div></td></tr>`).join('')}</tbody>
         </table></div></div>` : ''}
-      <div class="ev-card"><h4 class="ev-h4">Historial</h4>${evals.slice().reverse().map(e => `
+      <div class="ev-card" data-pest="hist"><h4 class="ev-h4">Historial</h4>${evals.slice().reverse().map(e => `
         <button class="ev-mia" data-ev="ver" data-id="${e.id}">
           <div><strong>${esc(etiquetaPeriodo(e.periodo))}</strong><span class="ev-muted">Evaluó ${esc(e.evaluadorNombre || e.evaluadorId)} · ${fechaCorta(e.fechaAplicacion)}</span></div>
           <div class="ev-mia-der">${chipNivel(e)}${chipEstado(e)}${chipFeedback(e)}<i class="fas fa-chevron-right"></i></div>
