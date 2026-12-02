@@ -1079,12 +1079,11 @@ function fechaCortaCampo(f) {
     return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : String(f || '');
 }
 
-// Estado del permiso bajo el nombre: vigente (chip), pendiente, aprobado a futuro o botón para solicitarlo
+// Estado del permiso bajo el nombre: pendiente (solicitudes antiguas) o aprobado a futuro. El permiso de campo ya no se solicita: llega solo al asignarte a un proyecto de Campo
 function campoPermisoHtml() {
     const hoy = getLocalHoyStr(new Date());
     const sol = empleado.campoSolicitud || null;
     const caja = (bg, borde, color, html) => `<div style="margin: 12px auto 0; max-width: 340px; text-align: left; background: ${bg}; border: 1.5px solid ${borde}; border-radius: 12px; padding: 10px 12px; font-size: 12px; color: ${color}; line-height: 1.4;">${html}</div>`;
-    const boton = (txt) => `<button onclick="abrirSolicitudCampo()" style="margin-top: 8px; width: 100%; padding: 8px 12px; border-radius: 10px; background: #0369a1; color: white; border: none; font-weight: 700; font-size: 11.5px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;"><i class="fas fa-calendar-plus"></i> ${txt}</button>`;
 
     if (esCampoAutorizado() || esPersonalExternoApp()) return '';
     if (sol && sol.estado === 'PENDIENTE' && String(sol.hasta || '') >= hoy) {
@@ -1095,19 +1094,10 @@ function campoPermisoHtml() {
     }
     if (sol && sol.estado === 'APROBADA' && String(sol.desde || '') > hoy) {
         return caja('#ecfdf5', '#a7f3d0', '#065f46', `
-            <strong><i class="fas fa-calendar-check"></i> Permiso de campo aprobado</strong><br>
-            Podrás registrar en campo del ${fechaCortaCampo(sol.desde)} al ${fechaCortaCampo(sol.hasta)}.`);
+            <strong><i class="fas fa-calendar-check"></i> ${sol.origen === 'proyecto' ? 'Asignado a un proyecto de campo' : 'Permiso de campo aprobado'}</strong><br>
+            Podrás registrar en campo del ${fechaCortaCampo(sol.desde)} al ${fechaCortaCampo(sol.hasta)}.${sol.origen === 'proyecto' && sol.motivo ? '<br><span style="color:#047857;">' + escapeHtml(sol.motivo) + '</span>' : ''}`);
     }
-    // La invitación a solicitar solo aparece cuando el GPS confirma que está fuera de la empresa
-    const fuera = evaluarUbicacion().estado === 'FUERA';
-    if (!fuera) return '';
-    let previo = '';
-    if (sol && sol.estado === 'RECHAZADA') {
-        previo = `<strong style="color:#b91c1c;"><i class="fas fa-circle-xmark"></i> Tu última solicitud no fue aprobada</strong>${sol.comentario ? '<br>' + escapeHtml(sol.comentario) : ''}<br>`;
-    } else if (empleado.campoHasta && empleado.campoHasta < hoy) {
-        previo = `<strong><i class="fas fa-calendar-xmark"></i> Tu permiso de campo venció el ${fechaCortaCampo(empleado.campoHasta)}</strong><br>`;
-    }
-    return caja('#f8fafc', '#e2e8f0', '#334155', `${previo}<span style="color:#475569;">¿Vas a trabajar fuera de la empresa? Pide permiso para registrar en campo.</span>${boton('SOLICITAR REGISTRO EN CAMPO')}`);
+    return '';
 }
 
 // El personal de servicios externos no usa permiso de campo (decisión 2026-11-09)
@@ -1441,9 +1431,6 @@ window.abrirOpcionesFuera = function (tipo) {
             opciones.push(puOpcion('', 'fa-hourglass-half', '#eff6ff', '#2563eb', 'Trabajo en campo: solicitud enviada', `Del ${fechaCortaCampo(sol.desde)} al ${fechaCortaCampo(sol.hasta)} · esperando aprobación. Te avisaremos por WhatsApp.`, true));
         } else if (sol && sol.estado === 'APROBADA' && String(sol.desde || '') > hoy) {
             opciones.push(puOpcion('', 'fa-calendar-check', '#ecfdf5', '#047857', 'Trabajo en campo: aprobado', `Podrás registrar en campo desde el ${fechaCortaCampo(sol.desde)}.`, true));
-        } else {
-            opciones.push(puOpcion('window.abrirSolicitudCampo()', 'fa-truck-pickup', '#fffbeb', '#b45309', 'Trabajo en campo o en un cliente',
-                (sol && sol.estado === 'RECHAZADA' ? 'Tu última solicitud no fue aprobada. ' : '') + 'Pide permiso a supervisión para registrar en campo'));
         }
         opciones.push(puOpcion('window.abrirModalReporteFueraArea()', 'fa-calendar-xmark', '#eff6ff', '#1d4ed8', 'Hoy no vengo', 'Vacación, permiso personal o médico, falta justificada'));
     }
@@ -1642,7 +1629,8 @@ function mostrarAvisoUbicacion(u, tipo) {
         <div style="padding: 16px 20px 20px; font-size: 13px; color: #334155; line-height: 1.5;">
             ${fuera
             ? `<p style="margin: 0 0 6px;">Para registrar tu ${tipo === 'SALIDA' ? 'salida' : 'entrada'} debes estar en las instalaciones (radio de ${RADIO_METROS} m).</p>
-               <p style="margin: 0; color: #64748b;">Si estás en la empresa, activa la <strong>ubicación precisa</strong> y toca <strong>Reintentar</strong>.</p>`
+               <p style="margin: 0; color: #64748b;">Si estás en la empresa, activa la <strong>ubicación precisa</strong> y toca <strong>Reintentar</strong>.</p>
+               ${tipo === 'ENTRADA' && !esCampoAutorizado() && !esPersonalExternoApp() ? '<p style="margin: 8px 0 0; color: #64748b;">¿Trabajas en campo? El permiso se activa solo cuando estás asignado a un proyecto de campo; si no lo tienes, consulta con Talento Humano.</p>' : ''}`
             : `<p style="margin: 0 0 6px;">La señal de ubicación de tu teléfono es débil y no permite saber si estás en la empresa.</p>
                <ol style="margin: 0 0 6px; padding-left: 18px;"><li>Activa la ubicación <strong>precisa / alta precisión</strong> y el <strong>Wi-Fi</strong>.</li>
                <li>Acércate a una ventana o a un lugar abierto y toca <strong>Reintentar</strong>.</li></ol>
@@ -1650,7 +1638,6 @@ function mostrarAvisoUbicacion(u, tipo) {
             ${teletrabajoHabilitado() && !esTeletrabajoHoy() && u && u.estado !== 'SIN_GPS' ? btn('teletrabajo', '<i class="fas fa-laptop"></i> Trabajo desde casa: registrar en TELETRABAJO', 'prim') : ''}
             ${btn('reintentar', '<i class="fas fa-sync-alt"></i> Reintentar', 'prim')}
             ${fuera && tipo === 'ENTRADA' && sinMarcacion ? btn('reportar', 'Hoy no vengo: reportar vacación o permiso') : ''}
-            ${fuera && tipo === 'ENTRADA' && !esCampoAutorizado() ? btn('campo', 'Trabajo fuera de la empresa: solicitar permiso de campo') : ''}
             ${btn('cerrar', 'Cerrar')}
         </div></div>`;
     modal.addEventListener('click', e => {
@@ -1660,7 +1647,6 @@ function mostrarAvisoUbicacion(u, tipo) {
         modal.remove();
         if (a === 'reintentar') iniciarRegistro(tipo);
         else if (a === 'reportar') window.abrirModalReporteFueraArea();
-        else if (a === 'campo') window.abrirSolicitudCampo();
         else if (a === 'teletrabajo') window.elegirTeletrabajo(tipo);
     });
     document.body.appendChild(modal);

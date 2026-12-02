@@ -59,6 +59,7 @@ var CO_MODELO_MOV = 'x_os_movilizacion';
 var CO_MODELO_REQ = 'x_os_mov_requerimiento';
 var CO_MODELO_OS = 'x_orden_servicio';
 var CO_CERRADOS_ODOO = ['cerrada', 'cancelada'];
+var CO_DIAS_ANTES_PERMISO = 1;        // el permiso de campo empieza 1 día antes del proyecto (viaje de la víspera)
 
 // ================================================================ Odoo (JSON-RPC, solo lectura)
 function odooCfgCampo_() {
@@ -531,9 +532,134 @@ function ejecutarCampoOdoo_(aplicar) {
     }
   });
 
-  Logger.log('Resumen: ' + JSON.stringify(resumen) + (errores.length ? ' · errores: ' + errores.join(' | ') : ''));
-  if (aplicar) guardarEstadoCampoOdoo_({ ultima_ejecucion: new Date().toISOString(), resumen: resumen, errores: errores, servicios_odoo: servicios.length });
-  return { resumen: resumen, errores: errores, servicios: servicios.length };
+  // permiso de campo de quienes están en la cuadrilla de un proyecto (ya no se solicita)
+  var permisos = { dados: 0, revocados: 0 };
+  try { var pr = sincronizarPermisosCampo_(aplicar, hoy); permisos = { dados: pr.dados, revocados: pr.revocados }; pr.errores.forEach(function (x) { errores.push(x); }); }
+  catch (e) { errores.push('Permisos de campo: ' + (e.message || e)); Logger.log('✗ permisos de campo: ' + (e.message || e)); }
+
+  Logger.log('Resumen: ' + JSON.stringify(resumen) + ' · permisos de campo: ' + JSON.stringify(permisos) + (errores.length ? ' · errores: ' + errores.join(' | ') : ''));
+  if (aplicar) guardarEstadoCampoOdoo_({ ultima_ejecucion: new Date().toISOString(), resumen: resumen, permisos: permisos, errores: errores, servicios_odoo: servicios.length });
+  return { resumen: resumen, permisos: permisos, errores: errores, servicios: servicios.length };
+}
+
+
+// ================================================================ PERMISO DE CAMPO AUTOMÁTICO
+// Quien consta en la cuadrilla de un proyecto de Campo (ACTIVO) tiene permiso para registrar en modo CAMPO desde 1 día antes de
+// que empiece hasta que termine; ya no lo solicita. Se escriben en la ficha los mismos campos que usa toda la app
+// (campo_autorizado, campo_desde, campo_hasta, campo_motivo, campo_solicitud) y campo_origen = 'proyecto', así solo se tocan
+// los permisos que vienen de proyectos (los aprobados a mano se respetan y, si cubren menos, se amplían). Sin proyecto
+// vigente, un permiso de origen 'proyecto' se termina ayer. El personal externo (serie 9000) no marca, no lleva permiso.
+// campo_avisados (IDs de proyecto separados por coma) evita repetir el aviso al colaborador (campana + WhatsApp).
+function esExternoCampo_(e) { return String(e.tipo_personal || '').toUpperCase() === 'EXTERNO' || /^9\d{3}$/.test(String(e.id)); }
+
+function etiquetaProyectoCampo_(p) { return String(p.os || '') || String(p.nombre || '').split(' · ')[0] || String(p.id); }
+
+// Función pura: qué permiso le toca a cada persona. proyectos = documentos de campo_proyectos; emps = fichas con sus campos campo_*
+function planificarPermisosCampo_(proyectos, emps, hoy) {
+  var ayer = sumarDiasCampo_(hoy, -1), tramos = {};
+  proyectos.forEach(function (p) {
+    if (String(p.estado || 'ACTIVO').toUpperCase() === 'CERRADO' || !p.desde || !p.hasta || String(p.hasta) < hoy) return;
+    (p.cuadrilla_ids || []).forEach(function (id) {
+      id = String(id);
+      (tramos[id] = tramos[id] || []).push({ ini: sumarDiasCampo_(String(p.desde), -CO_DIAS_ANTES_PERMISO), fin: String(p.hasta), p: p });
+    });
+  });
+  var plan = [];
+  emps.forEach(function (e) {
+    var id = String(e.id);
+    if (esExternoCampo_(e)) return;
+    var activo = String(e.activo == null ? 'SI' : e.activo).toUpperCase() !== 'NO' && String(e.estado || '').toUpperCase() !== 'INACTIVO';
+    var propio = String(e.campo_origen || '') === 'proyecto';
+    var vigente = (e.campo_autorizado === true || String(e.campo_autorizado || '').toUpperCase() === 'SI') && String(e.campo_hasta || '') >= hoy;
+    var t = activo ? (tramos[id] || []).slice().sort(function (a, b) { return a.ini < b.ini ? -1 : a.ini > b.ini ? 1 : 0; }) : [];
+    if (!t.length) {
+      if (propio && vigente) plan.push({ id: id, accion: 'revocar', hasta: ayer < String(e.campo_hasta) ? ayer : String(e.campo_hasta) });
+      return;
+    }
+    // se une lo que se solapa o se toca (sin días entre medio) y se elige el tramo de hoy o, si no hay, el próximo
+    var grupos = [];
+    t.forEach(function (x) {
+      var g = grupos[grupos.length - 1];
+      if (g && x.ini <= sumarDiasCampo_(g.fin, 1)) { if (x.fin > g.fin) g.fin = x.fin; g.ps.push(x.p); } else grupos.push({ ini: x.ini, fin: x.fin, ps: [x.p] });
+    });
+    var g = grupos.filter(function (x) { return x.ini <= hoy && hoy <= x.fin; })[0] || grupos[0];
+    var desde = g.ini, hasta = g.fin;
+    if (vigente && !propio) {   // permiso aprobado a mano: se respeta y solo se amplía si el proyecto cubre más
+      var md = String(e.campo_desde || ''), mh = String(e.campo_hasta || '');
+      if (md <= desde && mh >= hasta) return;
+      if (md && md < desde) desde = md;
+      if (mh > hasta) hasta = mh;
+    }
+    var ids = unicosCampo_(g.ps.map(function (p) { return p.id; })).sort();
+    var motivo = ('Proyecto de campo: ' + unicosCampo_(g.ps.map(etiquetaProyectoCampo_)).join(', ')).slice(0, 120);
+    var avisados = String(e.campo_avisados || '').split(',').filter(String);
+    var nuevos = g.ps.filter(function (p) { return avisados.indexOf(String(p.id)) < 0; });
+    var igual = propio && vigente && String(e.campo_desde) === desde && String(e.campo_hasta) === hasta && String(e.campo_motivo || '') === motivo;
+    if (igual && !nuevos.length) return;
+    plan.push({ id: id, accion: 'dar', desde: desde, hasta: hasta, motivo: motivo, proyectos: ids, nuevos: nuevos, avisados: avisados, cambia: !igual });
+  });
+  return plan;
+}
+
+function escribirEmpleadoCampo_(id, campos) {
+  var fields = {};
+  Object.keys(campos).forEach(function (k) { fields[k] = valorFirestore_(campos[k]); });
+  var write = { update: { name: 'projects/' + EVAL_PROYECTO_FIRESTORE + '/databases/(default)/documents/empleados/' + id, fields: fields },
+    updateMask: { fieldPaths: Object.keys(campos) }, currentDocument: { exists: true } };
+  var res = fetchFirestore_(notifBaseFirestore_().replace(/\/documents$/, '/documents:commit') + '?key=' + EVAL_API_KEY_FIREBASE, {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify({ writes: [write] })
+  });
+  if (res.getResponseCode() !== 200) { Logger.log('Ficha ' + id + ' no escrita (' + res.getResponseCode() + '): ' + res.getContentText().slice(0, 200)); return false; }
+  return true;
+}
+
+// Aviso al colaborador (campana + WhatsApp) con datos mínimos: sin teléfonos ni datos de terceros
+function avisarPermisoCampo_(item, proyectos, emp) {
+  var ps = proyectos.filter(function (p) { return item.nuevos.some(function (n) { return n.id === p.id; }); });
+  var nombres = ps.map(function (p) { return '«' + String(p.nombre || etiquetaProyectoCampo_(p)) + '»'; }).join(', ');
+  var texto = 'Te asignaron al proyecto de campo ' + nombres + '. Puedes registrar tu asistencia en modo Campo del ' + fechaCortaCampo_(item.desde) + ' al ' + fechaCortaCampo_(item.hasta) + '. No necesitas pedir permiso.';
+  ps.forEach(function (p) {
+    crearNotificacion_({ para: String(item.id), tipo: 'campo_aprobado', titulo: 'Permiso de campo activado', texto: texto, enlace: { modulo: 'campo' }, clave: 'campo_perm_' + item.id + '_' + p.id });
+  });
+  var r = whatsappA_(item.id, 'Hola ' + primerNombre_(emp.nombre) + ', ' + texto);
+  var definitivo = !!(r && (r.ok || /sin tel/i.test(r.error || '')));   // fuera de horario, fin de semana o tope: se reintenta en la próxima pasada
+  return { whatsapp: !!(r && r.ok), definitivo: definitivo, detalle: r && r.ok ? 'WhatsApp enviado' : ('WhatsApp no enviado: ' + ((r && r.error) || 'sin respuesta')) };
+}
+
+function sincronizarPermisosCampo_(aplicar, hoy) {
+  var emps = listarEmpleadosFirestore_(), proyectos = listarProyectosCampo_();
+  var porId = {}; emps.forEach(function (e) { porId[String(e.id)] = e; });
+  var plan = planificarPermisosCampo_(proyectos, emps, hoy), res = { dados: 0, revocados: 0, errores: [] };
+  plan.forEach(function (it) {
+    var e = porId[it.id], ahora = new Date().toISOString();
+    try {
+      if (it.accion === 'revocar') {
+        Logger.log('  permiso de campo: TERMINAR ' + it.id + ' (ya no está en ningún proyecto vigente)');
+        if (aplicar && !escribirEmpleadoCampo_(it.id, { campo_autorizado: false, campo_hasta: it.hasta })) { res.errores.push('Permiso de ' + it.id + ' no actualizado'); return; }
+        res.revocados++;
+        return;
+      }
+      var avisados = it.avisados.slice();
+      Logger.log('  permiso de campo: ' + (it.cambia ? 'DAR ' : 'AVISAR ') + it.id + ' ' + it.desde + ' → ' + it.hasta + ' · ' + it.motivo);
+      if (aplicar) {
+        // 1.º el permiso (si cambia); solo si se escribió se avisa, para no repetir el WhatsApp cada hora si la escritura falla
+        if (it.cambia) {
+          var principal = { campo_origen: 'proyecto', campo_autorizado: true, campo_desde: it.desde, campo_hasta: it.hasta, campo_motivo: it.motivo,
+            campo_solicitud: { desde: it.desde, hasta: it.hasta, motivo: it.motivo, estado: 'APROBADA', automatica: true, origen: 'proyecto',
+              proyectos: it.proyectos, resuelta_por: 'Proyecto de campo (Odoo)', resuelta_en: ahora, aviso_colaborador: 'Aviso por proyecto: pendiente', aviso_en: ahora } };
+          if (!escribirEmpleadoCampo_(it.id, principal)) { res.errores.push('Permiso de ' + it.id + ' no escrito'); return; }
+        }
+        if (it.nuevos.length) {
+          var av = avisarPermisoCampo_(it, proyectos, e);
+          if (av.definitivo) it.nuevos.forEach(function (n) { avisados.push(String(n.id)); });
+          var marca = { campo_origen: 'proyecto', campo_avisados: unicosCampo_(avisados).sort().join(',') };
+          if (!escribirEmpleadoCampo_(it.id, marca)) res.errores.push('Aviso de ' + it.id + ' sin registrar (se podría repetir el WhatsApp)');
+        }
+      }
+      res.dados++;
+    } catch (err) { res.errores.push('Permiso de ' + it.id + ': ' + (err.message || err)); }
+  });
+  return res;
 }
 
 // ================================================================ editor (▶)
