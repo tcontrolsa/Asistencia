@@ -10014,6 +10014,7 @@ async function renderEstadoPage() {
                 ${em.activa ? '<span class="em-f-envivo">EN VIVO</span>' : '<span class="em-f-tenue">(último evento)</span>'}</button>`;
     }
 
+    const htmlAntesRep = html;
     if (em.activa) {
         // Ya reportado = hay reporte para ESTE evento (un estado de una prueba anterior del día no cuenta)
         const rep = await emConsultarReporte();
@@ -10045,6 +10046,14 @@ async function renderEstadoPage() {
     }
 
     if (estado.esSupervisor) {
+        // Supervisor: «Mi estado» y «Control de la alerta» en pestañas (los demás ven solo su reporte)
+        const parteRep = html.slice(htmlAntesRep.length);
+        html = htmlAntesRep + (window.TcPestanas ? window.TcPestanas.barra('estado', [
+            { id: 'reporte', texto: 'Mi estado', icono: 'fa-user-shield' },
+            { id: 'control', texto: 'Control de la alerta', icono: 'fa-tools' }]) : '')
+            + `<div data-pest="reporte">${parteRep || '<div class="em-f-card"><p class="em-f-nota">No hay una alerta activa para reportar.</p></div>'}</div>`;
+    }
+    if (estado.esSupervisor) {
         const sugerido = 'Simulacro ' + new Date().toLocaleDateString('es-EC');
         html += `<div class="em-f-card em-f-control">
                 <h4 class="em-f-titulo"><i class="fas fa-tools"></i> Control de la alerta</h4>
@@ -10058,9 +10067,12 @@ async function renderEstadoPage() {
                 <button type="button" class="em-f-iniciar" onclick="toggleAlertaEmergencia(true)"><i class="fas fa-bullhorn"></i> Iniciar alerta</button>
                 <p class="em-f-nota"><i class="fas fa-info-circle"></i> Todo el personal recibirá un aviso a pantalla completa para reportar su estado.</p>`}
             </div>`;
+        html = html.slice(0, html.lastIndexOf('<div class="em-f-card em-f-control">')) +
+            `<div data-pest="control">` + html.slice(html.lastIndexOf('<div class="em-f-card em-f-control">')) + `</div>`;
     }
 
     html += `</div>`;
     mainContent.innerHTML = html;
+    if (estado.esSupervisor && window.TcPestanas) window.TcPestanas.montar(mainContent, 'estado', { inicial: em.activa ? 'reporte' : 'control' });
 }
 // ========================================================
