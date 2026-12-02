@@ -95,7 +95,10 @@
           <h2><i class="fas fa-comments"></i> Comentarios e ideas</h2>
           <p>Tu opinión mejora la app. Léelo todo el equipo de sistemas y te respondemos aquí mismo.</p>
         </div>
-        <form class="sg-form" id="sgForm" novalidate>
+        ${window.TcPestanas ? window.TcPestanas.barra('sugerencias', [
+          { id: 'nueva', texto: 'Nueva idea', icono: 'fa-lightbulb' },
+          { id: 'mias', texto: 'Mis envíos', icono: 'fa-inbox', n: mias.length || '' }]) : ''}
+        <form class="sg-form" id="sgForm" data-pest="nueva" novalidate>
           <div class="sg-tipos" role="radiogroup" aria-label="Qué quieres enviar">
             ${Object.keys(TIPOS).map(k => `
               <button type="button" role="radio" aria-checked="${k === tipo}" data-tipo="${k}" class="${k === tipo ? 'sg-on' : ''}">
@@ -112,9 +115,9 @@
           <button type="submit" class="sg-btn" id="sgEnviar"><i class="fas fa-paper-plane"></i> Enviar</button>
           <p class="sg-nota">Tu nombre y área van con el mensaje para poder responderte. No escribas contraseñas ni datos personales de otras personas.</p>
         </form>
-        <h3 class="sg-h3">Mis envíos</h3>
-        <div class="sg-lista" id="sgMias">${listaMias()}</div>
+        <div class="sg-lista" id="sgMias" data-pest="mias">${listaMias()}</div>
       </div>`;
+      if (window.TcPestanas) window.TcPestanas.montar(cont, 'sugerencias');
       enlazar();
     }
 
@@ -152,6 +155,8 @@
           txt.value = '';
           cont.querySelector('#sgCuenta').textContent = '0';
           cont.querySelector('#sgMias').innerHTML = listaMias();
+          contarPestana();
+          if (window.TcPestanas) { try { sessionStorage.setItem('tcp_sugerencias', 'mias'); } catch (e2) { } window.TcPestanas.activar(cont, 'sugerencias', 'mias'); }
           if (typeof window.showToast === 'function') window.showToast('¡Gracias! Recibimos tu mensaje.', 'success');
           else alert('¡Gracias! Recibimos tu mensaje.');
         } catch (e) {
@@ -176,6 +181,17 @@
       cargando = false;
       const l = cont.querySelector('#sgMias');
       if (l) l.innerHTML = listaMias();
+      contarPestana();
+    }
+
+    // Número de envíos en la pestaña «Mis envíos»
+    function contarPestana() {
+      const b = cont.querySelector('.tcp-tab[data-id="mias"]');
+      if (!b) return;
+      let n = b.querySelector('.tcp-n');
+      if (!mias.length) { if (n) n.remove(); return; }
+      if (!n) { n = document.createElement('b'); n.className = 'tcp-n'; b.appendChild(n); }
+      n.textContent = mias.length;
     }
 
     pintar();

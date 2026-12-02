@@ -1,0 +1,24 @@
+/* Pestañas de la app (js/pestanas.js) y rejillas adaptables */
+.tcp-barra { display: flex; gap: 4px; padding: 4px; margin: 0 0 14px; background: #e2e8f0; border-radius: 14px;
+  position: sticky; top: -16px; z-index: 30; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+.tcp-barra::-webkit-scrollbar { display: none; }
+.tcp-tab { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px 12px;
+  border: 0; border-radius: 10px; background: transparent; color: #475569; font: 700 13px/1.2 inherit; font-family: inherit; white-space: nowrap; cursor: pointer; scroll-snap-align: center; }
+.tcp-tab i { font-size: 13px; }
+.tcp-tab[aria-selected="true"] { background: #fff; color: #b91c1c; box-shadow: 0 1px 4px rgba(15, 23, 42, .18); }
+.tcp-tab:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+.tcp-n { min-width: 18px; padding: 1px 6px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 10.5px; font-weight: 800; text-align: center; }
+.tcp-oculto { display: none !important; }
+/* Rejilla: 1 columna en el teléfono, 2 en pantallas anchas */
+.tcp-rejilla { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.tcp-rejilla > * { margin: 0 !important; min-width: 0; }
+.tcp-rejilla > .tcp-ancho { grid-column: 1 / -1; }
+@media (max-width: 380px) { .tcp-tab { padding: 8px 9px; font-size: 12px; } .tcp-tab i { display: none; } }
+@media (min-width: 768px) {
+  .tcp-barra { top: -16px; }
+  .tcp-tab { flex: 1 1 0; }
+  .tcp-rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* App más ancha en tableta y escritorio (antes tope de 600 px) */
+@media (min-width: 768px) { .app-container { max-width: 760px; } }
+@media (min-width: 1200px) { .app-container { max-width: 960px; } }

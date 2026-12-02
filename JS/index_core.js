@@ -5573,10 +5573,18 @@ function renderHistoryPage() {
     mainContent.innerHTML = `
             <div class="page">
                 
-                <!-- RESUMEN DE PERÍODO (Estadísticas Generales y Horas Unificadas) -->
-                <div class="glass-card mt-3">
-                    <h5 class="fw-bold mb-3" style="font-size: clamp(14px, 4.5vw, 16px);"><i class="fas fa-chart-bar text-primary"></i> Resumen del Período</h5>
+                <!-- Cabecera: período elegido (siempre visible) y pestañas -->
+                <div class="glass-card mt-3" style="padding-bottom: 6px;">
+                    <h5 class="fw-bold mb-3" style="font-size: clamp(14px, 4.5vw, 16px);"><i class="fas fa-chart-bar text-primary"></i> Mi resumen</h5>
                     ${selectorPeriodoHTML}
+                </div>
+                ${window.TcPestanas.barra('resumen', [
+        { id: 'periodo', texto: 'Período', icono: 'fa-chart-pie' },
+        { id: 'logros', texto: 'Logros', icono: 'fa-trophy' },
+        { id: 'historial', texto: 'Historial', icono: 'fa-clock-rotate-left' }])}
+
+                <!-- Pestaña Período: estadísticas y cómo se calculan -->
+                <div class="glass-card" data-pest="periodo">
 
                     <!-- Horario, receso y almuerzo (cómo se calculan las horas) -->
                     <details class="info-jornada" style="margin: -4px 0 14px; border: 1px solid #e2e8f0; border-radius: 12px; background: rgba(248, 250, 252, 0.85); padding: 10px 12px;">
@@ -5596,7 +5604,7 @@ function renderHistoryPage() {
                     
                     <div class="row g-3">
                         <!-- Tarjeta 1: Asistencia y Almuerzos -->
-                        <div class="col-12 col-md-6 col-lg-3">
+                        <div class="col-12 col-md-6">
                             <div class="stat-card" style="padding: 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(226, 232, 240, 0.8); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.03); height: 100%; display: flex; flex-direction: column;">
                                 <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px; border-bottom: 1.5px solid rgba(226, 232, 240, 0.8); padding-bottom: 10px;">
                                     <div style="font-size: 20px; background: rgba(99, 102, 241, 0.1); width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 50%;">📅</div>
@@ -5620,7 +5628,7 @@ function renderHistoryPage() {
                         </div>
 
                         <!-- Tarjeta 2: Horas Extras y Campo -->
-                        <div class="col-12 col-md-6 col-lg-3">
+                        <div class="col-12 col-md-6">
                             <div class="stat-card" style="padding: 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(226, 232, 240, 0.8); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.03); height: 100%; display: flex; flex-direction: column;">
                                 <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px; border-bottom: 1.5px solid rgba(226, 232, 240, 0.8); padding-bottom: 10px;">
                                     <div style="font-size: 20px; background: rgba(245, 158, 11, 0.1); width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 50%;">⏳</div>
@@ -5653,7 +5661,7 @@ function renderHistoryPage() {
                         </div>
 
                         <!-- Tarjeta 3: Puntualidad y Control -->
-                        <div class="col-12 col-md-6 col-lg-3">
+                        <div class="col-12 col-md-6">
                             <div class="stat-card" style="padding: 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(226, 232, 240, 0.8); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.03); height: 100%; display: flex; flex-direction: column;">
                                 <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px; border-bottom: 1.5px solid rgba(226, 232, 240, 0.8); padding-bottom: 10px;">
                                     <div style="font-size: 20px; background: rgba(239, 68, 68, 0.1); width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 50%;">⏱️</div>
@@ -5677,7 +5685,7 @@ function renderHistoryPage() {
                         </div>
 
                         <!-- Tarjeta 4: Administración del Tiempo -->
-                        <div class="col-12 col-md-6 col-lg-3">
+                        <div class="col-12 col-md-6">
                             <div class="stat-card" style="padding: 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(226, 232, 240, 0.8); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.03); height: 100%; display: flex; flex-direction: column;">
                                 <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px; border-bottom: 1.5px solid rgba(226, 232, 240, 0.8); padding-bottom: 10px;">
                                     <div style="font-size: 20px; background: rgba(16, 185, 129, 0.1); width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 50%;">🗓️</div>
@@ -5706,8 +5714,8 @@ function renderHistoryPage() {
                     </div>
                 </div>
 
-                <!-- SECCIÓN DE LOGROS -->
-                <div class="glass-card mt-3">
+                <!-- Pestaña Logros -->
+                <div class="glass-card" data-pest="logros">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                         <h5 class="fw-bold m-0" style="font-size: clamp(14px, 4.5vw, 16px); color: #1e3a8a;"><i class="fas fa-trophy text-warning"></i> Mis Logros</h5>
                         <span style="font-size: 10px; color: #64748b; font-weight: 600;">Actual al: ${obtenerFechaHoraActualFormateada()}</span>
@@ -5717,14 +5725,15 @@ function renderHistoryPage() {
                     </div>
                 </div>
                 
-                <!-- HISTORIAL COMPLETO ORGANIZADO -->
-                <div class="glass-card mt-3">
+                <!-- Pestaña Historial -->
+                <div class="glass-card" data-pest="historial">
                     <h5 class="fw-bold mb-3" style="font-size: clamp(14px, 4.5vw, 16px);"><i class="fas fa-history"></i> Historial completo</h5>
                     <div id="historialAgrupado"></div>
                 </div>
             </div>
             `;
 
+    window.TcPestanas.montar(mainContent, 'resumen');
     actualizarHistorialAgrupado();
 
     if (entrada && !salida) {
@@ -6825,27 +6834,15 @@ async function renderProfilePage() {
                         ${empleado.telefono ? `<span class="badge" style="background: rgba(2, 132, 199, 0.07); color: #0284c7; font-size: 11.5px; padding: 6px 12px; border-radius: 8px; font-weight: 600; border: 1px solid rgba(2,132,199,0.15);"><i class="fas fa-phone-alt me-1" style="color: #0284c7;"></i> ${escapeHtml(empleado.telefono)}</span>` : ''}
                         ${empleado.fechaNacimiento ? `<span class="badge" style="background: rgba(234, 88, 12, 0.07); color: #ea580c; font-size: 11.5px; padding: 6px 12px; border-radius: 8px; font-weight: 600; border: 1px solid rgba(234,88,12,0.15);"><i class="fas fa-cake-candles me-1" style="color: #ea580c;"></i> ${escapeHtml(empleado.fechaNacimiento)}</span>` : ''}
                     </div>
-
-                    <!-- Estadísticas de Asistencia Recientes -->
-                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 24px; padding-top: 20px; border-top: 1px dashed rgba(148,163,184,0.3);">
-                        <div style="text-align: center; background: rgba(220,38,38,0.04); padding: 10px 5px; border-radius: 12px; border: 1px solid rgba(22,163,74,0.06);">
-                            <div style="font-size: 20px; font-weight: 800; color: #16a34a; line-height: 1;">${totalEntradas}</div>
-                            <div style="font-size: 9.5px; color: #16a34a; font-weight: 700; text-transform: uppercase; margin-top: 6px; letter-spacing: 0.3px;">Entradas</div>
-                        </div>
-                        <div style="text-align: center; background: rgba(59,130,246,0.04); padding: 10px 5px; border-radius: 12px; border: 1px solid rgba(59,130,246,0.06);">
-                            <div style="font-size: 20px; font-weight: 800; color: #2563eb; line-height: 1;">${diasTrabajadosMes}</div>
-                            <div style="font-size: 9.5px; color: #2563eb; font-weight: 700; text-transform: uppercase; margin-top: 6px; letter-spacing: 0.3px;">Días (Mes)</div>
-                        </div>
-                        <div style="text-align: center; background: rgba(220,38,38,0.04); padding: 10px 5px; border-radius: 12px; border: 1px solid rgba(220,38,38,0.06);">
-                            <div style="font-size: 20px; font-weight: 800; color: #dc2626; line-height: 1;">${totalSalidas}</div>
-                            <div style="font-size: 9.5px; color: #dc2626; font-weight: 700; text-transform: uppercase; margin-top: 6px; letter-spacing: 0.3px;">Salidas</div>
-                        </div>
-                    </div>
                 </div>
+
+                ${window.TcPestanas.barra('perfil', [
+        { id: 'datos', texto: 'Mis datos', icono: 'fa-user-gear' },
+        { id: 'ajustes', texto: 'Dispositivo y ayuda', icono: 'fa-sliders' }])}
 
                 <!-- Tarjeta de Vacaciones / Régimen de Modalidad -->
                 ${(typeof esEmpleadoPasante === 'function' && esEmpleadoPasante(empleado)) ? `
-                <div class="glass-card mt-3" style="padding: 20px 18px; border-radius: 20px; background: linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(245,243,255,0.9) 100%); box-shadow: 0 8px 30px rgba(0,0,0,0.04); border: 1px solid rgba(221,214,254,0.8); display: flex; align-items: center; justify-content: space-between; position: relative; overflow: hidden;">
+                <div class="glass-card mt-3" data-pest="datos" style="padding: 20px 18px; border-radius: 20px; background: linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(245,243,255,0.9) 100%); box-shadow: 0 8px 30px rgba(0,0,0,0.04); border: 1px solid rgba(221,214,254,0.8); display: flex; align-items: center; justify-content: space-between; position: relative; overflow: hidden;">
                     <div style="text-align: left;">
                         <h5 class="fw-bold mb-1" style="font-size: 14.5px; color: #6d28d9; display: flex; align-items: center; gap: 8px; letter-spacing: -0.2px;"><i class="fas fa-user-graduate" style="color: #7c3aed;"></i> Régimen de Pasantía</h5>
                         <p style="font-size: 11.5px; color: #7c3aed; margin: 0;">Horario flexible • Registro obligatorio de Entrada y Salida</p>
@@ -6855,7 +6852,7 @@ async function renderProfilePage() {
                     </div>
                 </div>
                 ` : `
-                <div class="glass-card mt-3" style="padding: 20px 18px; border-radius: 20px; background: linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(240,249,255,0.85) 100%); box-shadow: 0 8px 30px rgba(0,0,0,0.04); border: 1px solid rgba(186,230,253,0.7); display: flex; align-items: center; justify-content: space-between; position: relative; overflow: hidden;">
+                <div class="glass-card mt-3" data-pest="datos" style="padding: 20px 18px; border-radius: 20px; background: linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(240,249,255,0.85) 100%); box-shadow: 0 8px 30px rgba(0,0,0,0.04); border: 1px solid rgba(186,230,253,0.7); display: flex; align-items: center; justify-content: space-between; position: relative; overflow: hidden;">
                     <div style="text-align: left;">
                         <h5 class="fw-bold mb-1" style="font-size: 14.5px; color: #0369a1; display: flex; align-items: center; gap: 8px; letter-spacing: -0.2px;"><i class="fas fa-umbrella-beach"></i> Vacaciones Disponibles</h5>
                         <p id="lbl-vacaciones-tomadas" style="font-size: 11.5px; color: #0284c7; margin: 0;">Total tomadas: <span class="spinner-border text-primary" role="status" style="width:10px; height:10px; border-width:1.5px; display:inline-block; vertical-align: middle;"></span></p>
@@ -6867,7 +6864,7 @@ async function renderProfilePage() {
                 `}
 
                 <!-- Tarjeta de Edición de Perfil y Contraseña -->
-                <div class="glass-card mt-3" style="padding: 22px 18px; border-radius: 20px; background: rgba(255,255,255,0.9); box-shadow: 0 8px 30px rgba(0,0,0,0.04); border: 1px solid rgba(255,255,255,0.8); text-align: left;">
+                <div class="glass-card mt-3" data-pest="datos" style="padding: 22px 18px; border-radius: 20px; background: rgba(255,255,255,0.9); box-shadow: 0 8px 30px rgba(0,0,0,0.04); border: 1px solid rgba(255,255,255,0.8); text-align: left;">
                     <h5 class="fw-bold mb-3" style="font-size: 14.5px; color: #1e293b; display: flex; align-items: center; gap: 8px; letter-spacing: -0.2px;"><i class="fas fa-user-gear" style="color: #2563eb;"></i> Actualizar Mis Datos y Contraseña</h5>
                     
                     <div style="display: flex; flex-direction: column; gap: 12px;">
@@ -6937,7 +6934,7 @@ async function renderProfilePage() {
                 </div>
                 
                 <!-- Tarjeta de Información del Dispositivo -->
-                <div class="glass-card mt-3" style="padding: 20px 18px; border-radius: 20px; background: rgba(255,255,255,0.85); box-shadow: 0 8px 30px rgba(0,0,0,0.04); border: 1px solid rgba(255,255,255,0.7);">
+                <div class="glass-card mt-3" data-pest="ajustes" style="padding: 20px 18px; border-radius: 20px; background: rgba(255,255,255,0.85); box-shadow: 0 8px 30px rgba(0,0,0,0.04); border: 1px solid rgba(255,255,255,0.7);">
                     <h5 class="fw-bold mb-3" style="font-size: 14.5px; color: #1e293b; display: flex; align-items: center; gap: 8px; letter-spacing: -0.2px;"><i class="fas fa-shield-alt" style="color: #64748b;"></i> Seguridad y Conectividad</h5>
                     
                     <div style="display: flex; flex-direction: column; gap: 10px;">
@@ -6953,7 +6950,7 @@ async function renderProfilePage() {
                 </div>
                 
                 <!-- Tarjeta de Acciones / Ajustes -->
-                <div class="glass-card mt-3" style="padding: 20px 18px; border-radius: 20px; background: rgba(255,255,255,0.85); box-shadow: 0 8px 30px rgba(0,0,0,0.04); border: 1px solid rgba(255,255,255,0.7);">
+                <div class="glass-card mt-3" data-pest="ajustes" style="padding: 20px 18px; border-radius: 20px; background: rgba(255,255,255,0.85); box-shadow: 0 8px 30px rgba(0,0,0,0.04); border: 1px solid rgba(255,255,255,0.7);">
                     <h5 class="fw-bold mb-3" style="font-size: 14.5px; color: #1e293b; display: flex; align-items: center; gap: 8px; letter-spacing: -0.2px;"><i class="fas fa-sliders" style="color: #64748b;"></i> Acciones y Soporte</h5>
                     
                     <div style="display: flex; flex-direction: column; gap: 10px;">
@@ -6986,6 +6983,8 @@ async function renderProfilePage() {
                 </div>
             </div>
             `;
+
+    window.TcPestanas.montar(mainContent, 'perfil');
 
     // Ponytail: Cargar saldo de vacaciones en segundo plano para no demorar la visualización del perfil
     jsonpRequest({ accion: 'obtenerVacacionesEmpleado', empleadoId: empleado.id }).then(function (vacRes) {
@@ -7862,17 +7861,24 @@ function renderAlmuerzoPage() {
                     </h5>
                 </div>
 
-                <!-- Tarjeta de Estado del Almuerzo -->
+                ${window.TcPestanas.barra('almuerzo', [
+        { id: 'hoy', texto: 'Hoy', icono: 'fa-utensils' },
+        ...(seccionInvitadosHTML ? [{ id: 'invitados', texto: 'Invitados', icono: 'fa-user-group' }] : []),
+        { id: 'semana', texto: 'Menú semanal', icono: 'fa-calendar-week' }])}
+
+                <!-- Pestaña Hoy: tu estado, acciones y el menú de hoy -->
+                <div data-pest="hoy">
                 ${cardEstadoAlmuerzoHTML}
-
-                <!-- Acciones de Almuerzo -->
                 ${accionesAlmuerzoHTML}
+                </div>
 
-                <!-- Atención a Invitados y Visitas -->
+                <!-- Pestaña Invitados y visitas -->
+                <div data-pest="invitados">
                 ${seccionInvitadosHTML}
+                </div>
 
                 <!-- Menú del Día -->
-                <div class="glass-card mb-3" style="border-radius: 20px; padding: 18px 16px; background: white; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.02);">
+                <div class="glass-card mb-3" data-pest="hoy" style="border-radius: 20px; padding: 18px 16px; background: white; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.02);">
                     <h6 class="fw-bold mb-3" style="color:#0f172a; font-size:14px; display:flex; align-items:center; gap:6px; border-bottom:1.5px solid #f1f5f9; padding-bottom:6px; margin:0 0 12px 0;">
                         <i class="fas fa-utensils text-warning"></i> Menú de Hoy (${hoyNombre})
                     </h6>
@@ -7902,7 +7908,7 @@ function renderAlmuerzoPage() {
                 </div>
 
                 <!-- Menú de la Semana -->
-                <div class="glass-card mb-3" style="border-radius: 20px; padding: 18px 16px; background: white; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.02);">
+                <div class="glass-card mb-3" data-pest="semana" style="border-radius: 20px; padding: 18px 16px; background: white; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.02);">
                     <h6 class="fw-bold mb-3" style="color:#0f172a; font-size:14px; display:flex; align-items:center; gap:6px; border-bottom:1.5px solid #f1f5f9; padding-bottom:6px; margin:0 0 12px 0;">
                         <i class="fas fa-calendar-alt text-primary"></i> Menú de la Semana
                     </h6>
@@ -7929,6 +7935,7 @@ function renderAlmuerzoPage() {
                 </div>
             </div>
             `;
+    window.TcPestanas.montar(mainContent, 'almuerzo');
     ajustarLayout();
 }
 

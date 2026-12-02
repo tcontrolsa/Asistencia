@@ -599,17 +599,21 @@
         ${resumenHtml({ puntaje: e.puntaje, maximo: e.puntajeMaximo, porcentaje: Number(e.porcentaje), nivel: e.nivel, dimensiones: e.dimensiones, periodo: e.periodo }, false, dimensionesDe(e), opciones.vista, e)}
       </div>
       ${opciones.aviso || ''}
-      <div class="ev-card"><h4 class="ev-h4">Calificación por comportamiento</h4>${items}</div>
-      ${(e.fortalezas || e.mejoras || e.compromisos || e.proximaEvaluacion || e.comentarioColaborador) ? `<div class="ev-card">
+      ${hayTextos(e) && window.TcPestanas ? window.TcPestanas.barra('ev-detalle', [
+        { id: 'comp', texto: 'Comportamientos', icono: 'fa-list-check' },
+        { id: 'fb', texto: 'Retroalimentación', icono: 'fa-comment-dots' },
+        { id: 'seg', texto: 'Seguimiento', icono: 'fa-handshake' }]) : ''}
+      <div class="ev-card" data-pest="comp"><h4 class="ev-h4">Calificación por comportamiento</h4>${items}</div>
+      ${hayTextos(e) ? `<div class="ev-card" data-pest="fb">
         ${bloque('Fortalezas observadas', e.fortalezas)}
         ${bloque('Oportunidades de mejora', e.mejoras)}
         ${bloque('Compromisos para el próximo período', e.compromisos)}
         ${e.proximaEvaluacion ? `<div class="ev-texto"><h4>Próxima evaluación</h4><p>${fechaCorta(e.proximaEvaluacion)}</p></div>` : ''}
         ${bloque('Comentario del colaborador', e.comentarioColaborador)}
       </div>` : ''}
-      ${opciones.historial || ''}
-      ${opciones.acciones || ''}`;
+      <div data-pest="seg">${opciones.historial || ''}${opciones.acciones || ''}</div>`;
   }
+  const hayTextos = e => !!(e.fortalezas || e.mejoras || e.compromisos || e.proximaEvaluacion || e.comentarioColaborador);
 
   // ---------------------------------------------------------------- bloqueo del módulo (lo maneja el admin master)
   // Firestore configuracion/bloqueo_desarrollo {activo, mensaje}. Bloquea Desarrollo en la app y «Mi equipo» en el
@@ -817,9 +821,25 @@
     if (!st.ses) { c.innerHTML = `<div class="ev-root">${st.embebido ? '' : heroHtml()}${pinHtml(st.error)}</div>`; return; }
     if (st.cargando) { c.innerHTML = `<div class="ev-root">${st.embebido ? '' : heroHtml()}<div class="ev-card ev-cargando">${typeof tcEsq === 'function' ? tcEsq('tarjetas', 3) : '<i class="fas fa-spinner fa-spin"></i>'}<p class="ev-muted" style="text-align:center">Cargando evaluaciones…</p></div></div>`; return; }
     if (st.vista === 'form') { c.innerHTML = `<div class="ev-root">${formHtml(st)}</div>`; return; }
-    if (st.vista === 'detalle') { c.innerHTML = `<div class="ev-root">${vistaDetalle(st)}</div>`; arriba(st); return; }
+    if (st.vista === 'detalle') { c.innerHTML = `<div class="ev-root">${vistaDetalle(st)}</div>`; if (window.TcPestanas && c.querySelector('.tcp-barra')) window.TcPestanas.montar(c, 'ev-detalle'); arriba(st); return; }
     if (st.vista === 'persona') { c.innerHTML = `<div class="ev-root">${personaHtml(st)}</div>`; arriba(st); return; }
-    c.innerHTML = `<div class="ev-root">${st.embebido ? '' : heroHtml()}${st.error ? `<div class="ev-card ev-error-card"><i class="fas fa-exclamation-triangle"></i> ${esc(st.error)} <button class="ev-link" data-ev="recargar">Reintentar</button></div>` : ''}${equipoHtml(st)}${miasHtml(st)}${pieMedicion()}</div>`;
+    c.innerHTML = `<div class="ev-root">${st.embebido ? '' : heroHtml()}${st.error ? `<div class="ev-card ev-error-card"><i class="fas fa-exclamation-triangle"></i> ${esc(st.error)} <button class="ev-link" data-ev="recargar">Reintentar</button></div>` : ''}${listaConPestanas(st)}${pieMedicion()}</div>`;
+    if (window.TcPestanas && c.querySelector('.tcp-barra')) {
+      const nuevas = st.mias.some(e => e.estado === 'enviada');
+      window.TcPestanas.montar(c, 'ev-lista', { inicial: nuevas ? 'mias' : 'equipo' });
+    }
+  }
+
+  // Quien evalúa y además es evaluado ve «Mi equipo» y «Mis evaluaciones» en pestañas, no una debajo de la otra
+  function listaConPestanas(st) {
+    const eq = equipoHtml(st), mias = miasHtml(st);
+    if (!eq || !mias || !window.TcPestanas) return eq + mias;
+    const pend = st.ses.equipo.filter(m => etapa(m).mensual && !st.hechas.some(e => e.empleadoId === m.id && e.tipo === TIPO_P() && e.periodo === st.mes && e.estado !== 'devuelta')).length;
+    const nuevas = st.mias.filter(e => e.estado === 'enviada').length;
+    return window.TcPestanas.barra('ev-lista', [
+      { id: 'equipo', texto: 'Mi equipo', icono: 'fa-users', n: pend || '' },
+      { id: 'mias', texto: 'Mis evaluaciones', icono: 'fa-chart-line', n: nuevas || '' }])
+      + `<div data-pest="equipo">${eq}</div><div data-pest="mias">${mias}</div>`;
   }
 
   function equipoHtml(st) {

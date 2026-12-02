@@ -391,6 +391,36 @@
         </div>
 
         <section class="cp-seccion">
+          <h4 class="cp-h4"><i class="fas fa-clipboard-check"></i> Seguimiento del día</h4>
+          <div class="cp-diaNav"><button type="button" class="cp-btn cp-btn-icono" data-dia="-1" aria-label="Día anterior"><i class="fas fa-chevron-left"></i></button>
+            <div class="cp-dia-centro"><b>${esc(diaLargo(st.fecha))}</b><input type="date" class="cp-input cp-input-fecha" value="${esc(st.fecha)}" data-fecha aria-label="Elegir fecha"></div>
+            <button type="button" class="cp-btn cp-btn-icono" data-dia="1" aria-label="Día siguiente"><i class="fas fa-chevron-right"></i></button>
+            ${esHoy ? '' : '<button type="button" class="cp-btn" data-hoy>Hoy</button>'}</div>
+          <div class="cp-kpis">
+            <div class="cp-kpi"><i class="fas fa-user-check"></i><div><b>${marcaron}<small>/${obligados.length}</small></b><span>marcaron</span></div></div>
+            <div class="cp-kpi"><i class="fas fa-camera"></i><div><b>${fotos.length}</b><span>fotos</span></div></div>
+            <div class="cp-kpi ${dia ? 'cp-kpi-ok' : 'cp-kpi-no'}"><i class="fas ${dia ? 'fa-circle-check' : 'fa-circle-xmark'}"></i><div><b>${dia ? 'Confirmado' : 'Sin confirmar'}</b><span>lugar de trabajo${dia ? ' · ' + esc(horaDe(msDe(dia.confirmado_en))) : ''}</span></div></div>
+          </div>
+        </section>
+
+        ${!window.TcPestanas ? '' : window.TcPestanas.barra('campo', [
+          { id: 'cuadrilla', texto: 'Cuadrilla', icono: 'fa-users', n: c.length },
+          { id: 'fotos', texto: 'Fotos', icono: 'fa-images', n: fotos.length },
+          { id: 'proyecto', texto: 'Proyecto', icono: 'fa-circle-info' }])}
+        <section data-pest="cuadrilla" class="cp-seccion">
+          <h4 class="cp-h4"><i class="fas fa-users"></i> Cuadrilla <span class="cp-peq">(${c.length})</span></h4>
+          ${leyendaCascos()}
+          <div class="cp-personas">${personas || '<div class="cp-vacio">Sin personal asignado</div>'}</div>
+          ${(p.solo_hospedaje_ids || []).length ? `<p class="cp-nota cp-nota-hosp"><i class="fas fa-bed"></i> ${(p.solo_hospedaje_ids || []).length === 1 ? 'Una persona consta' : (p.solo_hospedaje_ids || []).length + ' personas constan'} solo en el hospedaje de Odoo y se añadió a la cuadrilla. TTHH ya fue avisado para que la incluyan en el requerimiento de personal de la OS; cuando lo hagan, esta marca desaparece sola.</p>` : ''}
+          ${(p.sin_ficha || []).length ? `<p class="cp-nota cp-nota-mal"><i class="fas fa-user-slash"></i> En Odoo pero sin ficha de empleado (no entran a la cuadrilla hasta que tengan ficha): ${esc(p.sin_ficha.map(nombreCorto).join(', '))}</p>` : ''}
+        </section>
+
+        <section data-pest="fotos" class="cp-seccion">
+          <h4 class="cp-h4"><i class="fas fa-images"></i> Fotografías <span class="cp-peq">(${fotos.length})</span></h4>
+          ${fotos.length ? `<div class="cp-fotos">${fotos.map(f => fotoHtml(f, p.nombre)).join('')}</div>` : `<div class="cp-vacio"><i class="fas fa-camera"></i> Sin fotografías el ${esc(fechaCorta(st.fecha))}.</div>`}
+        </section>
+
+        <section data-pest="proyecto" class="cp-seccion">
           <h4 class="cp-h4"><i class="fas fa-circle-info"></i> Datos del proyecto</h4>
           <dl class="cp-datos">
             <div><dt>Orden de venta</dt><dd>${esc(p.ov || '—')}</dd></div>
@@ -404,7 +434,7 @@
           ${p.origen === 'odoo' ? '<p class="cp-nota"><i class="fas fa-link"></i> Las fechas y el personal vienen de Odoo y se actualizan solos; el encargado, el tipo de cada persona y las fotos los manejas aquí.</p>' : ''}
         </section>
 
-        <section class="cp-seccion cp-seccion-enc">
+        <section data-pest="proyecto" class="cp-seccion cp-seccion-enc">
           <h4 class="cp-h4"><i class="fas fa-user-tie"></i> Encargado del proyecto</h4>
           <div class="cp-hero-pie cp-hero-pie-sin-linea">
             <div class="cp-enc cp-enc-grande">${sinEncargado(p) ? '<span class="cp-enc-vacio"><i class="fas fa-user-tie"></i> Sin encargado: falta designarlo</span>'
@@ -412,33 +442,8 @@
             <div class="cp-acc">${st.puede ? `<button type="button" class="cp-btn${sinEncargado(p) ? ' cp-btn-pri' : ''}" data-editar><i class="fas fa-pen"></i> ${sinEncargado(p) ? 'Designar encargado' : 'Editar'}</button>` : ''}
               ${st.admin ? '<button type="button" class="cp-btn cp-btn-peligro-suave" data-eliminar><i class="fas fa-trash"></i> Eliminar</button>' : ''}</div>
           </div>
-        </section>
-
-        <section class="cp-seccion">
-          <h4 class="cp-h4"><i class="fas fa-clipboard-check"></i> Seguimiento del día</h4>
-          <div class="cp-diaNav"><button type="button" class="cp-btn cp-btn-icono" data-dia="-1" aria-label="Día anterior"><i class="fas fa-chevron-left"></i></button>
-            <div class="cp-dia-centro"><b>${esc(diaLargo(st.fecha))}</b><input type="date" class="cp-input cp-input-fecha" value="${esc(st.fecha)}" data-fecha aria-label="Elegir fecha"></div>
-            <button type="button" class="cp-btn cp-btn-icono" data-dia="1" aria-label="Día siguiente"><i class="fas fa-chevron-right"></i></button>
-            ${esHoy ? '' : '<button type="button" class="cp-btn" data-hoy>Hoy</button>'}</div>
-          <div class="cp-kpis">
-            <div class="cp-kpi"><i class="fas fa-user-check"></i><div><b>${marcaron}<small>/${obligados.length}</small></b><span>marcaron</span></div></div>
-            <div class="cp-kpi"><i class="fas fa-camera"></i><div><b>${fotos.length}</b><span>fotos</span></div></div>
-            <div class="cp-kpi ${dia ? 'cp-kpi-ok' : 'cp-kpi-no'}"><i class="fas ${dia ? 'fa-circle-check' : 'fa-circle-xmark'}"></i><div><b>${dia ? 'Confirmado' : 'Sin confirmar'}</b><span>lugar de trabajo${dia ? ' · ' + esc(horaDe(msDe(dia.confirmado_en))) : ''}</span></div></div>
-          </div>
-        </section>
-
-        <section class="cp-seccion">
-          <h4 class="cp-h4"><i class="fas fa-users"></i> Cuadrilla <span class="cp-peq">(${c.length})</span></h4>
-          ${leyendaCascos()}
-          <div class="cp-personas">${personas || '<div class="cp-vacio">Sin personal asignado</div>'}</div>
-          ${(p.solo_hospedaje_ids || []).length ? `<p class="cp-nota cp-nota-hosp"><i class="fas fa-bed"></i> ${(p.solo_hospedaje_ids || []).length === 1 ? 'Una persona consta' : (p.solo_hospedaje_ids || []).length + ' personas constan'} solo en el hospedaje de Odoo y se añadió a la cuadrilla. TTHH ya fue avisado para que la incluyan en el requerimiento de personal de la OS; cuando lo hagan, esta marca desaparece sola.</p>` : ''}
-          ${(p.sin_ficha || []).length ? `<p class="cp-nota cp-nota-mal"><i class="fas fa-user-slash"></i> En Odoo pero sin ficha de empleado (no entran a la cuadrilla hasta que tengan ficha): ${esc(p.sin_ficha.map(nombreCorto).join(', '))}</p>` : ''}
-        </section>
-
-        <section class="cp-seccion">
-          <h4 class="cp-h4"><i class="fas fa-images"></i> Fotografías <span class="cp-peq">(${fotos.length})</span></h4>
-          ${fotos.length ? `<div class="cp-fotos">${fotos.map(f => fotoHtml(f, p.nombre)).join('')}</div>` : `<div class="cp-vacio"><i class="fas fa-camera"></i> Sin fotografías el ${esc(fechaCorta(st.fecha))}.</div>`}
         </section>`;
+      if (window.TcPestanas) window.TcPestanas.montar(cont, 'campo');
       cont.querySelector('[data-volver]').onclick = () => { st.abierto = null; lista(); };
       const irA = f => { if (f) { st.fecha = f; detalle(p); } };
       cont.querySelector('[data-fecha]').onchange = ev => irA(ev.target.value);
