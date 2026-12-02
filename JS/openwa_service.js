@@ -1451,35 +1451,6 @@
             }
         },
 
-        // Notificar a los Supervisores Administradores que un colaborador pide permiso para registrar en campo
-        // (automatica: ya quedó aprobado y el aviso es informativo, para revocarlo si no corresponde)
-        async notificarSupAdminsSolicitudCampo(detalles = {}) {
-            try {
-                let destinatarios = detalles.destinatarios
-                    ? detalles.destinatarios.filter(d => d.telefono)
-                    : await this._destinatariosSupAdmin();
-                if (destinatarios.length === 0) return { ok: false, error: 'Sin destinatarios' };
-
-                const f = s => this._fechaCorta(s);
-                const quien = `*${this._nombreCorto(detalles.empleadoNombre)}* (ID ${detalles.empleadoId || '--'})`;
-                const periodo = `📅 Del ${f(detalles.desde)} al ${f(detalles.hasta)}\n` +
-                    (detalles.motivo ? `🏗️ ${String(detalles.motivo).slice(0, 120)}\n` : '') + '\n';
-                const mensaje = detalles.automatica
-                    ? `🚗 *TCONTROL · Registro en campo aprobado*\n\n${quien} podrá marcar en campo:\n${periodo}` +
-                      'ℹ️ Se aprobó solo por ser de hasta 15 días. Si no corresponde, revócalo en el panel de Supervisor → ficha del colaborador → *Campo*.'
-                    : `🚗 *TCONTROL · Registro en campo por aprobar*\n\n${quien} pide marcar en campo:\n${periodo}` +
-                      '👉 Apruébalo o recházalo en el panel de Supervisor → Control Diario → *Solicitudes de campo*.';
-
-                const envios = destinatarios.map(d => this.enviarMensajeTexto(d.telefono, mensaje));
-                const res = await Promise.allSettled(envios);
-                const enviados = res.filter(r => r.status === 'fulfilled' && r.value && r.value.ok !== false).length;
-                return { ok: enviados > 0, total: destinatarios.length, enviados };
-            } catch (err) {
-                console.warn("[OpenWA] Error en notificarSupAdminsSolicitudCampo:", err);
-                return { ok: false, error: err.message };
-            }
-        },
-
         // Respuesta al colaborador sobre su permiso de campo (estado APROBADA o RECHAZADA)
         async notificarColaboradorCampo({ telefono, nombre, estado, desde, hasta, comentario } = {}) {
             if (!telefono) return { ok: false, error: 'Sin teléfono' };

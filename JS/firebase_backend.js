@@ -1210,7 +1210,7 @@ window.FirebaseBackend = {
         const campoAutorizado = window.FirebaseBackend._campoVigente(infoEmpleado);
         const pideCampo = String(data.modo || '').toUpperCase() === 'CAMPO' || String(data.tipo || '').toUpperCase() === 'TRABAJO_DE_CAMPO';
         if (data.origen_app === 'COLABORADOR' && pideCampo && !campoAutorizado) {
-            return { error: "No tienes un permiso de campo vigente. Solicítalo desde la app." };
+            return { error: "No tienes un permiso de campo vigente. Se activa al asignarte a un proyecto de campo; consulta con Talento Humano." };
         }
         // TELETRABAJO: personal administrativo habilitado que aceptó el aviso de datos (LOPDP).
         // La ubicación se guarda redondeada (~100 m): basta para saber que no estaba en la empresa.
@@ -1498,9 +1498,6 @@ window.FirebaseBackend = {
         return desde <= hoy && hoy <= hasta;
     },
 
-    // Hasta este número de días la solicitud se aprueba sola (pedido 2026-10-27); más larga, la revisa un supervisor admin
-    CAMPO_DIAS_AUTOMATICO: 15,
-
     _diasCampo(desde, hasta) {
         return Math.round((new Date(hasta + 'T12:00:00') - new Date(desde + 'T12:00:00')) / 86400000) + 1;
     },
@@ -1512,33 +1509,6 @@ window.FirebaseBackend = {
         if (!permitirPasado && hasta < this._hoyStr()) return 'El período ya terminó';
         if (this._diasCampo(desde, hasta) > 62) return 'El período no puede superar 2 meses';
         return '';
-    },
-
-    async solicitarCampo(params) {
-        const id = String(params.empleadoId || '').trim();
-        const desde = String(params.desde || ''), hasta = String(params.hasta || '');
-        const motivo = String(params.motivo || '').trim().slice(0, 300);
-        if (!id) return { error: 'ID faltante' };
-        if (desde < this._hoyStr()) return { error: 'La fecha de inicio no puede ser anterior a hoy' };
-        const err = this._validarPeriodoCampo(desde, hasta);
-        if (err) return { error: err };
-        if (!motivo) return { error: 'Indica el proyecto o motivo' };
-        const ahora = new Date().toISOString();
-        const ref = db.collection('empleados').doc(id);
-        const ficha = await ref.get();
-        if (String((ficha.data() || {}).tipo_personal || '').toUpperCase() === 'EXTERNO') {
-            return { error: 'El permiso de campo no aplica al personal de servicios externos.' };
-        }
-        // mergeFields: la solicitud nueva reemplaza entera a la anterior (sin arrastrar avisos ni 'automatica')
-        if (this._diasCampo(desde, hasta) <= this.CAMPO_DIAS_AUTOMATICO) {
-            const solicitud = { desde, hasta, motivo, estado: 'APROBADA', creada: ahora, automatica: true, resuelta_por: 'Aprobación automática', resuelta_en: ahora };
-            const datos = { campo_autorizado: true, campo_desde: desde, campo_hasta: hasta, campo_motivo: motivo, campo_solicitud: solicitud };
-            await ref.set(datos, { mergeFields: Object.keys(datos) });
-            return { ok: true, solicitud, automatica: true };
-        }
-        const solicitud = { desde, hasta, motivo, estado: 'PENDIENTE', creada: ahora };
-        await ref.set({ campo_solicitud: solicitud }, { mergeFields: ['campo_solicitud'] });
-        return { ok: true, solicitud };
     },
 
     // Resultado de los avisos de una solicitud (queda en la ficha para saber si el colaborador fue avisado)
