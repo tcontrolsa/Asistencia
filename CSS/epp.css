@@ -78,6 +78,10 @@ html:has(body.epp-solo) { min-height: 100%; }
 .epp-nota.error { color: var(--e-error); font-weight: 600; }
 .epp-banda { display: flex; gap: 8px; align-items: center; padding: 10px 12px; margin-bottom: 12px; border-radius: 12px; font-size: 13.5px; font-weight: 700; }
 .epp-banda.alerta { background: var(--e-alerta-claro); color: #78350f; }
+.epp-banda.ok { background: var(--e-ok-claro); color: #14532d; }
+.epp-banda.info { background: var(--e-info-claro); color: #1e3a8a; }
+.epp-banda > span { flex: 1; min-width: 0; }
+.epp-banda small { color: inherit; opacity: .85; font-weight: 600; margin-top: 2px; }
 .epp-vacio { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 44px 20px; color: var(--e-suave); font-size: 13.5px; }
 .epp-vacio i { font-size: 30px; color: #94a3b8; }
 .epp-vacio b { color: var(--e-texto); font-size: 15px; }
@@ -143,7 +147,7 @@ html:has(body.epp-solo) { min-height: 100%; }
 .epp-nota.alerta { color: #78350f; font-weight: 600; }
 
 /* Ventanas y avisos */
-.epp-dlg { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); border: 0; border-radius: 16px; padding: 18px; box-shadow: 0 24px 60px rgba(15, 23, 42, .35); }
+.epp-dlg { margin: auto; width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); border: 0; border-radius: 16px; padding: 18px; box-shadow: 0 24px 60px rgba(15, 23, 42, .35); }
 .epp-dlg::backdrop { background: rgba(15, 23, 42, .55); }
 .epp-dlg h2 { margin: 0 0 12px; font-size: 17px; display: flex; gap: 8px; align-items: center; }
 .epp-dlg p { margin: -6px 0 12px; font-size: 13.5px; color: var(--e-suave); }
@@ -260,3 +264,19 @@ html:has(body.epp-solo) { min-height: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .epp-raiz *, .epp-raiz *::before, .epp-raiz *::after, .epp-toast { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Horario de entrega (pestaña Horario del despacho) */
+.epp-hor { display: grid; gap: 12px; }
+.epp-hestado { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.epp-hdias { display: grid; gap: 8px; }
+.epp-hdia { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--e-borde); border-radius: 12px; background: var(--e-panel); }
+.epp-hdia > b { width: 86px; flex: none; }
+.epp-hventanas { flex: 1; display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.epp-hventana { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.epp-hor input[type=time] { width: 112px; }
+@media (max-width: 720px) { .epp-hdia > b { width: 100%; } .epp-hventana:has(input[type=text]) { flex-wrap: wrap; } }
+.epp-hor input[type=time], .epp-hor input[type=date], .epp-hor input[type=text] { border: 1px solid #cbd5e1; border-radius: 9px; padding: 7px 9px; background: #fff; min-height: 38px; max-width: 100%; }
+.epp-hsin { display: grid; gap: 8px; }
+.epp-libres { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; }
+.epp-campo { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+.epp-campo textarea, .epp-campo input { width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px 10px; font-weight: 400; }

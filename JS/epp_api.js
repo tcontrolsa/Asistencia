@@ -11,7 +11,7 @@
 
   const KEY_SESION = 'tcontrol_sesion_eval';
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const st = { ses: null, modo: 'colaborador', yo: null, bodega: false, mi: [], catalogo: [], solicitudes: [], stock: {} };
+  const st = { ses: null, modo: 'colaborador', yo: null, bodega: false, mi: [], catalogo: [], solicitudes: [], stock: {}, horario: null };
 
   function sesionGuardada() {
     try {
@@ -60,13 +60,13 @@
       if (e.sesion) { cerrarSesion(); setTimeout(() => (window.EppDatos.alVencer ? window.EppDatos.alVencer() : location.reload()), 1500); }
       throw e;
     }
-    if (!r || r.ok === false) throw new Error((r && r.error) || 'No se pudo completar');
+    if (!r || r.ok === false) throw Object.assign(new Error((r && r.error) || 'No se pudo completar'), r && r.fueraHorario ? { fueraHorario: true } : {});
     return r;
   }
 
   async function recargar() {
     const i = await rpc({ accion: 'inicio' });
-    Object.assign(st, { yo: i.yo, bodega: i.bodega, mi: i.mi || [], catalogo: i.catalogo, solicitudes: i.solicitudes });
+    Object.assign(st, { yo: i.yo, bodega: i.bodega, mi: i.mi || [], catalogo: i.catalogo, solicitudes: i.solicitudes, horario: i.horario || null });
     if (st.modo === 'despacho' && st.bodega) {
       const d = await rpc({ accion: 'despacho' });
       st.solicitudes = d.solicitudes;
@@ -121,6 +121,12 @@
     get CATALOGO() { return st.catalogo; },
     eppDe: id => st.catalogo.find(e => e.id === id) || { nombre: id, icono: 'fa-box', tallas: [], maxCant: 5 },
     esBodega: () => st.bodega,
+    // Horario de entrega definido por bodega (config {dias, sinEntrega, nota}); la hora la evalúa cada pantalla con estadoHorario
+    horario: () => (st.horario && st.horario.config) || null,
+    horarioInfo: () => st.horario,
+    estadoHorario: (cfg, ahora) => base.estadoHorario(cfg, ahora),
+    textoHorario: base.textoHorario,
+    libreDe: id => !!(st.catalogo.find(e => e.id === id) || {}).libre,
     cadencia: base.cadencia,
     puestosDe: () => st.mi,
     colaborador(id) {
@@ -156,7 +162,9 @@
     confirmar: (id, _, firma) => accion({ accion: 'firmar', id, firma }),
     preparar: id => accion({ accion: 'preparar', id }),
     rechazar: (id, _, motivo) => accion({ accion: 'rechazar', id, motivo }),
-    entregar: (id, _, firma, pendientes = []) => accion({ accion: 'entregar', id, firma, pendientes }),
+    entregar: (id, _, firma, pendientes = [], urgente = '') => accion({ accion: 'entregar', id, firma, pendientes, urgente }),
+    guardarHorario: h => accion({ accion: 'horario_guardar', dias: h.dias, sinEntrega: h.sinEntrega, nota: h.nota }),
+    marcarLibre: (eppId, libre) => accion({ accion: 'libre', eppId, libre }),
     firmarEnBodega: (ids, firma) => accion({ accion: 'firmar_bodega', ids, firma }),
     recordar: id => accion({ accion: 'recordar', id }),
     ingresarStock(clave, cant) {

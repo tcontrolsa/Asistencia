@@ -66,6 +66,49 @@ window.EppDatos = (() => {
   }
   const firmar = (s, firma, origen) => Object.assign(s, { estado: 'CONFIRMADA', confirmadaEn: new Date().toISOString(), firma, tieneFirma: true, firmaOrigen: origen });
   const exigirFirma = firma => { if (!String(firma || '').startsWith('data:image/png')) throw new Error('Falta la firma'); };
+  // Horario de entrega: misma regla que api.epp (epp_horario_estado). Hora de Ecuador, sin depender de la zona del equipo.
+  const NOMBRES_DIA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  function ahoraEcuador(ahora = new Date()) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guayaquil', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+      .formatToParts(ahora).map(x => [x.type, x.value]));
+    return { fecha: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute), dia: new Date(`${p.year}-${p.month}-${p.day}T12:00:00Z`).getUTCDay() };
+  }
+  const aMin = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  function estadoHorario(cfg, ahora = new Date()) {
+    const dias = (cfg && cfg.dias) || {};
+    if (!Object.values(dias).some(v => Array.isArray(v) && v.length)) return { restringido: false, dentro: true };
+    const sin = new Map(((cfg && cfg.sinEntrega) || []).map(x => [x.fecha, x.nota || '']));
+    const h = ahoraEcuador(ahora);
+    let dentro = false, hasta = '', proxima = '';
+    for (let i = 0; i <= 21; i++) {
+      const d = new Date(`${h.fecha}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + i);
+      const f = d.toISOString().slice(0, 10), dow = d.getUTCDay();
+      if (sin.has(f)) continue;
+      for (const [a, b] of (dias[String(dow)] || [])) {
+        if (i === 0 && h.min >= aMin(a) && h.min < aMin(b)) { dentro = true; hasta = b; }
+        if (!proxima && (i > 0 || aMin(a) > h.min)) {
+          proxima = `Próxima entrega: ${i === 0 ? 'hoy' : i === 1 ? 'mañana' : `${NOMBRES_DIA[dow].toLowerCase()} ${f.slice(8, 10)}/${f.slice(5, 7)}`} de ${a} a ${b}`;
+        }
+      }
+    }
+    return { restringido: true, dentro, hasta, proxima, sinEntregaHoy: sin.has(h.fecha), notaDia: sin.get(h.fecha) || '' };
+  }
+  // Resumen legible: agrupa días seguidos con las mismas ventanas ("Lun–Vie 08:00–09:00 y 14:00–15:00")
+  function textoHorario(cfg) {
+    const dias = (cfg && cfg.dias) || {};
+    const orden = [1, 2, 3, 4, 5, 6, 0];
+    const clave = d => JSON.stringify(dias[String(d)] || []);
+    const grupos = [];
+    orden.forEach(d => {
+      const v = dias[String(d)] || [];
+      if (!v.length) return;
+      const ult = grupos[grupos.length - 1];
+      if (ult && ult.clave === clave(d) && orden.indexOf(ult.fin) === orden.indexOf(d) - 1) ult.fin = d;
+      else grupos.push({ ini: d, fin: d, clave: clave(d), v });
+    });
+    return grupos.map(g => `${g.ini === g.fin ? NOMBRES_DIA[g.ini] : `${NOMBRES_DIA[g.ini]}–${NOMBRES_DIA[g.fin]}`} ${g.v.map(([a, b]) => `${a}–${b}`).join(' y ')}`);
+  }
+
   const eppDe = id => CATALOGO.find(e => e.id === id) || { nombre: id, icono: 'fa-box', tallas: [], maxCant: 5 };
 
   // Cadencia de reposición (días) de un EPP según los puestos de la persona: la más corta de la matriz.
@@ -99,7 +142,11 @@ window.EppDatos = (() => {
   }
 
   return {
-    calcularMisEpp, CATALOGO, COLABORADORES, MOTIVOS, DIAS_LIMITE_FIRMA, eppDe, vigencia, cadencia, esBodega,
+    calcularMisEpp, CATALOGO, COLABORADORES, MOTIVOS, DIAS_LIMITE_FIRMA, eppDe, vigencia, cadencia, esBodega, estadoHorario, textoHorario,
+    // En la demostración no hay horario de entrega
+    horario: () => null, horarioInfo: () => null, libreDe: () => false,
+    async guardarHorario() { throw new Error('El horario de entrega no está disponible en la demostración'); },
+    async marcarLibre() { throw new Error('No está disponible en la demostración'); },
     puestosDe: id => puestosDe(COLABORADORES.find(c => c.id === id) || {}),
 
     // Días desde la entrega sin firma. Pasado el límite se marca para seguimiento: la entrega no se anula

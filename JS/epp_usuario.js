@@ -54,6 +54,17 @@
     pintar();
   }
 
+  // Horario de entrega definido por bodega: solo informa; fuera de horario igual se puede pedir
+  function bandaHorario() {
+    const cfg = D.horario && D.horario();
+    const e = cfg && D.estadoHorario(cfg);
+    if (!e || !e.restringido) return '';
+    const resumen = D.textoHorario(cfg).join(' · ');
+    const hoy = e.sinEntregaHoy ? `Hoy no hay entrega${e.notaDia ? ` (${esc(e.notaDia)})` : ''}. ${esc(e.proxima)}`
+      : e.dentro ? `Hoy se entrega hasta las ${esc(e.hasta)}` : esc(e.proxima);
+    return `<div class="epp-banda ${e.dentro ? 'ok' : 'info'}"><i class="fas fa-clock"></i><span>Entrega de EPP: ${esc(resumen)}<small>${hoy}${cfg.nota ? ` · ${esc(cfg.nota)}` : ''}</small></span></div>`;
+  }
+
   // ---------------------------------------------------------------- Mis EPP
   function vistaMis(lista) {
     if (!lista.length) return `<div class="epp-vacio"><i class="fas fa-hard-hat"></i><b>Aún no tienes EPP entregados</b><span>Cuando recibas tu equipo aparecerá aquí, con su fecha de reposición.</span><button class="epp-btn primario" data-a="pedir">Pedir EPP</button></div>`;
@@ -311,7 +322,7 @@
     const porFirmar = mias.filter(s => s.estado === 'ENTREGADA');
     const porConfirmar = porFirmar.length;
     const enCurso = st.w ? Object.keys(st.w.sel).length : 0;
-    const cuerpo = st.vista === 'mis' ? `<h1>Mis EPP</h1>${vistaMis(mis)}` : st.vista === 'pedir' ? vistaPedir() : `<h1>Mis solicitudes</h1>${vistaSolicitudes(mias)}`;
+    const cuerpo = st.vista === 'mis' ? `<h1>Mis EPP</h1>${bandaHorario()}${vistaMis(mis)}` : st.vista === 'pedir' ? vistaPedir() : `<h1>Mis solicitudes</h1>${bandaHorario()}${vistaSolicitudes(mias)}`;
     const tab = (v, ico, txt, n) => `<button class="${st.vista === v ? 'activo' : ''}" data-a="vista" data-v="${v}" ${st.vista === v ? 'aria-current="page"' : ''}><i class="fas ${ico}"></i><span>${txt}</span>${n ? `<em>${n}</em>` : ''}</button>`;
     const antes = document.getElementById('eppComentario');
     const foco = antes && document.activeElement === antes;

@@ -75,7 +75,11 @@
 
   function vistaSolicitudes(db, cuenta) {
     const lista = db.solicitudes.filter(s => s.estado === st.filtro).sort((a, b) => a.creada.localeCompare(b.creada));
-    return `<div class="epp-filtros" role="group" aria-label="Filtrar solicitudes">${Object.entries(FILTROS).map(([k, t]) =>
+    const cfgH = D.horario && D.horario(), eH = cfgH && D.estadoHorario(cfgH);
+    const banda = eH && eH.restringido ? `<div class="epp-banda ${eH.dentro ? 'ok' : 'alerta'}"><i class="fas fa-clock"></i><span>${eH.dentro
+      ? `Dentro del horario de entrega (hasta las ${esc(eH.hasta)})`
+      : `Fuera del horario de entrega: solo se entrega EPP de entrega libre o con motivo de urgencia<small>${eH.sinEntregaHoy ? 'Hoy no hay entrega. ' : ''}${esc(eH.proxima)}</small>`}</span></div>` : '';
+    return `${banda}<div class="epp-filtros" role="group" aria-label="Filtrar solicitudes">${Object.entries(FILTROS).map(([k, t]) =>
       `<button class="${st.filtro === k ? 'activo' : ''}" data-a="filtro" data-f="${k}" aria-pressed="${st.filtro === k}">${t} <em>${cuenta[k] || 0}</em></button>`).join('')}</div>
       ${lista.length ? `<div class="epp-rejilla">${lista.map(s => tarjeta(db, s)).join('')}</div>`
         : `<div class="epp-vacio"><i class="fas fa-circle-check"></i><b>Nada en ${esc(FILTROS[st.filtro].toLowerCase())}</b></div>`}`;
@@ -104,6 +108,66 @@
       </div>
       ${filas.length ? `<div class="epp-tabla-caja"><table class="epp-tabla"><thead><tr><th>Artículo</th><th>Talla</th><th class="num">Stock</th><th class="num">Mínimo</th><th>Estado</th><th></th></tr></thead><tbody>${filas.join('')}</tbody></table></div>`
         : '<div class="epp-vacio"><i class="fas fa-box"></i><b>Sin resultados</b></div>'}`;
+  }
+
+  // ---------------------------------------------------------------- Horario de entrega (lo define el bodeguero)
+  const DIAS_ORDEN = [[1, 'Lunes'], [2, 'Martes'], [3, 'Miércoles'], [4, 'Jueves'], [5, 'Viernes'], [6, 'Sábado'], [0, 'Domingo']];
+  const hmValido = t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+  // Borrador editable: se copia del horario guardado y se envía completo al guardar
+  function borradorHorario() {
+    if (!st.hor) {
+      const cfg = D.horario() || {};
+      st.hor = { dias: Object.fromEntries(DIAS_ORDEN.map(([d]) => [String(d), ((cfg.dias || {})[String(d)] || []).map(v => [v[0], v[1]])])),
+        sinEntrega: (cfg.sinEntrega || []).map(x => ({ fecha: x.fecha, nota: x.nota || '' })), nota: cfg.nota || '' };
+    }
+    return st.hor;
+  }
+  function vistaHorario() {
+    const b = borradorHorario(), info = D.horarioInfo && D.horarioInfo();
+    const e = D.estadoHorario(D.horario());
+    const estado = !e.restringido ? '<span class="epp-chip neutro">Sin horario: se entrega a cualquier hora</span>'
+      : e.dentro ? `<span class="epp-chip ok">Ahora: dentro de horario (hasta ${esc(e.hasta)})</span>` : '<span class="epp-chip alerta">Ahora: fuera de horario</span>';
+    const dia = ([d, nombre]) => {
+      const v = b.dias[String(d)];
+      return `<div class="epp-hdia"><b>${nombre}</b>
+        <div class="epp-hventanas">${v.length ? v.map((w, i) => `<span class="epp-hventana">
+            <input type="time" value="${esc(w[0])}" data-hd="${d}" data-hi="${i}" data-hp="0" aria-label="${nombre} desde"> a
+            <input type="time" value="${esc(w[1])}" data-hd="${d}" data-hi="${i}" data-hp="1" aria-label="${nombre} hasta">
+            <button type="button" class="epp-quitar" data-a="hQuitar" data-d="${d}" data-i="${i}" aria-label="Quitar horario"><i class="fas fa-xmark"></i></button></span>`).join('')
+          : '<small>Sin entrega este día</small>'}</div>
+        ${v.length < 3 ? `<button type="button" class="epp-btn mini" data-a="hAgregar" data-d="${d}"><i class="fas fa-plus"></i> Horario</button>` : ''}</div>`;
+    };
+    const libres = D.CATALOGO.filter(x => D.libreDe(x.id)).length;
+    return `<div class="epp-hor">
+      <p class="epp-legal">Define cuándo se entrega EPP. Fuera de estos horarios no se puede marcar una entrega, salvo EPP de entrega libre o con el motivo de una urgencia. Sin ningún horario no hay restricción.</p>
+      <div class="epp-hestado">${estado}${info && info.por ? `<small>Última actualización: ${esc(info.por)} · ${fecha(info.en)}</small>` : ''}</div>
+      <div class="epp-hdias">${DIAS_ORDEN.map(dia).join('')}</div>
+      <h3 class="epp-sub">Días sin entrega</h3>
+      <div class="epp-hsin">${b.sinEntrega.map((x, i) => `<span class="epp-hventana">
+          <input type="date" value="${esc(x.fecha)}" data-hs="${i}" data-hp="fecha" aria-label="Fecha sin entrega">
+          <input type="text" value="${esc(x.nota)}" maxlength="120" placeholder="Motivo (feriado, inventario…)" data-hs="${i}" data-hp="nota" aria-label="Motivo">
+          <button type="button" class="epp-quitar" data-a="hQuitarSin" data-i="${i}" aria-label="Quitar día"><i class="fas fa-xmark"></i></button></span>`).join('') || '<small>Ninguno</small>'}</div>
+      <button type="button" class="epp-btn mini" data-a="hAgregarSin"><i class="fas fa-plus"></i> Día sin entrega</button>
+      <label class="epp-campo">Nota para los colaboradores (opcional)<input type="text" id="eppHNota" maxlength="200" value="${esc(b.nota)}" placeholder="Ej.: Retiro en la ventanilla de bodega"></label>
+      <div class="epp-acciones"><button type="button" class="epp-btn" data-a="hDescartar">Descartar cambios</button><button type="button" class="epp-btn primario" data-a="hGuardar"><i class="fas fa-floppy-disk"></i> Guardar horario</button></div>
+      <h3 class="epp-sub">EPP de entrega libre <small>(${libres} marcados)</small></h3>
+      <p class="epp-legal">Se pueden entregar a cualquier hora, aun fuera del horario. Marca solo el equipo crítico.</p>
+      <div class="epp-libres">${D.CATALOGO.map(x => `<label class="epp-check"><input type="checkbox" data-libre="${esc(x.id)}" ${D.libreDe(x.id) ? 'checked' : ''}> ${esc(x.nombre)}</label>`).join('')}</div>
+    </div>`;
+  }
+  function guardarHorario() {
+    const b = borradorHorario();
+    for (const [d, nombre] of DIAS_ORDEN) {
+      const v = b.dias[String(d)];
+      for (const w of v) {
+        if (!hmValido(w[0]) || !hmValido(w[1])) return aviso(`${nombre}: completa las horas`, 'error');
+        if (w[0] >= w[1]) return aviso(`${nombre}: la hora de inicio debe ser menor que la de fin`, 'error');
+      }
+      v.sort((x, y) => x[0].localeCompare(y[0]));
+      for (let i = 1; i < v.length; i++) if (v[i][0] < v[i - 1][1]) return aviso(`${nombre}: los horarios no pueden cruzarse`, 'error');
+    }
+    if (b.sinEntrega.some(x => !x.fecha)) return aviso('Completa la fecha de los días sin entrega', 'error');
+    intentar(async () => { await D.guardarHorario(b); st.hor = null; }, 'Horario guardado');
   }
 
   function vistaEntregas(db) {
@@ -137,7 +201,7 @@
     const vencidas = db.solicitudes.filter(s => s.estado === 'ENTREGADA' && D.firmaPendiente(s).vencida).length;
     const kpi = (n, t, v, f, alerta) => `<button class="epp-kpi${alerta && n ? ' alerta' : ''}" data-a="vista" data-v="${v}" ${f ? `data-f="${f}"` : ''}><b>${n}</b><span>${t}</span></button>`;
     const tab = (v, ico, t) => `<button class="${st.vista === v ? 'activo' : ''}" data-a="vista" data-v="${v}" ${st.vista === v ? 'aria-current="page"' : ''}><i class="fas ${ico}"></i><span>${t}</span></button>`;
-    const cuerpo = st.vista === 'solicitudes' ? vistaSolicitudes(db, cuenta) : st.vista === 'inventario' ? vistaInventario(db) : vistaEntregas(db);
+    const cuerpo = st.vista === 'solicitudes' ? vistaSolicitudes(db, cuenta) : st.vista === 'inventario' ? vistaInventario(db) : st.vista === 'horario' ? vistaHorario() : vistaEntregas(db);
     const claveVista = st.vista + '|' + st.filtro;
     app.innerHTML = `
       ${barraDemo()}
@@ -150,7 +214,7 @@
           ${kpi(bajos, 'Stock bajo', 'inventario', '', true)}
         </div>
       </header>
-      <nav class="epp-tabs" aria-label="Secciones">${tab('solicitudes', 'fa-clipboard-list', 'Solicitudes')}${tab('inventario', 'fa-boxes-stacked', 'Inventario')}${tab('entregas', 'fa-clipboard-check', 'Entregas')}</nav>
+      <nav class="epp-tabs" aria-label="Secciones">${tab('solicitudes', 'fa-clipboard-list', 'Solicitudes')}${tab('inventario', 'fa-boxes-stacked', 'Inventario')}${tab('entregas', 'fa-clipboard-check', 'Entregas')}${tab('horario', 'fa-clock', 'Horario')}</nav>
       <main class="epp-main ancho">${cuerpo}</main>`;
     if (claveVista !== st.clave) { st.clave = claveVista; app.querySelector('.epp-main')?.classList.add('epp-cambio'); }
     if (activo === 'eppBusca') {
@@ -208,18 +272,37 @@
     d.querySelector('[data-limpiar]').addEventListener('click', () => firma.limpiar());
   }
 
+  // ¿Esta entrega cae fuera del horario? Solo cuenta si algún artículo no es de entrega libre
+  const fueraDeHorario = s => {
+    const cfg = D.horario && D.horario();
+    const e = cfg && D.estadoHorario(cfg);
+    return !!(e && e.restringido && !e.dentro && s.items.some(i => !D.libreDe(i.eppId)));
+  };
+
   const lineasDe = (s, extra = '') => s.items.map(i => `${i.cant} × ${esc(D.eppDe(i.eppId).nombre)}<small>Talla ${esc(i.talla)}${extra}</small>`);
 
   async function entregar(id) {
     const db = await D.datos(), s = db.solicitudes.find(x => x.id === id);
     if (!s) return;
     const previas = pendientesDe(db, s.empleadoId);
-    ventanaFirma({
+    const abrir = urgente => ventanaFirma({
       titulo: `Entregar ${id}`, c: D.colaborador(s.empleadoId), conSinFirma: true,
       lineas: [...lineasDe(s), ...previas.flatMap(p => lineasDe(p, ` · Pendiente del ${fecha(p.entregadaEn)}`))],
-      alFirmar: firma => intentar(() => D.entregar(id, quien(), firma, previas.map(p => p.id)), 'Entrega firmada'),
-      alSinFirma: () => intentar(() => D.entregar(id, quien()), 'Entregada sin firma: queda en seguimiento')
+      alFirmar: firma => intentar(() => D.entregar(id, quien(), firma, previas.map(p => p.id), urgente), 'Entrega firmada'),
+      alSinFirma: () => intentar(() => D.entregar(id, quien(), undefined, [], urgente), 'Entregada sin firma: queda en seguimiento')
     });
+    if (!fueraDeHorario(s)) return abrir('');
+    // Fuera del horario solo se entrega con el motivo de la urgencia (queda registrado)
+    const e = D.estadoHorario(D.horario());
+    dialogo(`<form method="dialog">
+      <h2><i class="fas fa-clock"></i> Fuera del horario de entrega</h2>
+      <p class="epp-legal">${esc(e.sinEntregaHoy ? 'Hoy no hay entrega.' : 'Ahora no es horario de entrega.')} ${esc(e.proxima)}</p>
+      <p class="epp-legal">Solo entrega ahora si el EPP es urgente. Indica el motivo: queda registrado.</p>
+      <label class="epp-campo">Motivo de la urgencia<textarea name="motivo" rows="3" maxlength="160" required placeholder="Ej.: se rompió la careta y está soldando"></textarea></label>
+      <p class="epp-error" hidden>Escribe el motivo (mínimo 5 letras).</p>
+      <div class="epp-acciones"><button class="epp-btn" value="no" formnovalidate>Esperar al horario</button><button class="epp-btn primario" value="si">Entregar ahora</button></div>
+    </form>`, (f, v) => { if (v === 'si') abrir(f.motivo.value.trim()); },
+    (f, v) => { if (v !== 'si') return true; const ok = f.motivo.value.trim().length >= 5; f.querySelector('.epp-error').hidden = ok; return ok; });
   }
 
   async function firmarAqui(id) {
@@ -271,9 +354,15 @@
     const b = ev.target.closest('[data-a]');
     if (!b) return;
     st.btn = b;
-    const { a, v, f, id, c } = b.dataset;
+    const { a, v, f, id, c, d } = b.dataset;
     if (a === 'vista') { if (v !== st.vista) st.busca = ''; st.vista = v; if (f) st.filtro = f; pintar(); }
     if (a === 'filtro') { st.filtro = f; pintar(); }
+    if (a === 'hAgregar') { const bh = borradorHorario(); (bh.dias[String(d)] = bh.dias[String(d)] || []).push(['08:00', '09:00']); pintar(); }
+    if (a === 'hQuitar') { borradorHorario().dias[String(d)].splice(Number(b.dataset.i), 1); pintar(); }
+    if (a === 'hAgregarSin') { borradorHorario().sinEntrega.push({ fecha: '', nota: '' }); pintar(); }
+    if (a === 'hQuitarSin') { borradorHorario().sinEntrega.splice(Number(b.dataset.i), 1); pintar(); }
+    if (a === 'hDescartar') { st.hor = null; pintar(); }
+    if (a === 'hGuardar') guardarHorario();
     if (a === 'preparar') intentar(() => D.preparar(id, quien()), 'Lista para retirar');
     if (a === 'entregar') entregar(id);
     if (a === 'firmarAqui') firmarAqui(id);
@@ -284,17 +373,25 @@
     if (a === 'ingreso') ingreso(c);
     if (a === 'reiniciar' && confirm('¿Volver a los datos iniciales de la demostración?')) { D.reiniciar(); pintar(); }
   });
-  app.addEventListener('input', ev => { if (ev.target.id === 'eppBusca') { st.busca = ev.target.value; pintar(); } });
+  app.addEventListener('input', ev => {
+    const t = ev.target;
+    if (t.id === 'eppBusca') { st.busca = t.value; pintar(); }
+    // El borrador del horario se actualiza sin repintar (no pierde el foco al escribir)
+    if (t.id === 'eppHNota') borradorHorario().nota = t.value;
+    if (t.dataset.hd !== undefined) borradorHorario().dias[t.dataset.hd][Number(t.dataset.hi)][Number(t.dataset.hp)] = t.value;
+    if (t.dataset.hs !== undefined) borradorHorario().sinEntrega[Number(t.dataset.hs)][t.dataset.hp] = t.value;
+  });
   app.addEventListener('change', ev => {
     const t = ev.target;
     if (t.id === 'eppBajo') st.soloBajo = t.checked;
     if (t.id === 'eppSinFirma') st.soloSinFirma = t.checked;
     if (t.id === 'eppQuien') { st.usuario = t.value; try { localStorage.setItem(KEY_ID, t.value); } catch (e) { } }
     if (['eppBajo', 'eppSinFirma', 'eppQuien'].includes(t.id)) pintar();
+    if (t.dataset.libre) { st.btn = null; intentar(() => D.marcarLibre(t.dataset.libre, t.checked), t.checked ? 'Marcado como entrega libre' : 'Quitado de entrega libre'); }
   });
   D.iniciar(app, 'despacho').then(yo => {
     if (yo) st.usuario = yo.id;
-    D.alCambiar(pintar, app);
+    D.alCambiar(() => { if (st.vista !== 'horario') pintar(); }, app);
     pintar();
   }).catch(e => console.warn('EPP:', e));
   }
