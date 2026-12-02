@@ -6478,3 +6478,65 @@
 .det-ficha-fila b { font-size: 13.5px; color: #0f172a; overflow-wrap: anywhere; }
 @media (max-width: 720px) { .det-tab { padding: 9px 11px; } .det-tab span { font-size: 12.5px; } }
 @media (prefers-reduced-motion: reduce) { .det-sec:not([hidden]) { animation: none; } }
+
+/* ---------------------------------------------------------------- Detalle: tarjetas por sección, Gestión y Vacaciones (2026-12-02) */
+.det-kpi2 { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
+.det-kpi1 { grid-template-columns: minmax(0, 1fr); margin-bottom: 12px; }
+@media (max-width: 560px) { .det-kpi2 { grid-template-columns: minmax(0, 1fr); } }
+.det-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; align-items: start; }
+.det-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); min-width: 0; }
+.det-card-h { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+.det-card-h h4 { margin: 0; font-size: 14.5px; font-weight: 800; color: #0f172a; }
+.det-card-h p { margin: 2px 0 0; font-size: 12px; color: #64748b; line-height: 1.4; }
+.det-card-ico { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: #eef2ff; color: #4f46e5; font-size: 16px; }
+.det-ico-verde { background: #dcfce7; color: #15803d; } .det-ico-azul { background: #dbeafe; color: #1d4ed8; }
+.det-ico-gris { background: #f1f5f9; color: #475569; } .det-ico-ambar { background: #fef3c7; color: #b45309; }
+.det-card-pie { margin-top: 12px; display: flex; justify-content: flex-end; }
+.det-accion { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 11px 0; border-top: 1px solid #f1f5f9; }
+.det-accion-txt { flex: 1 1 190px; min-width: 0; }
+.det-accion-txt b { display: block; font-size: 13.5px; color: #0f172a; }
+.det-accion-txt span { display: block; font-size: 12px; color: #64748b; line-height: 1.4; margin-top: 1px; }
+.det-card .det-ficha { border: 0; padding: 0; background: transparent; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+
+.vac-detalle { display: grid; gap: 14px; }
+.vac-cargando { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 28px; color: #64748b; font-size: 13px; }
+.vac-resumen { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); gap: 10px; }
+@media (max-width: 720px) { .vac-resumen { grid-template-columns: 1fr 1fr; } .vac-saldo { grid-column: 1 / -1; } }
+.vac-saldo { background: linear-gradient(135deg, #ecfdf5, #d1fae5); border: 1px solid #a7f3d0; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.vac-saldo.neg { background: linear-gradient(135deg, #fef2f2, #fee2e2); border-color: #fecaca; }
+.vac-etq { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #047857; }
+.vac-saldo.neg .vac-etq { color: #b91c1c; }
+.vac-saldo strong { font-size: 38px; line-height: 1.05; font-weight: 800; color: #065f46; font-variant-numeric: tabular-nums; }
+.vac-saldo.neg strong { color: #b91c1c; }
+.vac-saldo small { font-size: 12px; color: #047857; }
+.vac-saldo.neg small { color: #b91c1c; }
+.vac-mini { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+.vac-mini span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #94a3b8; }
+.vac-mini b { font-size: 22px; font-weight: 800; color: #0f172a; font-variant-numeric: tabular-nums; }
+.vac-barra { height: 10px; border-radius: 999px; background: #e2e8f0; overflow: hidden; margin-top: -2px; }
+.vac-barra span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f59e0b, #d97706); transition: width .5s ease; }
+.vac-barra-txt { display: flex; justify-content: space-between; font-size: 12px; color: #64748b; margin-top: -8px; }
+.vac-calc { display: grid; gap: 2px; }
+.vac-calc-fila { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px dashed #e2e8f0; font-size: 13.5px; color: #334155; }
+.vac-calc-fila b { font-variant-numeric: tabular-nums; color: #0f172a; } .vac-calc-fila b.neg { color: #b91c1c; }
+.vac-calc-sub { border-bottom: 1px solid #cbd5e1; font-weight: 700; }
+.vac-calc-total { border-bottom: 0; font-weight: 800; font-size: 15px; }
+.vac-ayuda { margin-top: 10px; font-size: 12.5px; color: #475569; }
+.vac-ayuda summary { cursor: pointer; font-weight: 700; color: #2563eb; display: inline-flex; gap: 6px; align-items: center; }
+.vac-ayuda p { margin: 8px 0 0; padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; line-height: 1.55; }
+.vac-cargo { display: grid; gap: 2px; }
+.vac-cargo-fila, .vac-cargo-total { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed #e2e8f0; font-size: 13px; }
+.vac-cargo-total { border-bottom: 0; border-top: 1px solid #cbd5e1; font-weight: 800; margin-top: 4px; } .vac-cargo-total small { font-weight: 600; color: #64748b; }
+.vac-cargo-mas { font-size: 12px; color: #94a3b8; padding: 4px 0; }
+.vac-vacio { padding: 14px; text-align: center; font-size: 12.5px; color: #94a3b8; background: #f8fafc; border-radius: 12px; }
+.vac-mes { padding: 10px 0; border-top: 1px solid #f1f5f9; }
+.vac-mes-h { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; margin-bottom: 7px; } .vac-mes-h span { font-size: 12px; color: #64748b; }
+.vac-mes-dias { display: flex; flex-wrap: wrap; gap: 6px; }
+.vac-dia { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 9px; font-size: 12px; font-weight: 600; border: 1px solid transparent; }
+.vac-dia b { font-weight: 800; font-size: 13px; }
+.vac-dia.tom { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+.vac-dia.prog { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
+.vac-dia.ant { background: #f1f5f9; color: #64748b; border-color: #e2e8f0; }
+i.vac-dia { width: 14px; height: 14px; padding: 0; border-radius: 4px; display: inline-block; }
+.vac-leyenda { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; padding-top: 10px; border-top: 1px solid #f1f5f9; font-size: 12px; color: #64748b; }
+.vac-leyenda span { display: inline-flex; align-items: center; gap: 6px; }

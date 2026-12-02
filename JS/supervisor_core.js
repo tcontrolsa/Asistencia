@@ -5121,12 +5121,12 @@ window.volverAAsistencia = volverAAsistencia;
 // ============================================================
 // DETALLE
 // ============================================================
-// ---- Secciones del Detalle de empleado (Resumen · Asistencia · Permisos y tiempo · Descuentos · Gestión)
-const DET_TABS = ['resumen', 'asistencia', 'permisos', 'descuentos', 'gestion'];
+// ---- Secciones del Detalle de empleado (Asistencia · Permisos · Vacaciones · Gestión)
+const DET_TABS = ['asistencia', 'permisos', 'vacaciones', 'gestion'];
 window.detSeleccionarTab = function (tab, sinDesplazar) {
   const raiz = document.querySelector('.detail-view-modern');
   if (!raiz) return;
-  const t = DET_TABS.includes(tab) ? tab : 'resumen';
+  const t = DET_TABS.includes(tab) ? tab : 'asistencia';
   window.detTabActual = t;
   raiz.querySelectorAll('[data-dsec]').forEach(sec => { sec.hidden = sec.dataset.dsec !== t; });
   raiz.querySelectorAll('[data-dtab]').forEach(b => {
@@ -5139,6 +5139,94 @@ window.detSeleccionarTab = function (tab, sinDesplazar) {
   if (activa && activa.parentElement) activa.parentElement.scrollTo({ left: activa.offsetLeft - 24, behavior: sinDesplazar ? 'auto' : 'smooth' });
   if (!sinDesplazar) { const barra = raiz.querySelector('.det-tabs'); if (barra) barra.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
 };
+// Pestaña «Vacaciones»: saldo, cómo se compone, días tomados por mes y lo cargado por el excedente de la bolsa de 4 h
+function vacacionesDetalleHtml({ e, infoVac, lista, tomadas, restantes }) {
+  const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+  const fmt = n => (n === null || n === undefined) ? '—' : String(Math.round(n * 10) / 10);
+  const fecha = f => { const m = String(f || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+  const hoy = (typeof getLocalHoyStr === 'function') ? getLocalHoyStr() : new Date().toISOString().slice(0, 10);
+  const anioActual = hoy.slice(0, 4);
+  const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  const t = num(tomadas) ?? 0;
+  const r = num(restantes);
+  const delAnio = infoVac ? num(infoVac.delAnio) : null;
+  const antAnio = infoVac ? num(infoVac.anioAnterior) : null;
+  const adj = infoVac ? num(infoVac.adjudicadas) : null;
+  const anios = infoVac ? num(infoVac.aniosServicio) : null;
+  const ingreso = fecha((infoVac && infoVac.fechaIngreso) || e.fecha_ingreso || e.fechaIngreso);
+  const total = adj !== null ? adj : (r !== null ? t + r : null);
+  const pct = total && total > 0 ? Math.max(0, Math.min(100, Math.round(t / total * 100))) : 0;
+  const negativo = r !== null && r < 0;
+
+  // Días tomados, agrupados por mes (más reciente primero)
+  const ordenadas = (lista || []).filter(v => v && v.fecha).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  const porMes = {};
+  ordenadas.forEach(v => { const k = String(v.fecha).slice(0, 7); (porMes[k] = porMes[k] || []).push(v); });
+  const chip = v => {
+    const f = String(v.fecha).slice(0, 10), futuro = f > hoy, ant = f.slice(0, 4) < anioActual;
+    const d = new Date(f + 'T12:00:00');
+    return `<span class="vac-dia ${futuro ? 'prog' : ant ? 'ant' : 'tom'}" title="${futuro ? 'Programada' : ant ? 'Año anterior' : 'Tomada'} · ${fecha(f)}"><b>${f.slice(8, 10)}</b> ${DIAS[d.getDay()]}</span>`;
+  };
+  const meses = Object.keys(porMes).sort().reverse().map(k => `<div class="vac-mes">
+      <div class="vac-mes-h"><b>${MESES[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}</b><span>${porMes[k].length} ${porMes[k].length === 1 ? 'día' : 'días'}</span></div>
+      <div class="vac-mes-dias">${porMes[k].slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).map(chip).join('')}</div></div>`).join('');
+
+  // Excedente de la bolsa de 4 h cargado a vacaciones (desde el 26/11/2026; 8 h = 1 día)
+  const cargos = (window.ReglasJornada && window.ReglasJornada.cargosJornadaDe) ? window.ReglasJornada.cargosJornadaDe(e) : { por_dia: {} };
+  const diasCargo = Object.keys(cargos.por_dia || {}).filter(f => Number((cargos.por_dia[f] || {}).vac) > 0).sort().reverse();
+  const minVac = diasCargo.reduce((sum, f) => sum + (Number(cargos.por_dia[f].vac) || 0), 0);
+  const hm = m => `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, '0')} min`;
+  const cargoHtml = diasCargo.length ? `
+      <div class="vac-cargo">
+        ${diasCargo.slice(0, 12).map(f => `<div class="vac-cargo-fila"><span>${fecha(f)}</span><b>${hm(Number(cargos.por_dia[f].vac))}</b></div>`).join('')}
+        ${diasCargo.length > 12 ? `<div class="vac-cargo-mas">y ${diasCargo.length - 12} días más</div>` : ''}
+        <div class="vac-cargo-total"><span>Total cargado a vacaciones</span><b>${hm(minVac)} <small>≈ ${fmt(minVac / 480)} día(s)</small></b></div>
+      </div>`
+    : '<div class="vac-vacio">Nada cargado todavía: el excedente de la bolsa de 4 h solo pasa a vacaciones cuando la persona la agota.</div>';
+
+  return `
+    <div class="vac-resumen">
+      <div class="vac-saldo ${negativo ? 'neg' : ''}">
+        <span class="vac-etq">Disponibles</span>
+        <strong>${fmt(r)}</strong>
+        <small>${negativo ? 'Saldo negativo: tomó más de lo que le corresponde' : 'días de vacaciones'}</small>
+      </div>
+      <div class="vac-mini"><span>Tomadas</span><b>${fmt(t)}</b></div>
+      <div class="vac-mini"><span>Adjudicadas</span><b>${fmt(total)}</b></div>
+      <div class="vac-mini"><span>Antigüedad</span><b>${anios === null ? '—' : fmt(anios) + (anios === 1 ? ' año' : ' años')}</b></div>
+    </div>
+    <div class="vac-barra" role="img" aria-label="${pct}% de las vacaciones adjudicadas ya tomadas"><span style="width:${pct}%"></span></div>
+    <div class="vac-barra-txt"><span>${pct}% tomado</span><span>${ingreso ? 'Ingreso: ' + ingreso : ''}</span></div>
+
+    <div class="det-grid vac-grid">
+      <article class="det-card">
+        <header class="det-card-h"><span class="det-card-ico det-ico-ambar"><i class="fas fa-scale-balanced"></i></span><div><h4>Cómo se compone el saldo</h4><p>Período de vacaciones: diciembre a noviembre.</p></div></header>
+        <div class="vac-calc">
+          <div class="vac-calc-fila"><span>Derecho del período</span><b>${fmt(delAnio)}</b></div>
+          <div class="vac-calc-fila"><span>Saldo del año anterior</span><b class="${antAnio !== null && antAnio < 0 ? 'neg' : ''}">${antAnio === null ? '—' : (antAnio > 0 ? '+' : '') + fmt(antAnio)}</b></div>
+          <div class="vac-calc-fila vac-calc-sub"><span>= Adjudicadas</span><b>${fmt(total)}</b></div>
+          <div class="vac-calc-fila"><span>− Tomadas</span><b>${fmt(t)}</b></div>
+          <div class="vac-calc-fila vac-calc-total"><span>= Disponibles</span><b class="${negativo ? 'neg' : ''}">${fmt(r)}</b></div>
+        </div>
+        <details class="vac-ayuda"><summary><i class="fas fa-circle-question"></i> ¿Cómo se calcula?</summary>
+          <p>Cada período (diciembre a noviembre) corresponden <b>11 días</b>, más <b>1 día</b> por cada año de servicio desde el sexto. A eso se suma el <b>saldo del año anterior</b>, que puede ser negativo si se tomaron más días. <b>Disponibles = adjudicadas − tomadas.</b></p>
+        </details>
+      </article>
+
+      <article class="det-card">
+        <header class="det-card-h"><span class="det-card-ico det-ico-azul"><i class="fas fa-hourglass-half"></i></span><div><h4>Cargado por el excedente de la bolsa</h4><p>Desde el 26/11/2026 lo que supera la bolsa de 4 h se descuenta de vacaciones (8 h = 1 día) y solo sin saldo va al rol.</p></div></header>
+        ${cargoHtml}
+      </article>
+    </div>
+
+    <article class="det-card vac-dias-card">
+      <header class="det-card-h"><span class="det-card-ico"><i class="fas fa-calendar-check"></i></span><div><h4>Días de vacaciones</h4><p>${(lista || []).length ? (lista || []).length + ' registrados · más recientes primero' : 'Sin vacaciones registradas'}</p></div></header>
+      ${meses || '<div class="vac-vacio">Todavía no tiene días de vacaciones registrados.</div>'}
+      <div class="vac-leyenda"><span><i class="vac-dia tom"></i> Tomada</span><span><i class="vac-dia prog"></i> Programada</span><span><i class="vac-dia ant"></i> Año anterior</span></div>
+    </article>`;
+}
+
 // Datos de la ficha (solo lectura) para la sección «Gestión»
 function detFichaHtml(e, telefono) {
   const fecha = f => { const n = (typeof normalizarFechaStr === 'function' ? normalizarFechaStr(f) : String(f || '').slice(0, 10)) || ''; const m = n.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
@@ -6590,69 +6678,29 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
 
   function actualizarCardVacaciones(vacacionesTomadasHoy, vacacionesRestantesHoy) {
     const container = document.getElementById('card-vacaciones-detalle');
-    if (container) {
-      const kpiIndiv = window.kpiVacacionesIndividual || (JSON.parse(localStorage.getItem('tcontrol_vacaciones_cache_v3') || '{}').kpiVacacionesIndividual || {});
-      const infoVac = (typeof window.buscarVacacionesEnKpiIndiv === 'function' ? window.buscarVacacionesEnKpiIndiv(e, kpiIndiv) : null) || vacEmpInicial;
-      // CALCULAR_vacaciones cuenta como tomadas solo los días del año en curso; los de años
-      // anteriores ya están descontados en "restantes del año anterior" y se muestran aparte
-      const anioVac = String(new Date().getFullYear());
-      const vacsDelAnio = vacacionesList.filter(v => String(v.fecha || '').slice(0, 4) >= anioVac);
+    if (!container) return;
+    const kpiIndiv = window.kpiVacacionesIndividual || (JSON.parse(localStorage.getItem('tcontrol_vacaciones_cache_v3') || '{}').kpiVacacionesIndividual || {});
+    const infoVac = (typeof window.buscarVacacionesEnKpiIndiv === 'function' ? window.buscarVacacionesEnKpiIndiv(e, kpiIndiv) : null) || vacEmpInicial;
+    // CALCULAR_vacaciones cuenta como tomadas solo los días del año en curso; los de años
+    // anteriores ya están descontados en "restantes del año anterior" y se muestran aparte
+    const anioVac = String(new Date().getFullYear());
+    const vacsDelAnio = vacacionesList.filter(v => String(v.fecha || '').slice(0, 4) >= anioVac);
 
-      let totalVacsTomadas = (vacacionesTomadasHoy !== null && vacacionesTomadasHoy !== undefined && vacacionesTomadasHoy !== '')
-        ? vacacionesTomadasHoy
-        : (infoVac && infoVac.tomadas !== undefined && infoVac.tomadas !== null ? infoVac.tomadas : vacsDelAnio.length);
+    let totalVacsTomadas = (vacacionesTomadasHoy !== null && vacacionesTomadasHoy !== undefined && vacacionesTomadasHoy !== '')
+      ? vacacionesTomadasHoy
+      : (infoVac && infoVac.tomadas !== undefined && infoVac.tomadas !== null ? infoVac.tomadas : vacsDelAnio.length);
 
-      let totalVacsRestantes = (vacacionesRestantesHoy !== null && vacacionesRestantesHoy !== undefined && vacacionesRestantesHoy !== '' && vacacionesRestantesHoy !== '--')
-        ? vacacionesRestantesHoy
-        : (infoVac && infoVac.restantes !== undefined && infoVac.restantes !== null ? infoVac.restantes : null);
+    let totalVacsRestantes = (vacacionesRestantesHoy !== null && vacacionesRestantesHoy !== undefined && vacacionesRestantesHoy !== '' && vacacionesRestantesHoy !== '--')
+      ? vacacionesRestantesHoy
+      : (infoVac && infoVac.restantes !== undefined && infoVac.restantes !== null ? infoVac.restantes : null);
 
-      // Si aún no se obtuvieron restantes directamente de la hoja, deducir de los días legales (15 días anuales en Ecuador)
-      if (totalVacsRestantes === null || totalVacsRestantes === undefined || totalVacsRestantes === '--') {
-        const limiteVac = parseFloat(e.vacaciones_totales || e.vacaciones_disponibles || (infoVac && infoVac.adjudicadas)) || 15;
-        const tomadasNum = parseFloat(totalVacsTomadas) || 0;
-        totalVacsRestantes = Math.max(0, limiteVac - tomadasNum);
-      }
-
-      let listaVacacionesHTML = '';
-      if (vacacionesList.length > 0) {
-        const sortedVacs = [...vacacionesList].sort((a, b) => b.fecha.localeCompare(a.fecha));
-        listaVacacionesHTML = sortedVacs.map(v => {
-          const anterior = String(v.fecha || '').slice(0, 4) < anioVac;
-          return `<div style="font-size:10px; padding:2px 4px; border-radius:4px; background:#f8fafc; border:1px solid #f1f5f9; display:flex; justify-content:space-between; align-items:center; color:${anterior ? '#94a3b8' : '#334155'};"${anterior ? ' title="Ya descontado en las vacaciones restantes del año anterior: no cuenta en las tomadas de este año"' : ''}>
-                <span><i class="fas fa-calendar-day" style="color:${anterior ? '#cbd5e1' : '#d97706'}; font-size:9px;"></i> ${v.fecha}</span>
-                ${anterior
-                  ? '<span style="font-weight:600; color:#64748b; font-size:9px; background:#f1f5f9; padding:1px 5px; border-radius:3px;">Año anterior</span>'
-                  : '<span style="font-weight:700; color:#b45309; font-size:9px; background:#fef3c7; padding:1px 5px; border-radius:3px;">Tomada</span>'}
-              </div>`;
-        }).join('');
-      } else {
-        listaVacacionesHTML = `<div style="font-size:10.5px; color:#94a3b8; text-align:center; padding:4px 0;">Sin vacaciones registradas</div>`;
-      }
-
-      container.innerHTML = `
-        <div class="kpi-header-row">
-          <span class="kpi-header-title" style="font-size:10.5px;">
-            <i class="fas fa-umbrella-beach" style="color:#d97706; font-size:11.5px;"></i> Vacaciones
-          </span>
-          <span class="emp-chip" style="background:#fffbeb; color:#b45309; font-size:9.5px; padding:1px 6px; white-space:nowrap;">
-            ${totalVacsTomadas} tom. / <strong style="color:var(--green);">${totalVacsRestantes}</strong> disp.
-          </span>
-        </div>
-        <div class="kpi-card-stats-grid">
-          <div class="kpi-stat-item">
-            <span class="kpi-stat-label">Tomadas</span>
-            <div class="kpi-stat-val-hero" style="color:#d97706;">${totalVacsTomadas} <span style="font-size:10px; font-weight:500; color:#94a3b8;">días</span></div>
-          </div>
-          <div class="kpi-stat-item">
-            <span class="kpi-stat-label">Disponibles</span>
-            <div class="kpi-stat-val-hero" style="color:var(--green);">${totalVacsRestantes} <span style="font-size:10px; font-weight:500; color:#94a3b8;">días</span></div>
-          </div>
-          <div style="grid-column: span 2; border-top: 1px dashed #f1f5f9; padding-top: 4px; margin-top: 2px; max-height: 44px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;">
-            ${listaVacacionesHTML}
-          </div>
-        </div>
-      `;
+    // Si aún no se obtuvieron restantes directamente de la hoja, deducir de los días legales (15 días anuales en Ecuador)
+    if (totalVacsRestantes === null || totalVacsRestantes === undefined || totalVacsRestantes === '--') {
+      const limiteVac = parseFloat(e.vacaciones_totales || e.vacaciones_disponibles || (infoVac && infoVac.adjudicadas)) || 15;
+      const tomadasNum = parseFloat(totalVacsTomadas) || 0;
+      totalVacsRestantes = Math.max(0, limiteVac - tomadasNum);
     }
+    container.innerHTML = vacacionesDetalleHtml({ e, infoVac, lista: vacacionesList, tomadas: totalVacsTomadas, restantes: totalVacsRestantes });
   }
 
   let optionsPeriodos = periodos.map((p, i) => `<option value="${i}" ${i === indexPeriodo ? 'selected' : ''}>${p.label}</option>`).join('');
@@ -6754,17 +6802,15 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
 
       <!-- SECCIONES DEL DETALLE: se ve una a la vez; la elegida se conserva al cambiar de período o al actualizarse -->
       <nav class="det-tabs" role="tablist" aria-label="Secciones del detalle">
-        <button type="button" role="tab" class="det-tab" data-dtab="resumen" onclick="detSeleccionarTab('resumen')"><i class="fas fa-gauge-high"></i><span>Resumen</span></button>
         <button type="button" role="tab" class="det-tab" data-dtab="asistencia" onclick="detSeleccionarTab('asistencia')"><i class="fas fa-calendar-days"></i><span>Asistencia</span></button>
-        <button type="button" role="tab" class="det-tab" data-dtab="permisos" onclick="detSeleccionarTab('permisos')"><i class="fas fa-clock"></i><span>Permisos y tiempo</span></button>
-        <button type="button" role="tab" class="det-tab" data-dtab="descuentos" onclick="detSeleccionarTab('descuentos')"><i class="fas fa-scale-balanced"></i><span>Descuentos</span></button>
+        <button type="button" role="tab" class="det-tab" data-dtab="permisos" onclick="detSeleccionarTab('permisos')"><i class="fas fa-clock"></i><span>Permisos</span></button>
+        <button type="button" role="tab" class="det-tab" data-dtab="vacaciones" onclick="detSeleccionarTab('vacaciones')"><i class="fas fa-umbrella-beach"></i><span>Vacaciones</span></button>
         <button type="button" role="tab" class="det-tab" data-dtab="gestion" onclick="detSeleccionarTab('gestion')"><i class="fas fa-user-gear"></i><span>Gestión</span></button>
       </nav>
 
-      <section class="det-sec" data-dsec="resumen">
-      <!-- SECCIÓN DE 4 MÉTRICAS EN GRID RESPONSIVO Y BALANCEADO -->
-      <div class="kpi-grid-detail">
-        <!-- 1. RESUMEN ASISTENCIA -->
+      <section class="det-sec" data-dsec="asistencia">
+      <div class="det-body">
+        <div class="kpi-grid-detail det-kpi2">
         <div class="kpi-metric-card kpi-card-blue">
           <div class="kpi-header-row">
             <span class="kpi-header-title">
@@ -6792,7 +6838,6 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
           </div>
         </div>
 
-        <!-- 2. JORNADA Y TIEMPOS -->
         <div class="kpi-metric-card kpi-card-green">
           <div class="kpi-header-row">
             <span class="kpi-header-title">
@@ -6816,60 +6861,13 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
           </div>
         </div>
 
-        <!-- 3. PERMISOS Y ALMUERZOS -->
-        <div class="kpi-metric-card kpi-card-purple">
-          <div class="kpi-header-row">
-            <span class="kpi-header-title">
-              <i class="fas fa-hand-holding-heart" style="color:#8b5cf6; font-size:12px;"></i> Permisos y Almuerzos
-            </span>
-            <span class="emp-chip" style="background:#faf5ff; color:#7e22ce; font-size:10px; padding:1px 6px;">Beneficios</span>
-          </div>
-          <div class="kpi-card-stats-grid">
-            <div class="kpi-stat-item">
-              <span class="kpi-stat-label">T. Personal</span>
-              <div class="kpi-stat-val-sub" id="kpiDetTP" style="color:#6366f1;">${minutosAHHMMSS(totTP)}</div>
-            </div>
-            <div class="kpi-stat-item">
-              <span class="kpi-stat-label">T. Médico</span>
-              <div class="kpi-stat-val-sub" id="kpiDetTM" style="color:#0d9488;">${minutosAHHMMSS(totTM)}</div>
-            </div>
-            <div class="kpi-stat-item">
-              <span class="kpi-stat-label">Alm. Planta</span>
-              <div class="kpi-stat-val-sub" id="kpiDetAlmP" style="color:#8b5cf6;">${almP}d</div>
-            </div>
-            <div class="kpi-stat-item">
-              <span class="kpi-stat-label">Alm. Fuera</span>
-              <div class="kpi-stat-val-sub" id="kpiDetAlmF" style="color:#64748b;">${almF}d</div>
-            </div>
-          </div>
         </div>
-
-        <!-- 4. HISTORIAL DE VACACIONES -->
-        <div id="card-vacaciones-detalle" class="kpi-metric-card kpi-card-amber">
-          <div class="kpi-header-row">
-            <span class="kpi-header-title">
-              <i class="fas fa-umbrella-beach" style="color:#d97706; font-size:12px;"></i> Vacaciones
-            </span>
-            <span class="emp-chip" style="background:#fffbeb; color:#b45309; font-size:10px; padding:1px 6px;">Saldo</span>
-          </div>
-          <div style="display:flex; align-items:center; justify-content:center; padding:12px 0; color:#64748b; font-size:11px; gap:6px; min-height:48px;">
-            <div class="spinner-border text-primary" role="status" style="width:14px; height:14px; border-width:2px;"></div>
-            <span>Consultando saldo...</span>
-          </div>
-        </div>
-      </div>
-      <div class="det-body">
         <!-- BANNER FECHAS POR REGULARIZAR -->
         <div id="contenedorBannerRegularizarDetalle">
           ${bannerDetalleHTML(fechasARegularizar)}
         </div>
 
-      </div>
-      </section>
-
-      <section class="det-sec" data-dsec="asistencia" hidden>
-      <div class="det-body">
-        <div class="metric-title" style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+              <div class="metric-title" style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
           <div style="display:flex; align-items:center; gap:8px;">
             <span><i class="fas fa-history"></i> Historial del período</span>
             <button class="btn btn-primary" onclick="window.mostrarModalManual('${e.id}')" style="font-size:11px; padding:4px 10px; height:auto; display:inline-flex; align-items:center; gap:6px; background:#2563eb; border-color:#2563eb; color:white; cursor:pointer;" title="Crear Registro Manual de Asistencia para ${escapeHtml(e.nombre)}">
@@ -6909,20 +6907,44 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
             </table>
           </div>
         </div>
-      </div>
+            </div>
       </section>
 
       <section class="det-sec" data-dsec="permisos" hidden>
       <div class="det-body">
+        <div class="kpi-grid-detail det-kpi1">
+        <div class="kpi-metric-card kpi-card-purple">
+          <div class="kpi-header-row">
+            <span class="kpi-header-title">
+              <i class="fas fa-hand-holding-heart" style="color:#8b5cf6; font-size:12px;"></i> Permisos y Almuerzos
+            </span>
+            <span class="emp-chip" style="background:#faf5ff; color:#7e22ce; font-size:10px; padding:1px 6px;">Beneficios</span>
+          </div>
+          <div class="kpi-card-stats-grid">
+            <div class="kpi-stat-item">
+              <span class="kpi-stat-label">T. Personal</span>
+              <div class="kpi-stat-val-sub" id="kpiDetTP" style="color:#6366f1;">${minutosAHHMMSS(totTP)}</div>
+            </div>
+            <div class="kpi-stat-item">
+              <span class="kpi-stat-label">T. Médico</span>
+              <div class="kpi-stat-val-sub" id="kpiDetTM" style="color:#0d9488;">${minutosAHHMMSS(totTM)}</div>
+            </div>
+            <div class="kpi-stat-item">
+              <span class="kpi-stat-label">Alm. Planta</span>
+              <div class="kpi-stat-val-sub" id="kpiDetAlmP" style="color:#8b5cf6;">${almP}d</div>
+            </div>
+            <div class="kpi-stat-item">
+              <span class="kpi-stat-label">Alm. Fuera</span>
+              <div class="kpi-stat-val-sub" id="kpiDetAlmF" style="color:#64748b;">${almF}d</div>
+            </div>
+          </div>
+        </div>
+
+        </div>
 <!-- TIEMPO DE PERMISOS (bolsa de 4 h, horas a vacaciones, descuento al rol · JS/permisos.js) -->
         <section id="pmTiempoDetalle" class="pm-panel pm-tiempo" aria-live="polite" style="margin:0 0 12px;"></section>
 
-      </div>
-      </section>
-
-      <section class="det-sec" data-dsec="descuentos" hidden>
-      <div class="det-body">
-        ${ESTILOS_DESCONTAR}
+              ${ESTILOS_DESCONTAR}
         <div id="contenedorDescontarDetalle">${initialTable.cuadroDescontar}</div>
 
         <details class="ayuda-descontar" style="margin:0 0 10px; font-size:12px; color:#475569;">
@@ -6938,40 +6960,59 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
           </div>
         </details>
 
+            </div>
+      </section>
+
+      <section class="det-sec" data-dsec="vacaciones" hidden>
+      <div class="det-body">
+        <div id="card-vacaciones-detalle" class="vac-detalle">
+          <div class="vac-cargando"><div class="spinner-border text-primary" role="status" style="width:16px; height:16px; border-width:2px;"></div><span>Consultando saldo de vacaciones...</span></div>
+        </div>
       </div>
       </section>
 
       <section class="det-sec" data-dsec="gestion" hidden>
       <div class="det-body">
-        <h4 class="det-sub"><i class="fas fa-bolt"></i> Acciones de la ficha</h4>
-        <div class="detail-actions-toolbar det-gestion-acciones">
-            ${badgeWhatsAppHtml}
-            ${badgeCulturaHtml}
-<button type="button" class="btn-action-detail btn-action-edit" onclick="window.abrirModalEditarEmpleado('${e.id}')" title="Abrir ficha completa para editar datos del colaborador (Nombre, Área, Cargo, Contraseña, Rol, WhatsApp, etc.)">
-              <i class="fas fa-user-pen"></i> <span>Editar Datos</span>
-            </button>
-            <button type="button" class="btn-action-detail btn-action-reset" onclick="window.resetearPasswordEmpleado(${jsAttr(e.id)}, ${jsAttr(e.nombre)})" title="Resetear contraseña para permitir que el colaborador vuelva a vincular su dispositivo">
-              <i class="fas fa-key"></i> <span>Resetear contraseña</span>
-            </button>
+
+        <div class="det-grid">
+          <article class="det-card">
+            <header class="det-card-h"><span class="det-card-ico"><i class="fas fa-id-card"></i></span><div><h4>Datos del colaborador</h4><p>Lo que dice su ficha. Para cambiarlo usa «Editar datos».</p></div></header>
+            ${detFichaHtml(e, rawTel)}
+            <div class="det-card-pie">
+              <button type="button" class="btn-action-detail btn-action-edit" onclick="window.abrirModalEditarEmpleado('${e.id}')" title="Abrir la ficha completa para editar nombre, área, cargo, contraseña, rol, WhatsApp, etc.">
+                <i class="fas fa-user-pen"></i> <span>Editar datos</span>
+              </button>
+            </div>
+          </article>
+
+          <article class="det-card">
+            <header class="det-card-h"><span class="det-card-ico det-ico-verde"><i class="fas fa-comments"></i></span><div><h4>Comunicación</h4><p>Cómo y qué se le envía al colaborador.</p></div></header>
+            <div class="det-accion"><div class="det-accion-txt"><b>WhatsApp</b><span>Enviar un mensaje directo a su número.</span></div>${badgeWhatsAppHtml}</div>
+            <div class="det-accion"><div class="det-accion-txt"><b>Cultura Tcontrol</b><span>Cuestionario diario de la app. «Exonerado» deja de pedírselo.</span></div>${badgeCulturaHtml}</div>
+          </article>
+
+          <article class="det-card">
+            <header class="det-card-h"><span class="det-card-ico det-ico-azul"><i class="fas fa-shield-halved"></i></span><div><h4>Autorizaciones</h4><p>Dónde puede registrar su asistencia.</p></div></header>
+            <div class="det-accion"><div class="det-accion-txt"><b>Trabajo en campo</b><span>Permite marcar entrada y salida en CAMPO desde la app.</span></div>${botonCampoAutorizadoHtml(e)}</div>
+            ${botonTeletrabajoHtml(e) ? `<div class="det-accion"><div class="det-accion-txt"><b>Teletrabajo</b><span>Permite registrar desde casa. Solo áreas administrativas.</span></div>${botonTeletrabajoHtml(e)}</div>` : ''}
+          </article>
+
+          <article class="det-card">
+            <header class="det-card-h"><span class="det-card-ico det-ico-gris"><i class="fas fa-lock"></i></span><div><h4>Cuenta y seguridad</h4><p>Revisión de marcaciones y acceso a la app.</p></div></header>
+            <div class="det-accion"><div class="det-accion-txt"><b>Bitácora de marcaciones</b><span>Intentos de marcar desde la app y sus resultados.</span></div>
+              <button class="btn" onclick="window.verBitacoraMarcaciones('${e.id}')" style="font-size:12px; padding:6px 12px; height:auto; display:inline-flex; align-items:center; gap:6px;"><i class="fas fa-clipboard-list"></i> Abrir bitácora</button></div>
+            <div class="det-accion"><div class="det-accion-txt"><b>Resetear contraseña</b><span>Permite que vuelva a vincular su dispositivo. Pide confirmación.</span></div>
+              <button type="button" class="btn-action-detail btn-action-reset" onclick="window.resetearPasswordEmpleado(${jsAttr(e.id)}, ${jsAttr(e.nombre)})" title="Resetear contraseña para permitir que el colaborador vuelva a vincular su dispositivo"><i class="fas fa-key"></i> <span>Resetear</span></button></div>
+          </article>
         </div>
-        <h4 class="det-sub"><i class="fas fa-sliders"></i> Autorizaciones y bitácora</h4>
-        <div class="det-gestion-acciones">
-          ${botonCampoAutorizadoHtml(e)}
-          ${botonTeletrabajoHtml(e)}
-          <button class="btn" onclick="window.verBitacoraMarcaciones('${e.id}')" title="Intentos de marcación desde la app y sus resultados" style="font-size:11px; padding:4px 10px; height:auto; display:inline-flex; align-items:center; gap:6px; cursor:pointer; border:1.5px solid #94a3b8; background:#f8fafc; color:#334155;">
-              <i class="fas fa-clipboard-list"></i> Bitácora de marcaciones
-            </button>
-        </div>
-        <h4 class="det-sub"><i class="fas fa-id-card"></i> Ficha</h4>
-        ${detFichaHtml(e, rawTel)}
       </div>
       </section>
     </div>`;
   cambiarPanel('detalle');
   // Sección activa: la que se estaba viendo (se conserva al cambiar de período y al actualizarse en segundo plano);
   // otra persona abre en «Resumen»; si viene a regularizar una fecha, en «Asistencia»
-  if (window._detTabEmpId !== String(id)) { window._detTabEmpId = String(id); window.detTabActual = 'resumen'; }
-  detSeleccionarTab(window.fechaEnfocarDetalleActual ? 'asistencia' : (window.detTabActual || 'resumen'), true);
+  if (window._detTabEmpId !== String(id)) { window._detTabEmpId = String(id); window.detTabActual = 'asistencia'; }
+  detSeleccionarTab(window.fechaEnfocarDetalleActual ? 'asistencia' : (window.detTabActual || 'asistencia'), true);
 
   // Tiempo de permisos del período actual (mismo resumen que ve el colaborador en la app; se reusa 2 min)
   if (window.Permisos && typeof window.Permisos.montarResumenTiempo === 'function') {
