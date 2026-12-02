@@ -527,7 +527,7 @@
     const c = _cacheResumen[String(empId)];
     if (!opts.forzar && opts.cacheMs && c && Date.now() - c.en < opts.cacheMs) { cont.innerHTML = htmlResumenTiempo(c.r, opts); return; }
     const seq = (cont._pmSeq = (cont._pmSeq || 0) + 1);
-    if (!cont.innerHTML.trim()) cont.innerHTML = `<div class="pm-tcarga"><i class="fas fa-spinner fa-spin"></i> Calculando ${panel ? 'la' : 'tu'} bolsa, vacaciones y descuentos…</div>`;
+    if (!cont.innerHTML.trim()) cont.innerHTML = `<div class="pm-tcarga">${typeof tcEsq === 'function' ? tcEsq('tarjetas', 3) : '<i class="fas fa-spinner fa-spin"></i>'} <span class="pm-tcarga-txt">Calculando ${panel ? 'la' : 'tu'} bolsa, vacaciones y descuentos…</span></div>`;
     else cont.classList.add('pm-tactualiza');
     try {
       const r = await resumenTiempo(empId);
@@ -1870,7 +1870,7 @@
       if (typeof opts.onPendientes === 'function') opts.onPendientes(pend.length);
       if (st.tab === 'mias') {
         if (st.errMias) { lista.innerHTML = `<div class="pm-vacio">${esc(st.errMias)}</div>`; return; }
-        if (!st.mias) { lista.innerHTML = '<div class="pm-vacio"><i class="fas fa-spinner fa-spin"></i> Cargando…</div>'; return; }
+        if (!st.mias) { lista.innerHTML = '<div class="pm-vacio">' + (typeof tcEsq === 'function' ? tcEsq('lista', 3) : '<i class="fas fa-spinner fa-spin"></i> Cargando…') + '</div>'; return; }
         if (!st.mias.length) { lista.innerHTML = '<div class="pm-vacio"><i class="far fa-calendar"></i><strong>Aún no tienes solicitudes</strong>Usa «Nueva solicitud» para pedir vacaciones o un permiso.</div>'; return; }
         lista.innerHTML = st.mias.map(s => tarjeta(s, {
           docs: { yoId: yo.id, revisar: st.tthh },
@@ -1878,7 +1878,7 @@
         })).join('');
       } else {
         if (st.errAprobar) { lista.innerHTML = `<div class="pm-vacio">${esc(st.errAprobar)}</div>`; return; }
-        if (!st.aprobar) { lista.innerHTML = '<div class="pm-vacio"><i class="fas fa-spinner fa-spin"></i> Cargando…</div>'; return; }
+        if (!st.aprobar) { lista.innerHTML = '<div class="pm-vacio">' + (typeof tcEsq === 'function' ? tcEsq('lista', 3) : '<i class="fas fa-spinner fa-spin"></i> Cargando…') + '</div>'; return; }
         const otras = st.aprobar.filter(s => !pend.includes(s)).slice(0, 30);
         lista.innerHTML = (pend.length ? `<h3 class="pm-h3">Pendientes (${pend.length})</h3>` + pend.map(s => tarjeta(s, {
           conNombre: true, comoAprobador: true, yoId: yo.id, docs: { yoId: yo.id, revisar: st.tthh },
@@ -2004,7 +2004,7 @@
       </div>`;
       let html;
       if (st.err) html = `<div class="pm-vacio">${esc(st.err)}</div>`;
-      else if (!st.lista) html = '<div class="pm-vacio"><i class="fas fa-spinner fa-spin"></i> Cargando…</div>';
+      else if (!st.lista) html = '<div class="pm-vacio">' + (typeof tcEsq === 'function' ? tcEsq('lista', 3) : '<i class="fas fa-spinner fa-spin"></i> Cargando…') + '</div>';
       else {
         const l = filtrar();
         html = l.length ? `<div class="pm-grid">${l.slice(0, 200).map(s => tarjeta(s, {

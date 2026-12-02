@@ -815,7 +815,7 @@
   function pintar(st) {
     const c = st.cont;
     if (!st.ses) { c.innerHTML = `<div class="ev-root">${st.embebido ? '' : heroHtml()}${pinHtml(st.error)}</div>`; return; }
-    if (st.cargando) { c.innerHTML = `<div class="ev-root">${st.embebido ? '' : heroHtml()}<div class="ev-card ev-cargando"><i class="fas fa-spinner fa-spin"></i> Cargando evaluaciones…</div></div>`; return; }
+    if (st.cargando) { c.innerHTML = `<div class="ev-root">${st.embebido ? '' : heroHtml()}<div class="ev-card ev-cargando">${typeof tcEsq === 'function' ? tcEsq('tarjetas', 3) : '<i class="fas fa-spinner fa-spin"></i>'}<p class="ev-muted" style="text-align:center">Cargando evaluaciones…</p></div></div>`; return; }
     if (st.vista === 'form') { c.innerHTML = `<div class="ev-root">${formHtml(st)}</div>`; return; }
     if (st.vista === 'detalle') { c.innerHTML = `<div class="ev-root">${vistaDetalle(st)}</div>`; arriba(st); return; }
     if (st.vista === 'persona') { c.innerHTML = `<div class="ev-root">${personaHtml(st)}</div>`; arriba(st); return; }
@@ -2534,7 +2534,7 @@
   // Inicio del consolidado: el pintar genérico delega en pintarResultados cuando corresponde
   const pintarGenerico = pintar;
   pintar = function (st) {
-    if (st.bloqueable && !bloqueo) { st.cont.innerHTML = '<div class="ev-root"><div class="ev-card ev-vacio"><i class="fas fa-spinner fa-spin"></i> Cargando…</div></div>'; return; }
+    if (st.bloqueable && !bloqueo) { st.cont.innerHTML = '<div class="ev-root"><div class="ev-card ev-vacio">' + (typeof tcEsq === 'function' ? tcEsq('texto', 3) : '<i class="fas fa-spinner fa-spin"></i> Cargando…') + '</div></div>'; return; }
     if (st.bloqueable && estaBloqueado(st)) { st.cont.innerHTML = `<div class="ev-root">${bloqueoHtml(bloqueo.mensaje)}</div>`; return; }
     if (st.pintarInicio && st.ses && !st.cargando && !['form', 'detalle', 'persona'].includes(st.vista)) return st.pintarInicio();
     return pintarGenerico(st);

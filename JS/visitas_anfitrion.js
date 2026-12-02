@@ -454,7 +454,7 @@
   function configHtml(st) {
     const c = st.cfg;
     if (st.cfgError && !c) return `<div class="vs-error">${esc(st.cfgError)}</div>`;
-    if (!c) return '<div class="vs-cargando"><i class="fas fa-spinner fa-spin"></i> Cargando configuración…</div>';
+    if (!c) return (typeof tcEsq === 'function') ? tcEsq('texto', 3) : '<div class="vs-cargando"><i class="fas fa-spinner fa-spin"></i> Cargando configuración…</div>';
     const nombre = id => st.cfgEmpleados[id] ? esc(st.cfgEmpleados[id]) : '<span style="color:#b91c1c">no encontrado</span>';
     return `<form class="vs-card vs-config" data-vs="form-config" autocomplete="off">
       <h3 class="vs-h2"><i class="fas fa-sliders-h"></i> Configuración de visitas</h3>

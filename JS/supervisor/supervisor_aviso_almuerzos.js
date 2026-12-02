@@ -78,7 +78,7 @@
       return;
     }
     if (!st.cfg) {
-      cont.innerHTML = `<p style="color:#64748b; font-size:13px; text-align:center; padding:20px;">${st.cargando ? '<i class="fas fa-spinner fa-spin"></i> Cargando…' : 'No se pudo leer la configuración.'}</p>`;
+      cont.innerHTML = `<p style="color:#64748b; font-size:13px; text-align:center; padding:20px;">${st.cargando ? (typeof tcEsq === 'function' ? tcEsq('texto', 3) : '<i class="fas fa-spinner fa-spin"></i> Cargando…') : 'No se pudo leer la configuración.'}</p>`;
       return;
     }
     const c = st.cfg;

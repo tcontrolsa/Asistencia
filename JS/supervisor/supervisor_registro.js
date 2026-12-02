@@ -200,7 +200,7 @@
         ${st.error ? `<p style="color:#b91c1c; font-size:12.5px; font-weight:600;">${esc(st.error)}</p>` : ''}
         <button type="submit" style="${boton('#0f172a', '#fff')} margin-top:10px; width:100%;">Continuar</button></form>`;
     } else if (st.cargando && !st.lista.length) {
-      cuerpo = '<p style="text-align:center; color:#64748b;"><i class="fas fa-spinner fa-spin"></i> Cargando…</p>';
+      cuerpo = (typeof tcEsq === 'function') ? tcEsq('lista', 3) : '<p style="text-align:center; color:#64748b;"><i class="fas fa-spinner fa-spin"></i> Cargando…</p>';
     } else {
       const pend = st.lista.filter(s => s.estado === 'PENDIENTE');
       const hechas = st.lista.filter(s => s.estado !== 'PENDIENTE');

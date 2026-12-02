@@ -119,7 +119,7 @@
     }
 
     function listaMias() {
-      if (cargando) return '<div class="sg-vacio">Cargando…</div>';
+      if (cargando) return (typeof tcEsq === 'function') ? tcEsq('lista', 3) : '<div class="sg-vacio">Cargando…</div>';
       if (errorLista) return `<div class="sg-vacio">${esc(errorLista)}</div>`;
       if (!mias.length) return '<div class="sg-vacio">Aún no has enviado nada. ¡Anímate!</div>';
       return mias.map(s => `
@@ -257,7 +257,7 @@
     }
 
     async function cargar() {
-      cont.innerHTML = '<div class="sg-vacio">Cargando…</div>';
+      cont.innerHTML = (typeof tcEsq === 'function') ? tcEsq('lista', 3) : '<div class="sg-vacio">Cargando…</div>';
       try {
         const s = await db().collection(COL).get();
         todas = s.docs.map(d => Object.assign({ _id: d.id }, d.data())).sort(porFechaDesc);

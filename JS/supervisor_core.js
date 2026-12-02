@@ -2472,7 +2472,7 @@ function filtrarResumenMensual() {
   let q = ($('searchResumenMensual')?.value || '').toLowerCase();
   let data = (window._resumenMensualData || []).filter(e => !q || e.nombre.toLowerCase().includes(q) || (e.area || '').toLowerCase().includes(q));
   if (!data.length) {
-    $('tablaResumenMensual').innerHTML = '<div class="empty-state"><i class="fas fa-spinner fa-spin"></i><p>Cargando datos...</p></div>';
+    $('tablaResumenMensual').innerHTML = (typeof tcEsq === 'function' ? tcEsq('tabla', 6) : '<div class="empty-state"><i class="fas fa-spinner fa-spin"></i><p>Cargando datos...</p></div>');
     return;
   }
   let html = `<table class="employee-table table-compact"><thead><tr><th>Empleado</th><th>Área</th><th>Asistencias</th><th>Faltas</th><th>Tardanzas</th><th>Alm. Planta</th><th>Alm. Fuera</th><th>Puntualidad</th></tr></thead><tbody>`;
@@ -4879,7 +4879,7 @@ function filtrarTablaReportes() {
   const columnasVisibles = obtenerColumnasVisibles();
 
   if (!data.length) {
-    $('tablaReportes').innerHTML = '<div class="empty-state"><i class="fas fa-spinner fa-spin"></i><p>Cargando datos...</p></div>';
+    $('tablaReportes').innerHTML = (typeof tcEsq === 'function' ? tcEsq('tabla', 8) : '<div class="empty-state"><i class="fas fa-spinner fa-spin"></i><p>Cargando datos...</p></div>');
     return;
   }
 
@@ -10160,7 +10160,7 @@ window.verBitacoraMarcaciones = async function (empId) {
         <div style="font-size:11.5px; opacity:.85;">${escapeHtml(emp.nombre || '')} (${emp.id}) · últimos 15 días</div></div>
         <button onclick="document.getElementById('modalBitacoraMarcaciones').remove()" style="background:none; border:none; color:white; font-size:22px; cursor:pointer;">&times;</button>
       </div>
-      <div id="bitacoraCuerpo" style="padding:14px 18px; overflow:auto; font-size:12.5px; color:#334155;"><i class="fas fa-spinner fa-spin"></i> Cargando intentos…</div>
+      <div id="bitacoraCuerpo" style="padding:14px 18px; overflow:auto; font-size:12.5px; color:#334155;">${typeof tcEsq === 'function' ? tcEsq('lista', 4) : '<i class="fas fa-spinner fa-spin"></i> Cargando intentos…'}</div>
     </div>`;
   m.addEventListener('click', e => { if (e.target === m) m.remove(); });
   document.body.appendChild(m);
@@ -12420,7 +12420,7 @@ window.abrirModalDesgloseHistoricoBase = function (periodoPreseleccionado) {
     modal.style.display = 'flex';
 
     if (!empCache || !empCache.length) {
-      if (tbody) tbody.innerHTML = `<tr><td colspan="10" style="padding: 25px; text-align: center; color: var(--g600);"><i class="fas fa-spinner fa-spin"></i> Cargando datos de colaboradores...</td></tr>`;
+      if (tbody) tbody.innerHTML = (typeof tcFilas === 'function') ? tcFilas(10, 6) : `<tr><td colspan="10" style="padding: 25px; text-align: center; color: var(--g600);"><i class="fas fa-spinner fa-spin"></i> Cargando datos de colaboradores...</td></tr>`;
       return;
     }
 
@@ -12552,7 +12552,7 @@ window.procesarYRenderizarHistoricoBase = function (opcionPeriodo) {
     if (!tbody) return;
 
     if (!empCache || !empCache.length) {
-      tbody.innerHTML = `<tr><td colspan="10" style="padding: 25px; text-align: center; color: var(--g600);"><i class="fas fa-spinner fa-spin"></i> Cargando datos de colaboradores...</td></tr>`;
+      tbody.innerHTML = (typeof tcFilas === 'function') ? tcFilas(10, 6) : `<tr><td colspan="10" style="padding: 25px; text-align: center; color: var(--g600);"><i class="fas fa-spinner fa-spin"></i> Cargando datos de colaboradores...</td></tr>`;
       return;
     }
 
@@ -13392,7 +13392,7 @@ window.abrirModalDesgloseVacaciones = function (forzarRecarga = false) {
     modal.style.display = 'flex';
 
     if (!empCache || !empCache.length) {
-      if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="padding: 25px; text-align: center; color: var(--g600);"><i class="fas fa-spinner fa-spin"></i> Cargando datos de colaboradores...</td></tr>`;
+      if (tbody) tbody.innerHTML = (typeof tcFilas === 'function') ? tcFilas(8, 6) : `<tr><td colspan="8" style="padding: 25px; text-align: center; color: var(--g600);"><i class="fas fa-spinner fa-spin"></i> Cargando datos de colaboradores...</td></tr>`;
       return;
     }
 

@@ -12,14 +12,14 @@
 (() => {
   if (window.TcCarga) return;
   const VENTANA_GESTO_MS = 2000;     // una acción de red cuenta como del usuario si empezó hasta 2 s después de su gesto
-  const RETARDO_BARRA_MS = 180;      // evita parpadeos en lo instantáneo
+  // (la barra aparece con un retardo de 180 ms definido en el CSS: evita parpadeos en lo instantáneo)
   const AVISO_1_MS = 4000, AVISO_2_MS = 20000;
   const GRACIA_BOTON_MS = 350;       // espera por pedidos encadenados antes de liberar el botón
 
   let ultimoGesto = 0;
   let activas = 0;                   // acciones visibles en curso
   let barra = null, aviso = null, offline = null;
-  let tBarra = 0, tAviso1 = 0, tAviso2 = 0, tLiberar = 0;
+  let tAviso1 = 0, tAviso2 = 0, tLiberar = 0;
   let textoActual = '';
   const botonesOcupados = new Set();
   let botonPendiente = null, botonPendienteEn = 0;
@@ -46,7 +46,8 @@
     if (texto) textoActual = texto;
     if (activas === 1) {
       clearTimeout(tLiberar);
-      tBarra = setTimeout(() => { asegurarUI(); if (barra && activas > 0) barra.classList.add('activa'); }, RETARDO_BARRA_MS);
+      asegurarUI();
+      if (barra) barra.classList.add('activa');   // el retardo lo da la transición CSS, no un temporizador (la página puede estar ocupada)
       tAviso1 = setTimeout(() => mostrarAviso(`<span class="tc-giro"></span> ${textoActual ? textoActual.replace(/…?$/, '') + '…' : 'Sigue procesando…'} <small>un momento</small>`), AVISO_1_MS);
       tAviso2 = setTimeout(() => mostrarAviso('<i class="fas fa-triangle-exclamation"></i> Está tardando más de lo normal. <small>Revisa tu conexión; si no avanza, vuelve a intentarlo.</small>', 'lento'), AVISO_2_MS);
     }
@@ -58,7 +59,7 @@
       cerrado = true;
       activas = Math.max(0, activas - 1);
       if (activas === 0) {
-        clearTimeout(tBarra); clearTimeout(tAviso1); clearTimeout(tAviso2);
+        clearTimeout(tAviso1); clearTimeout(tAviso2);
         textoActual = '';
         if (barra) barra.classList.remove('activa');
         ocultarAviso();
@@ -93,6 +94,9 @@
     if (!ev.isTrusted) return;   // solo gestos reales: el propio código de la página también dispara eventos 'change' y otros
     ultimoGesto = ahora();
     if (ev.type === 'click') {
+      // Menú / pestañas: la pantalla puede tardar en abrir; la barra sale sola si pasa de ~180 ms
+      const nav = ev.target && ev.target.closest ? ev.target.closest('.nav-item, .det-tab, [role="tab"]') : null;
+      if (nav && !nav.closest('.epp-raiz')) { const fin = abrir(); setTimeout(fin, 900); }
       const b = botonDe(ev);
       // Un botón que ya está ocupado no admite otro clic (anti-duplicado)
       if (b && b.classList.contains('tc-cargando')) { ev.stopImmediatePropagation(); ev.preventDefault(); return; }
@@ -145,8 +149,12 @@
     tarjetas: n => '<div class="tc-esq-rejilla">' + Array.from({ length: n || 4 }, () => '<div class="tc-esq-tarjeta"><span class="tc-esq-l w40"></span><span class="tc-esq-l w70 alto"></span><span class="tc-esq-l w55"></span></div>').join('') + '</div>',
     tabla: n => '<div class="tc-esq-tabla"><div class="tc-esq-cab"><span></span><span></span><span></span><span></span></div>' + Array.from({ length: n || 6 }, () => '<div class="tc-esq-fila-t"><span></span><span></span><span></span><span></span></div>').join('') + '</div>',
     perfil: () => '<div class="tc-esq-perfil"><span class="tc-esq-circ grande"></span><div><span class="tc-esq-l w60 alto"></span><span class="tc-esq-l w40"></span></div></div>' + '<div class="tc-esq-rejilla">' + Array.from({ length: 3 }, () => '<div class="tc-esq-tarjeta"><span class="tc-esq-l w40"></span><span class="tc-esq-l w70 alto"></span></div>').join('') + '</div>',
+    detalle: n => '<div class="tc-esq-perfil"><span class="tc-esq-circ grande"></span><div><span class="tc-esq-l w60 alto"></span><span class="tc-esq-l w40"></span></div></div>' + '<div class="tc-esq-rejilla">' + Array.from({ length: 4 }, () => '<div class="tc-esq-tarjeta"><span class="tc-esq-l w40"></span><span class="tc-esq-l w70 alto"></span><span class="tc-esq-l w55"></span></div>').join('') + '</div>' + ESQ.tabla(n || 6),
     texto: n => '<div class="tc-esq-texto">' + Array.from({ length: n || 4 }, (_, i) => `<span class="tc-esq-l ${i % 3 === 2 ? 'w55' : 'w90'}"></span>`).join('') + '</div>'
   };
+  // Atajo seguro para los módulos que se cargan también en páginas sin este archivo
+  window.tcEsq = (tipo, n) => window.TcCarga.html(tipo, n);
+  window.tcFilas = (cols, n) => window.TcCarga.filas(cols, n);
   window.TcCarga = {
     iniciar(texto) { return abrir(texto); },
     async envolver(fn, opts = {}) {
@@ -158,6 +166,11 @@
       cont.innerHTML = `<div class="tc-esq" role="status" aria-label="Cargando">${(ESQ[tipo] || ESQ.lista)(n)}</div>`;
     },
     html(tipo = 'lista', n) { return `<div class="tc-esq" role="status" aria-label="Cargando">${(ESQ[tipo] || ESQ.lista)(n)}</div>`; },
+    // Filas de esqueleto para un <tbody> (cols = número de columnas)
+    filas(cols = 6, n = 5) {
+      const celda = i => `<td><span class="tc-esq-l ${['w90', 'w60', 'w70', 'w40'][i % 4]}"></span></td>`;
+      return Array.from({ length: n }, () => `<tr class="tc-esq-tr" aria-hidden="true">${Array.from({ length: cols }, (_, i) => celda(i)).join('')}</tr>`).join('');
+    },
     get activas() { return activas; },
     get msDesdeGesto() { return ahora() - ultimoGesto; }
   };

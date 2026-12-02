@@ -88,9 +88,9 @@ window.cargarBancoPreguntasCultura = async function (force = false) {
   const container = $('preguntasCulturaContainer');
   if (container && !window.bancoPreguntasCulturaCache.length) {
     container.innerHTML = `
-          <div style="text-align:center; padding:40px; color:#94a3b8; grid-column: 1/-1;">
-            <i class="fas fa-spinner fa-spin" style="font-size:24px; margin-bottom:8px; display:block;"></i>
-            Cargando preguntas de cultura...
+          <div style="padding:20px; color:#94a3b8; grid-column: 1/-1;">
+            ${typeof tcEsq === 'function' ? tcEsq('tarjetas', 4) : '<i class="fas fa-spinner fa-spin" style="font-size:24px; margin-bottom:8px; display:block;"></i>'}
+            <div style="text-align:center; margin-top:8px;">Cargando preguntas de cultura...</div>
           </div>
         `;
   }

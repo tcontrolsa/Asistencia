@@ -6405,7 +6405,7 @@ function actualizarHistorialAgrupado() {
     if (!container) return;
 
     if (cargandoRegistros) {
-        container.innerHTML = `
+        container.innerHTML = (typeof tcEsq === 'function') ? tcEsq('lista', 5) : `
                     <div class="text-center py-4">
                         <div class="spinner-border text-primary spinner-border-sm" role="status" style="width: 24px; height: 24px; border-width: 2.5px;"></div>
                         <p class="text-muted mt-2" style="font-size: 13px; font-weight: 500;">Cargando historial de marcaciones...</p>
@@ -7526,9 +7526,9 @@ function renderAlmuerzoPage() {
     // Cargar menú semanal si no existe
     if (!menuSemanal) {
         mainContent.innerHTML = `
-                <div class="page" style="padding-bottom: 30px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 250px;">
-                    <div class="spinner-border text-primary mb-2" role="status" style="width: 28px; height: 28px; border-width: 3px;"></div>
-                    <p class="text-muted small" style="font-weight: 500;">Cargando planificación de menú...</p>
+                <div class="page" style="padding-bottom: 30px; min-height: 250px;">
+                    ${typeof tcEsq === 'function' ? tcEsq('tarjetas', 3) : '<div class="spinner-border text-primary mb-2" role="status" style="width: 28px; height: 28px; border-width: 3px;"></div>'}
+                    <p class="text-muted small text-center" style="font-weight: 500; margin-top: 10px;">Cargando planificación de menú...</p>
                 </div>
                 `;
         jsonpRequest({ accion: 'obtenerMenuSemanal' }).then(res => {
@@ -9162,10 +9162,7 @@ async function renderHorasExtrasPage() {
                 </div>
                 
                 <div id="listaTaller" class="mt-2" style="display: flex; flex-direction: column; gap: 10px; padding: 0 4px 24px 4px;">
-                    <div class="text-center py-5">
-                        <div class="spinner-border text-primary" role="status"></div>
-                        <p class="mt-2 text-muted">Cargando personal...</p>
-                    </div>
+                    ${typeof tcEsq === 'function' ? tcEsq('lista', 5) : '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div><p class="mt-2 text-muted">Cargando personal...</p></div>'}
                 </div>
             </div>
         `;

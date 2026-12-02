@@ -855,7 +855,7 @@ window.renderTabsPersonalizadasWA = function () {
 window.cargarLogsWhatsApp = async function () {
   const tbody = $('tbodyLogsWhatsApp');
   if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="8" style="padding: 24px; text-align: center; color: var(--g500);"><i class="fas fa-spinner fa-spin"></i> Cargando auditoría de envíos...</td></tr>';
+  tbody.innerHTML = (typeof tcFilas === 'function') ? tcFilas(8, 6) : '<tr><td colspan="8" style="padding: 24px; text-align: center; color: var(--g500);"><i class="fas fa-spinner fa-spin"></i> Cargando auditoría de envíos...</td></tr>';
 
   try {
     let logs = [];

@@ -32,7 +32,7 @@
     const cont = document.getElementById('waPushCont');
     if (!cont) return;
     if (st.error) { cont.innerHTML = `<p style="color:#b91c1c; font-size:13px; text-align:center; padding:16px;">${esc(st.error)}</p>`; return; }
-    if (st.cargando && !Object.keys(st.docs).length) { cont.innerHTML = '<p style="color:#64748b; font-size:13px; text-align:center; padding:16px;"><i class="fas fa-spinner fa-spin"></i> Cargando…</p>'; return; }
+    if (st.cargando && !Object.keys(st.docs).length) { cont.innerHTML = (typeof tcEsq === 'function') ? tcEsq('texto', 3) : '<p style="color:#64748b; font-size:13px; text-align:center; padding:16px;"><i class="fas fa-spinner fa-spin"></i> Cargando…</p>'; return; }
     const lista = personal();
     const activos = lista.filter(e => filaEstado(st.docs[String(e.id)]).t === 'Activo').length;
     const q = st.texto.trim().toLowerCase();

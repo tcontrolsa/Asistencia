@@ -1,6 +1,6 @@
 /* Carga global: barra, botón ocupado, avisos de espera y esqueletos (JS/carga_global.js) */
-.tc-barra { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 2147483000; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .2s ease; }
-.tc-barra.activa { opacity: 1; }
+.tc-barra { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 2147483000; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .15s ease 0s; }
+.tc-barra.activa { opacity: 1; transition: opacity .2s ease .18s; }   /* el retardo evita parpadeos y lo corre el compositor */
 .tc-barra span { position: absolute; top: 0; bottom: 0; left: 0; width: 34%; border-radius: 3px; background: linear-gradient(90deg, #6366f1, #8b5cf6, #ec4899); animation: tc-barra 1.05s ease-in-out infinite; }
 @keyframes tc-barra { 0% { transform: translateX(-110%); } 100% { transform: translateX(320%); } }
 
@@ -43,3 +43,5 @@ html .tc-cargando.btn-primary::after, html .tc-cargando.btn-success::after, html
 @media (prefers-reduced-motion: reduce) {
   .tc-barra span, .tc-giro, .tc-cargando::after, .tc-esq-l, .tc-esq-circ, .tc-esq-cab span, .tc-esq-fila-t span { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+.tc-esq-tr td { padding: 12px 10px; border-bottom: 1px solid #f1f5f9; }
+.tc-esq-tr .tc-esq-l { margin: 0; }

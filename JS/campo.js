@@ -227,7 +227,7 @@
     if (!cont._cpDelegado) { delegarAmpliar(cont); cont._cpDelegado = true; }
 
     async function cargar() {
-      cont.innerHTML = '<div class="cp-vacio"><i class="fas fa-spinner fa-spin"></i> Cargando proyectos de campo…</div>';
+      cont.innerHTML = (typeof tcEsq === 'function') ? tcEsq('tarjetas', 3) : '<div class="cp-vacio"><i class="fas fa-spinner fa-spin"></i> Cargando proyectos de campo…</div>';
       try {
         st.puede = await puedeGestionar(usuario.id, opts.admin);
         st.proyectos = await listarProyectos();
@@ -364,7 +364,7 @@
     const diaLargo = f => { const t = new Date(f + 'T12:00:00').toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1); };
 
     async function detalle(p) {
-      cont.innerHTML = '<div class="cp-vacio"><i class="fas fa-spinner fa-spin"></i> Cargando el día…</div>';
+      cont.innerHTML = (typeof tcEsq === 'function') ? tcEsq('lista', 4) : '<div class="cp-vacio"><i class="fas fa-spinner fa-spin"></i> Cargando el día…</div>';
       let fotos = [], marcas = {}, dia = null;
       try { [fotos, marcas, dia] = await Promise.all([fotosDia(p.id, st.fecha), marcacionesDia(p, st.fecha), diaDoc(p.id, st.fecha)]); }
       catch (e) { toast('No se pudo leer el día: ' + (e.message || e), 'error'); }
@@ -697,7 +697,7 @@
   // ================================================================ APP DEL ENCARGADO
   function montarApp(cont, opts) {
     const emp = opts.empleado || {};
-    const cargando = '<div class="cp-vacio"><i class="fas fa-spinner fa-spin"></i> Cargando…</div>';
+    const cargando = (typeof tcEsq === 'function') ? tcEsq('lista', 3) : '<div class="cp-vacio"><i class="fas fa-spinner fa-spin"></i> Cargando…</div>';
     cont.classList.add('cp-raiz', 'cp-app');
     if (!cont._cpDelegado) { delegarAmpliar(cont); cont._cpDelegado = true; }
     let vista = () => lista();

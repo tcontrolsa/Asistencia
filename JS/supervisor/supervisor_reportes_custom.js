@@ -66,7 +66,7 @@ window.actualizarReporteInteractivo = function () {
 
   if (!tieneEmpleados) {
     if (bodyT) {
-      bodyT.innerHTML = `<tr><td colspan="12" style="text-align:center; padding:45px; color:var(--g500);">
+      bodyT.innerHTML = (typeof tcFilas === 'function') ? tcFilas(12, 7) : `<tr><td colspan="12" style="text-align:center; padding:45px; color:var(--g500);">
         <i class="fas fa-spinner fa-spin" style="font-size:24px; color:var(--blue); margin-bottom:10px; display:block;"></i>
         Cargando datos de colaboradores y registros...
       </td></tr>`;
