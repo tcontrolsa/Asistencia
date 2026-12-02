@@ -6454,3 +6454,27 @@
 
 /* Acceso a pestañas por rol (JS/supervisor/supervisor_accesos.js): gana al display:flex !important del menú en celular */
 .sidebar-nav .nav-item.acceso-oculto, .btn-subtab.acceso-oculto { display: none !important; }
+
+/* ---------------------------------------------------------------- Detalle de empleado: secciones (2026-12-02) */
+.det-tabs { position: sticky; top: 0; z-index: 25; display: flex; gap: 4px; padding: 6px 10px; margin: 0 0 12px; background: rgba(255, 255, 255, .96);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 4px 14px rgba(15, 23, 42, .07); overflow-x: auto; scrollbar-width: none; }
+.det-tabs::-webkit-scrollbar { display: none; }
+.det-tab { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 14px; border: 0; border-radius: 10px; background: transparent;
+  color: #64748b; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background-color .15s ease, color .15s ease, transform .1s ease; }
+.det-tab:hover { background: #f1f5f9; color: #334155; }
+.det-tab:active { transform: scale(.97); }
+.det-tab.activo { background: #eef2ff; color: #4338ca; box-shadow: inset 0 -2.5px 0 #6366f1; }
+.det-tab i { font-size: 13px; }
+.det-sec[hidden] { display: none !important; }
+.det-sec:not([hidden]) { animation: det-entrada .22s ease both; }
+.det-body { padding: var(--pad, 12px); padding-top: 4px; }
+@keyframes det-entrada { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.det-sub { display: flex; align-items: center; gap: 8px; margin: 16px 0 10px; font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #64748b; }
+.det-sub:first-child { margin-top: 4px; }
+.det-gestion-acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.det-ficha { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px 14px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px 14px; }
+.det-ficha-fila { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.det-ficha-fila span { font-size: 11px; color: #94a3b8; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.det-ficha-fila b { font-size: 13.5px; color: #0f172a; overflow-wrap: anywhere; }
+@media (max-width: 720px) { .det-tab { padding: 9px 11px; } .det-tab span { font-size: 12.5px; } }
+@media (prefers-reduced-motion: reduce) { .det-sec:not([hidden]) { animation: none; } }

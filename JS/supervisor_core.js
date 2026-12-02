@@ -5121,6 +5121,35 @@ window.volverAAsistencia = volverAAsistencia;
 // ============================================================
 // DETALLE
 // ============================================================
+// ---- Secciones del Detalle de empleado (Resumen · Asistencia · Permisos y tiempo · Descuentos · Gestión)
+const DET_TABS = ['resumen', 'asistencia', 'permisos', 'descuentos', 'gestion'];
+window.detSeleccionarTab = function (tab, sinDesplazar) {
+  const raiz = document.querySelector('.detail-view-modern');
+  if (!raiz) return;
+  const t = DET_TABS.includes(tab) ? tab : 'resumen';
+  window.detTabActual = t;
+  raiz.querySelectorAll('[data-dsec]').forEach(sec => { sec.hidden = sec.dataset.dsec !== t; });
+  raiz.querySelectorAll('[data-dtab]').forEach(b => {
+    const on = b.dataset.dtab === t;
+    b.classList.toggle('activo', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  // En pantallas angostas la barra se desliza: la sección activa queda a la vista
+  const activa = raiz.querySelector('.det-tab.activo');
+  if (activa && activa.parentElement) activa.parentElement.scrollTo({ left: activa.offsetLeft - 24, behavior: sinDesplazar ? 'auto' : 'smooth' });
+  if (!sinDesplazar) { const barra = raiz.querySelector('.det-tabs'); if (barra) barra.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+};
+// Datos de la ficha (solo lectura) para la sección «Gestión»
+function detFichaHtml(e, telefono) {
+  const fecha = f => { const n = (typeof normalizarFechaStr === 'function' ? normalizarFechaStr(f) : String(f || '').slice(0, 10)) || ''; const m = n.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+  const filas = [
+    ['ID', e.id], ['Área', e.area], ['Cargo', e.cargo], ['Unidad', e.unidad], ['Fecha de ingreso', fecha(e.fecha_ingreso || e.fechaIngreso)],
+    ['Jefe inmediato', e.jefe_inmediato], ['Rol de evaluación', e.evaluacion_rol], ['Teléfono', telefono],
+    ['Fecha de salida', fecha(e.fecha_salida || e.fechaDesvinculacion)]
+  ].filter(x => x[1]);
+  return `<div class="det-ficha">${filas.map(([k, v]) => `<div class="det-ficha-fila"><span>${escapeHtml(k)}</span><b>${escapeHtml(String(v))}</b></div>`).join('')}</div>`;
+}
+
 async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customFin = null, fechaEnfocar = null) {
   if (panelActual !== 'detalle') {
     panelOrigenDetalle = panelActual;
@@ -6696,17 +6725,6 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
             </div>
           </div>
 
-          <!-- BOTONERA DE ACCIONES RÁPIDAS -->
-          <div class="detail-actions-toolbar">
-            ${badgeWhatsAppHtml}
-            ${badgeCulturaHtml}
-            <button type="button" class="btn-action-detail btn-action-edit" onclick="window.abrirModalEditarEmpleado('${e.id}')" title="Abrir ficha completa para editar datos del colaborador (Nombre, Área, Cargo, Contraseña, Rol, WhatsApp, etc.)">
-              <i class="fas fa-user-pen"></i> <span>Editar Datos</span>
-            </button>
-            <button type="button" class="btn-action-detail btn-action-reset" onclick="window.resetearPasswordEmpleado(${jsAttr(e.id)}, ${jsAttr(e.nombre)})" title="Resetear contraseña para permitir que el colaborador vuelva a vincular su dispositivo">
-              <i class="fas fa-key"></i> <span>Resetear contraseña</span>
-            </button>
-          </div>
         </div>
 
         <!-- BARRA INTEGRADA DE PERÍODO Y FILTRO DE FECHAS -->
@@ -6733,6 +6751,17 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
         </div>
       </div>
 
+
+      <!-- SECCIONES DEL DETALLE: se ve una a la vez; la elegida se conserva al cambiar de período o al actualizarse -->
+      <nav class="det-tabs" role="tablist" aria-label="Secciones del detalle">
+        <button type="button" role="tab" class="det-tab" data-dtab="resumen" onclick="detSeleccionarTab('resumen')"><i class="fas fa-gauge-high"></i><span>Resumen</span></button>
+        <button type="button" role="tab" class="det-tab" data-dtab="asistencia" onclick="detSeleccionarTab('asistencia')"><i class="fas fa-calendar-days"></i><span>Asistencia</span></button>
+        <button type="button" role="tab" class="det-tab" data-dtab="permisos" onclick="detSeleccionarTab('permisos')"><i class="fas fa-clock"></i><span>Permisos y tiempo</span></button>
+        <button type="button" role="tab" class="det-tab" data-dtab="descuentos" onclick="detSeleccionarTab('descuentos')"><i class="fas fa-scale-balanced"></i><span>Descuentos</span></button>
+        <button type="button" role="tab" class="det-tab" data-dtab="gestion" onclick="detSeleccionarTab('gestion')"><i class="fas fa-user-gear"></i><span>Gestión</span></button>
+      </nav>
+
+      <section class="det-sec" data-dsec="resumen">
       <!-- SECCIÓN DE 4 MÉTRICAS EN GRID RESPONSIVO Y BALANCEADO -->
       <div class="kpi-grid-detail">
         <!-- 1. RESUMEN ASISTENCIA -->
@@ -6829,7 +6858,17 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
           </div>
         </div>
       </div>
-      <div style="padding:var(--pad)">
+      <div class="det-body">
+        <!-- BANNER FECHAS POR REGULARIZAR -->
+        <div id="contenedorBannerRegularizarDetalle">
+          ${bannerDetalleHTML(fechasARegularizar)}
+        </div>
+
+      </div>
+      </section>
+
+      <section class="det-sec" data-dsec="asistencia" hidden>
+      <div class="det-body">
         <div class="metric-title" style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
           <div style="display:flex; align-items:center; gap:8px;">
             <span><i class="fas fa-history"></i> Historial del período</span>
@@ -6846,38 +6885,8 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
               <i class="fas fa-hammer"></i> Trabajo en Campo
             </button>
             ${typeof window.botonExtrasPorConfirmarHtml === 'function' ? window.botonExtrasPorConfirmarHtml(e, R_INI, R_FIN) : ''}
-            ${botonCampoAutorizadoHtml(e)}
-            ${botonTeletrabajoHtml(e)}
-            <button class="btn" onclick="window.verBitacoraMarcaciones('${e.id}')" title="Intentos de marcación desde la app y sus resultados" style="font-size:11px; padding:4px 10px; height:auto; display:inline-flex; align-items:center; gap:6px; cursor:pointer; border:1.5px solid #94a3b8; background:#f8fafc; color:#334155;">
-              <i class="fas fa-clipboard-list"></i> Bitácora de marcaciones
-            </button>
           </div>
         </div>
-        
-        <!-- TIEMPO DE PERMISOS (bolsa de 4 h, horas a vacaciones, descuento al rol · JS/permisos.js) -->
-        <section id="pmTiempoDetalle" class="pm-panel pm-tiempo" aria-live="polite" style="margin:0 0 12px;"></section>
-
-        <!-- BANNER FECHAS POR REGULARIZAR -->
-        <div id="contenedorBannerRegularizarDetalle">
-          ${bannerDetalleHTML(fechasARegularizar)}
-        </div>
-
-        ${ESTILOS_DESCONTAR}
-        <div id="contenedorDescontarDetalle">${initialTable.cuadroDescontar}</div>
-
-        <details class="ayuda-descontar" style="margin:0 0 10px; font-size:12px; color:#475569;">
-          <summary style="cursor:pointer; font-weight:700; color:#2563eb; display:inline-flex; align-items:center; gap:6px;"><i class="fas fa-question-circle"></i> ¿Cómo se calcula «T. Descontar»?</summary>
-          <div style="margin-top:8px; padding:10px 14px; background:#fff; border:1px solid #e2e8f0; border-radius:10px; line-height:1.55;">
-            <div>1. <b>Faltante del día</b> = 8 horas de jornada − horas trabajadas de 07:30 a 16:15 (sin receso ni almuerzo). Entrar hasta las <b>07:35</b> no cuenta (tolerancia).</div>
-            <div>2. Al faltante se le restan los <b>permisos</b>: médico, personal y tiempo justificado. Lo que queda es <b>tiempo sin justificar</b>.</div>
-            <div>3. Se suman <b>15 min</b> por cada día sin registrar la salida.</div>
-            <div>4. <b>El permiso personal sí se descuenta</b> (el médico y el tiempo justificado no). Descuento del día = permiso personal + tiempo sin justificar (o el atraso, si es mayor).</div>
-            <div>5. Cada período hay una <b>bolsa de 4 horas</b>: se usa en orden de fecha y cubre los primeros descuentos (atrasos, faltantes, permiso personal y penalizaciones). Cuando se acaba, lo demás se descuenta. Los días cubiertos por la bolsa muestran <i class="fas fa-piggy-bank"></i> «Bolsa −tiempo».</div>
-            <div>6. Un <b>día laborable sin marcaciones</b> cuenta como inasistencia de 8 h hasta que se justifique en Gestionar. El <b>permiso de campo</b> autoriza a marcar fuera de la empresa, pero no justifica el día si no se marca.</div>
-            <div style="margin-top:6px; color:#64748b;">Pasa el cursor sobre un valor de la columna T. Descontar para ver su desglose.</div>
-          </div>
-        </details>
-
         <div class="table-wrapper">
           <div class="table-scroll-wrap">
             <table class="employee-table table-compact">
@@ -6901,8 +6910,68 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
           </div>
         </div>
       </div>
+      </section>
+
+      <section class="det-sec" data-dsec="permisos" hidden>
+      <div class="det-body">
+<!-- TIEMPO DE PERMISOS (bolsa de 4 h, horas a vacaciones, descuento al rol · JS/permisos.js) -->
+        <section id="pmTiempoDetalle" class="pm-panel pm-tiempo" aria-live="polite" style="margin:0 0 12px;"></section>
+
+      </div>
+      </section>
+
+      <section class="det-sec" data-dsec="descuentos" hidden>
+      <div class="det-body">
+        ${ESTILOS_DESCONTAR}
+        <div id="contenedorDescontarDetalle">${initialTable.cuadroDescontar}</div>
+
+        <details class="ayuda-descontar" style="margin:0 0 10px; font-size:12px; color:#475569;">
+          <summary style="cursor:pointer; font-weight:700; color:#2563eb; display:inline-flex; align-items:center; gap:6px;"><i class="fas fa-question-circle"></i> ¿Cómo se calcula «T. Descontar»?</summary>
+          <div style="margin-top:8px; padding:10px 14px; background:#fff; border:1px solid #e2e8f0; border-radius:10px; line-height:1.55;">
+            <div>1. <b>Faltante del día</b> = 8 horas de jornada − horas trabajadas de 07:30 a 16:15 (sin receso ni almuerzo). Entrar hasta las <b>07:35</b> no cuenta (tolerancia).</div>
+            <div>2. Al faltante se le restan los <b>permisos</b>: médico, personal y tiempo justificado. Lo que queda es <b>tiempo sin justificar</b>.</div>
+            <div>3. Se suman <b>15 min</b> por cada día sin registrar la salida.</div>
+            <div>4. <b>El permiso personal sí se descuenta</b> (el médico y el tiempo justificado no). Descuento del día = permiso personal + tiempo sin justificar (o el atraso, si es mayor).</div>
+            <div>5. Cada período hay una <b>bolsa de 4 horas</b>: se usa en orden de fecha y cubre los primeros descuentos (atrasos, faltantes, permiso personal y penalizaciones). Cuando se acaba, lo demás se descuenta. Los días cubiertos por la bolsa muestran <i class="fas fa-piggy-bank"></i> «Bolsa −tiempo».</div>
+            <div>6. Un <b>día laborable sin marcaciones</b> cuenta como inasistencia de 8 h hasta que se justifique en Gestionar. El <b>permiso de campo</b> autoriza a marcar fuera de la empresa, pero no justifica el día si no se marca.</div>
+            <div style="margin-top:6px; color:#64748b;">Pasa el cursor sobre un valor de la columna T. Descontar para ver su desglose.</div>
+          </div>
+        </details>
+
+      </div>
+      </section>
+
+      <section class="det-sec" data-dsec="gestion" hidden>
+      <div class="det-body">
+        <h4 class="det-sub"><i class="fas fa-bolt"></i> Acciones de la ficha</h4>
+        <div class="detail-actions-toolbar det-gestion-acciones">
+            ${badgeWhatsAppHtml}
+            ${badgeCulturaHtml}
+<button type="button" class="btn-action-detail btn-action-edit" onclick="window.abrirModalEditarEmpleado('${e.id}')" title="Abrir ficha completa para editar datos del colaborador (Nombre, Área, Cargo, Contraseña, Rol, WhatsApp, etc.)">
+              <i class="fas fa-user-pen"></i> <span>Editar Datos</span>
+            </button>
+            <button type="button" class="btn-action-detail btn-action-reset" onclick="window.resetearPasswordEmpleado(${jsAttr(e.id)}, ${jsAttr(e.nombre)})" title="Resetear contraseña para permitir que el colaborador vuelva a vincular su dispositivo">
+              <i class="fas fa-key"></i> <span>Resetear contraseña</span>
+            </button>
+        </div>
+        <h4 class="det-sub"><i class="fas fa-sliders"></i> Autorizaciones y bitácora</h4>
+        <div class="det-gestion-acciones">
+          ${botonCampoAutorizadoHtml(e)}
+          ${botonTeletrabajoHtml(e)}
+          <button class="btn" onclick="window.verBitacoraMarcaciones('${e.id}')" title="Intentos de marcación desde la app y sus resultados" style="font-size:11px; padding:4px 10px; height:auto; display:inline-flex; align-items:center; gap:6px; cursor:pointer; border:1.5px solid #94a3b8; background:#f8fafc; color:#334155;">
+              <i class="fas fa-clipboard-list"></i> Bitácora de marcaciones
+            </button>
+        </div>
+        <h4 class="det-sub"><i class="fas fa-id-card"></i> Ficha</h4>
+        ${detFichaHtml(e, rawTel)}
+      </div>
+      </section>
     </div>`;
   cambiarPanel('detalle');
+  // Sección activa: la que se estaba viendo (se conserva al cambiar de período y al actualizarse en segundo plano);
+  // otra persona abre en «Resumen»; si viene a regularizar una fecha, en «Asistencia»
+  if (window._detTabEmpId !== String(id)) { window._detTabEmpId = String(id); window.detTabActual = 'resumen'; }
+  detSeleccionarTab(window.fechaEnfocarDetalleActual ? 'asistencia' : (window.detTabActual || 'resumen'), true);
 
   // Tiempo de permisos del período actual (mismo resumen que ve el colaborador en la app; se reusa 2 min)
   if (window.Permisos && typeof window.Permisos.montarResumenTiempo === 'function') {
@@ -12969,6 +13038,7 @@ window.irADetalleFecha = function (empleadoId, fechaIso) {
 
 window.enfocarFechaEnDetalle = function (fecha, reintentos = 6) {
   if (!fecha) return;
+  if (typeof window.detSeleccionarTab === 'function') window.detSeleccionarTab('asistencia', true);
   const rowId = 'fila-fecha-' + fecha;
   const row = document.getElementById(rowId);
   if (!row) {
