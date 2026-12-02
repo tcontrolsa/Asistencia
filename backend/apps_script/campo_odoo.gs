@@ -603,7 +603,12 @@ function planificarPermisosCampo_(proyectos, emps, hoy) {
 
 function escribirEmpleadoCampo_(id, campos) {
   var fields = {};
-  Object.keys(campos).forEach(function (k) { fields[k] = valorFirestore_(campos[k]); });
+  Object.keys(campos).forEach(function (k) {
+    var ruta = k.split('.');   // «mapa.clave» actualiza solo esa clave dentro del mapa
+    if (ruta.length === 1) { fields[k] = valorFirestore_(campos[k]); return; }
+    var m = fields[ruta[0]] = fields[ruta[0]] || { mapValue: { fields: {} } };
+    m.mapValue.fields[ruta[1]] = valorFirestore_(campos[k]);
+  });
   var write = { update: { name: 'projects/' + EVAL_PROYECTO_FIRESTORE + '/databases/(default)/documents/empleados/' + id, fields: fields },
     updateMask: { fieldPaths: Object.keys(campos) }, currentDocument: { exists: true } };
   var res = fetchFirestore_(notifBaseFirestore_().replace(/\/documents$/, '/documents:commit') + '?key=' + EVAL_API_KEY_FIREBASE, {
@@ -646,13 +651,13 @@ function sincronizarPermisosCampo_(aplicar, hoy) {
         if (it.cambia) {
           var principal = { campo_origen: 'proyecto', campo_autorizado: true, campo_desde: it.desde, campo_hasta: it.hasta, campo_motivo: it.motivo,
             campo_solicitud: { desde: it.desde, hasta: it.hasta, motivo: it.motivo, estado: 'APROBADA', automatica: true, origen: 'proyecto',
-              proyectos: it.proyectos, resuelta_por: 'Proyecto de campo (Odoo)', resuelta_en: ahora, aviso_colaborador: 'Aviso por proyecto: pendiente', aviso_en: ahora } };
+              proyectos: it.proyectos, resuelta_por: 'Proyecto de campo (Odoo)', resuelta_en: ahora, aviso_colaborador: it.nuevos.length ? 'Aviso por proyecto: enviando' : 'Aviso por proyecto: ya avisado', aviso_en: ahora } };
           if (!escribirEmpleadoCampo_(it.id, principal)) { res.errores.push('Permiso de ' + it.id + ' no escrito'); return; }
         }
         if (it.nuevos.length) {
           var av = avisarPermisoCampo_(it, proyectos, e);
           if (av.definitivo) it.nuevos.forEach(function (n) { avisados.push(String(n.id)); });
-          var marca = { campo_origen: 'proyecto', campo_avisados: unicosCampo_(avisados).sort().join(',') };
+          var marca = { campo_origen: 'proyecto', campo_avisados: unicosCampo_(avisados).sort().join(','), 'campo_solicitud.aviso_colaborador': 'Aviso por proyecto: ' + av.detalle, 'campo_solicitud.aviso_en': new Date().toISOString() };
           if (!escribirEmpleadoCampo_(it.id, marca)) res.errores.push('Aviso de ' + it.id + ' sin registrar (se podría repetir el WhatsApp)');
         }
       }
