@@ -1,8 +1,10 @@
 // Módulo EPP: página del despachador (epp_despacho.html)
 (() => {
   const D = window.EppDatos;
-  const app = document.getElementById('eppApp');
+  let app = null;   // contenedor donde se monta (montar)
   const KEY_ID = 'EPP_DEMO_DESPACHO';
+  let pintando = 0;
+  const arriba = () => { if (app && app.classList.contains('epp-integrado')) app.scrollIntoView({ block: 'start' }); else arriba(); };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fecha = iso => new Date(iso).toLocaleDateString('es-EC', { day: '2-digit', month: 'short', year: 'numeric' });
 
@@ -26,8 +28,15 @@
     document.body.appendChild(t);
     setTimeout(() => t.remove(), 3600);
   }
+  let ocupado = false;   // una acción a la vez: un segundo toque no repite la acción
   async function intentar(fn, exito) {
+    if (ocupado) return;
+    ocupado = true;
+    const btn = st.btn && st.btn.isConnected ? st.btn : null;
+    if (btn) btn.classList.add('cargando');
+    app.classList.add('epp-ocupado');
     try { await fn(); if (exito) aviso(exito); } catch (e) { aviso(e.message || 'No se pudo completar', 'error'); }
+    finally { ocupado = false; app.classList.remove('epp-ocupado'); }
     pintar();
   }
   const stockDe = (db, i) => (db.stock[`${i.eppId}|${i.talla}`] || {}).cant || 0;
@@ -119,7 +128,9 @@
     }
     const activo = document.activeElement?.id;
     const pos = document.activeElement?.selectionStart;
+    const mio = ++pintando;
     const db = await D.datos();
+    if (mio !== pintando || !app) return;
     const cuenta = {};
     db.solicitudes.forEach(s => { cuenta[s.estado] = (cuenta[s.estado] || 0) + 1; });
     const bajos = Object.values(db.stock).filter(s => s.cant <= s.min).length;
@@ -127,6 +138,7 @@
     const kpi = (n, t, v, f, alerta) => `<button class="epp-kpi${alerta && n ? ' alerta' : ''}" data-a="vista" data-v="${v}" ${f ? `data-f="${f}"` : ''}><b>${n}</b><span>${t}</span></button>`;
     const tab = (v, ico, t) => `<button class="${st.vista === v ? 'activo' : ''}" data-a="vista" data-v="${v}" ${st.vista === v ? 'aria-current="page"' : ''}><i class="fas ${ico}"></i><span>${t}</span></button>`;
     const cuerpo = st.vista === 'solicitudes' ? vistaSolicitudes(db, cuenta) : st.vista === 'inventario' ? vistaInventario(db) : vistaEntregas(db);
+    const claveVista = st.vista + '|' + st.filtro;
     app.innerHTML = `
       ${barraDemo()}
       <header class="epp-top">
@@ -140,6 +152,7 @@
       </header>
       <nav class="epp-tabs" aria-label="Secciones">${tab('solicitudes', 'fa-clipboard-list', 'Solicitudes')}${tab('inventario', 'fa-boxes-stacked', 'Inventario')}${tab('entregas', 'fa-clipboard-check', 'Entregas')}</nav>
       <main class="epp-main ancho">${cuerpo}</main>`;
+    if (claveVista !== st.clave) { st.clave = claveVista; app.querySelector('.epp-main')?.classList.add('epp-cambio'); }
     if (activo === 'eppBusca') {
       const b = document.getElementById('eppBusca');
       if (b) { b.focus(); b.setSelectionRange(pos, pos); }
@@ -246,9 +259,18 @@
     });
   }
 
+  function montar(cont, opts = {}) {
+  app = cont;
+  st.vista = 'solicitudes'; st.filtro = 'PENDIENTE'; st.busca = ''; st.clave = ''; st.btn = null;
+  app.classList.add('epp-raiz');
+  if (opts.integrado) app.classList.add('epp-integrado');
+  D.integrado = !!opts.integrado;
+  D.alVencer = () => montar(cont, opts);
+  app.innerHTML = D.ESQUELETO || '';
   app.addEventListener('click', ev => {
     const b = ev.target.closest('[data-a]');
     if (!b) return;
+    st.btn = b;
     const { a, v, f, id, c } = b.dataset;
     if (a === 'vista') { if (v !== st.vista) st.busca = ''; st.vista = v; if (f) st.filtro = f; pintar(); }
     if (a === 'filtro') { st.filtro = f; pintar(); }
@@ -272,7 +294,13 @@
   });
   D.iniciar(app, 'despacho').then(yo => {
     if (yo) st.usuario = yo.id;
-    D.alCambiar(pintar);
+    D.alCambiar(pintar, app);
     pintar();
   }).catch(e => console.warn('EPP:', e));
+  }
+
+  window.EppDespacho = { montar };
+  // Página independiente (epp_despacho.html): se monta sola
+  const solo = document.getElementById('eppApp');
+  if (solo) { document.body.classList.add('epp-solo'); montar(solo); }
 })();

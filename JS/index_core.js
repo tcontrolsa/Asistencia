@@ -8661,6 +8661,10 @@ async function navigateTo(page) {
             renderSugerenciasPage();
         } else if (page === 'campo') {
             renderCampoPage();
+        } else if (page === 'epp') {
+            montarEpp('EppUsuario');
+        } else if (page === 'eppdespacho') {
+            montarEpp('EppDespacho');
         }
         ajustarLayout();
     };
@@ -8741,6 +8745,18 @@ function renderSugerenciasPage() {
 }
 
 // Campo (JS/campo.js): el encargado de un proyecto confirma a la cuadrilla con fotografías
+// Módulo EPP dentro de la app: «Mis EPP» (EppUsuario) y «Despacho EPP» para bodega (EppDespacho)
+function montarEpp(modulo) {
+    const mainContent = document.getElementById('mainContent');
+    mainContent.innerHTML = `<div class="page" style="padding-bottom: 30px; animation: fadeIn 0.35s ease;"><div id="eppHost"></div></div>`;
+    const cont = document.getElementById('eppHost');
+    if (!window[modulo] || !window.EppDatos || !empleado) {
+        cont.innerHTML = '<div class="glass-card text-center" style="background:white; border-radius:20px; padding:30px;">No se pudo cargar esta sección. Recarga la app.</div>';
+        return;
+    }
+    window[modulo].montar(cont, { integrado: true });
+}
+
 function renderCampoPage() {
     const mainContent = document.getElementById('mainContent');
     mainContent.innerHTML = `<div class="page" style="padding-bottom: 30px; animation: fadeIn 0.35s ease;"><div id="cpCampoApp"></div></div>`;
@@ -9487,18 +9503,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 navigateTo(item.dataset.page);
             }
         });
-    });
-    // Mis EPP (página aparte para todos; pide la contraseña de la app)
-    document.getElementById('navItemMisEpp')?.addEventListener('click', () => {
-        if (!isAuthenticated) return;
-        cerrarMenuMas();
-        window.open('epp.html', '_blank');
-    });
-    // Despacho de EPP (página aparte; pide la contraseña de la app)
-    document.getElementById('navItemEpp')?.addEventListener('click', () => {
-        if (!isAuthenticated) return;
-        cerrarMenuMas();
-        window.open('epp_despacho.html', '_blank');
     });
     // Hoja «Más» del pie
     const btnMas = document.getElementById('navItemMas');

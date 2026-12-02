@@ -2,8 +2,10 @@
 // Pedir EPP se hace por etapas: 1) tu trabajo (solo si tienes más de uno) → 2) qué necesitas → 3) talla y cantidad → 4) enviar.
 (() => {
   const D = window.EppDatos;
-  const app = document.getElementById('eppApp');
+  let app = null;   // contenedor donde se monta (montar)
   const KEY_ID = 'EPP_DEMO_USUARIO';
+  let pintando = 0;
+  const arriba = () => { if (app && app.classList.contains('epp-integrado')) app.scrollIntoView({ block: 'start' }); else arriba(); };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fecha = iso => new Date(iso).toLocaleDateString('es-EC', { day: '2-digit', month: 'short', year: 'numeric' });
   const leerLS = (k, def) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? def; } catch (e) { return def; } };
@@ -40,13 +42,15 @@
     setTimeout(() => t.remove(), 3200);
   }
 
-  let ocupado = false;   // una acción a la vez: un segundo toque en Enviar no crea otra solicitud
+  let ocupado = false;   // una acción a la vez: un segundo toque no repite la acción
   async function intentar(fn, exito) {
     if (ocupado) return;
     ocupado = true;
-    document.querySelectorAll('[data-a="siguiente"]').forEach(b => { b.disabled = true; });
+    const btn = st.btn && st.btn.isConnected ? st.btn : null;
+    if (btn) btn.classList.add('cargando');
+    app.classList.add('epp-ocupado');
     try { await fn(); if (exito) aviso(exito); } catch (e) { aviso(e.message || 'No se pudo completar', 'error'); }
-    finally { ocupado = false; }
+    finally { ocupado = false; app.classList.remove('epp-ocupado'); }
     pintar();
   }
 
@@ -272,7 +276,7 @@
       return;
     }
     pintar();
-    window.scrollTo(0, 0);
+    arriba();
   }
 
   // ---------------------------------------------------------------- Solicitudes
@@ -297,11 +301,13 @@
   }
 
   async function pintar() {
+    const mio = ++pintando;
     const db = await D.datos();
     const yo = D.colaborador(st.usuario);
     const mias = db.solicitudes.filter(s => s.empleadoId === yo.id).sort((a, b) => b.creada.localeCompare(a.creada));
     const mis = await D.misEpp(yo.id);
     st.mis = mis; st.mias = mias;
+    if (mio !== pintando || !app) return;   // llegó otra repintada más reciente
     const porFirmar = mias.filter(s => s.estado === 'ENTREGADA');
     const porConfirmar = porFirmar.length;
     const enCurso = st.w ? Object.keys(st.w.sel).length : 0;
@@ -325,6 +331,8 @@
         ${tab('mis', 'fa-hard-hat', 'Mis EPP')}${tab('pedir', 'fa-plus', 'Pedir', enCurso)}${tab('sol', 'fa-clipboard-list', 'Solicitudes', porConfirmar)}
       </nav>`;
     if (foco) document.getElementById('eppComentario')?.focus();
+    const clave = st.vista + '|' + (st.w ? st.w.paso : 0);
+    if (clave !== st.clave) { st.clave = clave; app.querySelector('.epp-main')?.classList.add('epp-cambio'); }
   }
 
   // alEnviar(form, valor) corre al pulsar un botón del formulario, sin depender del evento close
@@ -371,18 +379,27 @@
     d.querySelector('[data-limpiar]').addEventListener('click', () => firma.limpiar());
   }
 
+  function montar(cont, opts = {}) {
+  app = cont;
+  st.vista = 'mis'; st.w = null; st.clave = ''; st.btn = null;
+  app.classList.add('epp-raiz');
+  if (opts.integrado) app.classList.add('epp-integrado');
+  D.integrado = !!opts.integrado;
+  D.alVencer = () => montar(cont, opts);
+  app.innerHTML = D.ESQUELETO || '';
   app.addEventListener('click', ev => {
     const b = ev.target.closest('[data-a]');
     if (!b) return;
+    st.btn = b;
     const { a, v, epp, id, p, t, m } = b.dataset, w = st.w;
-    if (a === 'vista') { st.vista = v; pintar(); window.scrollTo(0, 0); }
-    if (a === 'pedir') { st.w = nuevoAsistente(); st.vista = 'pedir'; pintar(); window.scrollTo(0, 0); }
-    if (a === 'reponer') { st.w = nuevoAsistente(epp); st.vista = 'pedir'; pintar(); window.scrollTo(0, 0); }
+    if (a === 'vista') { st.vista = v; pintar(); arriba(); }
+    if (a === 'pedir') { st.w = nuevoAsistente(); st.vista = 'pedir'; pintar(); arriba(); }
+    if (a === 'reponer') { st.w = nuevoAsistente(epp); st.vista = 'pedir'; pintar(); arriba(); }
     if (a === 'puesto') {
       w.puestos = w.puestos.includes(id) ? w.puestos.filter(x => x !== id) : [...w.puestos, id];
       w.lista = false; pintar();
     }
-    if (a === 'paso') { w.paso = Number(p); pintar(); window.scrollTo(0, 0); }
+    if (a === 'paso') { w.paso = Number(p); pintar(); arriba(); }
     if (a === 'toggle') {
       if (w.sel[epp]) delete w.sel[epp]; else agregar(w, { eppId: epp });
       if (w.paso === 3 && !Object.keys(w.sel).length) w.paso = 2;
@@ -393,7 +410,7 @@
     if (a === 'mas') { w.sel[epp].cant = Math.min(D.eppDe(epp).maxCant || 5, w.sel[epp].cant + 1); pintar(); }
     if (a === 'menos') { w.sel[epp].cant = Math.max(1, w.sel[epp].cant - 1); pintar(); }
     if (a === 'siguiente') siguiente();
-    if (a === 'atras') { w.paso = Math.max(puestosPlanos().length > 1 ? 1 : 2, w.paso - 1); pintar(); window.scrollTo(0, 0); }
+    if (a === 'atras') { w.paso = Math.max(puestosPlanos().length > 1 ? 1 : 2, w.paso - 1); pintar(); arriba(); }
     if (a === 'cancelar' && confirm(`¿Cancelar la solicitud ${id}?`)) intentar(() => D.cancelar(id, st.usuario), 'Solicitud cancelada');
     if (a === 'firmar') firmar(id);
     if (a === 'salir') D.salir();
@@ -409,7 +426,13 @@
   });
   D.iniciar(app, 'colaborador').then(yo => {
     if (yo) st.usuario = yo.id;
-    D.alCambiar(pintar);
+    D.alCambiar(pintar, app);
     pintar();
   }).catch(e => console.warn('EPP:', e));
+  }
+
+  window.EppUsuario = { montar };
+  // Página independiente (epp.html): se monta sola
+  const solo = document.getElementById('eppApp');
+  if (solo) { document.body.classList.add('epp-solo'); montar(solo); }
 })();

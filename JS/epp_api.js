@@ -57,7 +57,7 @@
   async function rpc(p) {
     let r;
     try { r = await pedir(p); } catch (e) {
-      if (e.sesion) { cerrarSesion(); setTimeout(() => location.reload(), 1500); }
+      if (e.sesion) { cerrarSesion(); setTimeout(() => (window.EppDatos.alVencer ? window.EppDatos.alVencer() : location.reload()), 1500); }
       throw e;
     }
     if (!r || r.ok === false) throw new Error((r && r.error) || 'No se pudo completar');
@@ -83,7 +83,7 @@
         <span class="epp-ico"><i class="fas fa-hard-hat"></i></span>
         <h1>${st.modo === 'despacho' ? 'Despacho de EPP' : 'Mis EPP'}</h1>
         <p>Ingresa con el ID y la contraseña de la app.</p>
-        <label>ID<input name="id" inputmode="numeric" autocomplete="off" required value="${esc(id)}"></label>
+        <label>ID<input name="id" inputmode="numeric" autocomplete="off" required value="${esc(id)}" ${id && window.EppDatos.integrado ? 'readonly' : ''}></label>
         <label>Contraseña<input name="pin" type="password" autocomplete="off" required></label>
         <p class="epp-error" hidden></p>
         <button class="epp-btn primario ancho">Entrar</button>
@@ -92,6 +92,7 @@
       f.addEventListener('submit', async ev => {
         ev.preventDefault();
         b.disabled = true;
+        b.classList.add('cargando');
         msg.hidden = true;
         try {
           const r = await window.FirebaseBackend._post({ accion: 'tokenEvaluacion', empleadoId: f.id.value.trim(), pin: f.pin.value });
@@ -103,6 +104,7 @@
           msg.textContent = e.message;
           msg.hidden = false;
           b.disabled = false;
+          b.classList.remove('cargando');
         }
       });
     });
@@ -110,6 +112,7 @@
 
   window.EppDatos = {
     demo: false,
+    integrado: false,
     MOTIVOS: base.MOTIVOS,
     DIAS_LIMITE_FIRMA: base.DIAS_LIMITE_FIRMA,
     COLABORADORES: [],
@@ -132,13 +135,16 @@
       st.ses = sesionGuardada();
       for (;;) {
         if (!st.ses) st.ses = await pedirPin(app);
+        app.innerHTML = window.EppDatos.ESQUELETO || '';
         try { await recargar(); return st.yo; } catch (e) {
           if (e.sesion) { st.ses = null; continue; }
-          app.innerHTML = `<div class="epp-vacio"><i class="fas fa-plug-circle-xmark"></i><b>No pudimos cargar tus EPP</b><span>${esc(e.message)}</span><button class="epp-btn primario" onclick="location.reload()">Reintentar</button></div>`;
+          app.innerHTML = `<div class="epp-vacio"><i class="fas fa-plug-circle-xmark"></i><b>No pudimos cargar tus EPP</b><span>${esc(e.message)}</span><button class="epp-btn primario" data-reintentar>Reintentar</button></div>`;
+          app.querySelector('[data-reintentar]')?.addEventListener('click', () => (window.EppDatos.alVencer ? window.EppDatos.alVencer() : location.reload()));
           throw e;
         }
       }
     },
+    ESQUELETO: '<div class="epp-esq" role="status" aria-label="Cargando"><span></span><span></span><span></span></div><p class="epp-cargando-txt">Cargando…</p>',
     salir() { cerrarSesion(); location.reload(); },
 
     async datos() { return { solicitudes: st.solicitudes, stock: st.stock }; },
@@ -160,10 +166,16 @@
     reiniciar() { },
 
     // Actualiza cada minuto con la pantalla visible y sin una ventana abierta
-    alCambiar(fn) {
-      setInterval(async () => {
-        if (document.hidden || document.getElementById('eppDlg')) return;
-        try { await recargar(); fn(); } catch (e) { console.warn('EPP: sin actualizar', e); }
+    // Un solo temporizador aunque se abra el módulo varias veces; se detiene si la pantalla ya no está en la app
+    alCambiar(fn, cont) {
+      window.EppDatos._alActualizar = fn;
+      window.EppDatos._contActual = cont || null;
+      if (window.EppDatos._timer) return;
+      window.EppDatos._timer = setInterval(async () => {
+        const c = window.EppDatos._contActual;
+        if (document.hidden || document.getElementById('eppDlg') || (c && !c.isConnected)) return;
+        if (c && c.classList.contains('epp-ocupado')) return;
+        try { await recargar(); window.EppDatos._alActualizar(); } catch (e) { console.warn('EPP: sin actualizar', e); }
       }, 60000);
     }
   };

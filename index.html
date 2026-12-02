@@ -37,6 +37,7 @@
     <link rel="stylesheet" href="./CSS/notificaciones.css?v=20261117_p2">
     <link rel="stylesheet" href="./CSS/sugerencias.css?v=20261119_01">
     <link rel="stylesheet" href="./CSS/campo.css?v=20261201_p5">
+    <link rel="stylesheet" href="./CSS/epp.css?v=20261202_int">
     <link rel="stylesheet" href="./CSS/credencial_campo.css?v=20261020_05">
     <!-- ===== FIREBASE SDKS & BACKEND ===== -->
     <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
@@ -221,12 +222,12 @@
                         <span>Extras</span>
                     </button>
                     <!-- Mis EPP: pedir equipo de protección y ver lo asignado (epp.html, para todos; JS/index_core.js) -->
-                    <button class="nav-item" id="navItemMisEpp" type="button">
+                    <button class="nav-item" id="navItemMisEpp" data-page="epp" type="button">
                         <i class="fas fa-hard-hat"></i>
                         <span>Mis EPP</span>
                     </button>
                     <!-- Acceso directo al despacho de EPP: solo cargos de bodega y Master (JS/index_core.js) -->
-                    <button class="nav-item" id="navItemEpp" type="button" style="display: none;">
+                    <button class="nav-item" id="navItemEpp" data-page="eppdespacho" type="button" style="display: none;">
                         <i class="fas fa-boxes-packing"></i>
                         <span>Despacho EPP</span>
                     </button>
@@ -293,10 +294,16 @@
     <script src="./JS/permisos.js?v=20261126_hor1"></script>
     <script src="./JS/sugerencias.js?v=20261119_01"></script>
     <script src="./JS/campo.js?v=20261201_p5"></script>
+    <script src="./JS/epp_matriz.js?v=20261116_01"></script>
+    <script src="./JS/epp_datos.js?v=20261116_01"></script>
+    <script src="./JS/epp_api.js?v=20261202_int"></script>
+    <script src="./JS/epp_firma.js?v=20261105_01"></script>
+    <script src="./JS/epp_usuario.js?v=20261202_int"></script>
+    <script src="./JS/epp_despacho.js?v=20261202_int"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
     <script src="./JS/credencial_campo.js?v=20261020_07"></script>
     <script src="./JS/supervisor/supervisor_emergencias.js?v=20261029_03"></script>
-    <script src="./JS/index_core.js?v=20261201_epp1"></script>
+    <script src="./JS/index_core.js?v=20261202_epp2"></script>
 </body>
 
 </html>
