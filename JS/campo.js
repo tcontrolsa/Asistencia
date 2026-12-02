@@ -737,15 +737,23 @@
           <h3><i class="fas fa-helmet-safety"></i> ${esc(p.nombre)}</h3><p>${esc(p.lugar || '')} · ${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</p></div></div>
         ${tarjetaSinInternet(pFotos.length, !!pDia, pend.some(i => i.fallida))}
         ${fuera ? `<div class="cp-aviso">Hoy está fuera de las fechas del proyecto (${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}): no se pueden tomar fotografías ni confirmar el día. Si las fechas están mal, pide a TTHH que las corrija.</div>` : ''}
+        ${!window.TcPestanas ? '' : window.TcPestanas.barra('campo-hoy', [
+          { id: 'fotos', texto: 'Fotografías', icono: 'fa-camera', n: total || '' },
+          { id: 'dia', texto: 'Confirmar el día', icono: (dia || pDia) ? 'fa-check-circle' : 'fa-clipboard-check' }])}
+        <div data-pest="fotos">
         <h4 class="cp-h4">1. Fotografías del proyecto y del personal trabajando <span class="cp-peq">(${total} hoy)</span></h4>
         <button type="button" class="cp-btn cp-btn-pri cp-btn-grande" data-foto><i class="fas fa-camera"></i> Tomar fotografía</button>
         <p class="cp-peq">Fotos claras y en horizontal: la empresa podrá usarlas en presentaciones y comunicación. La cámara guarda sola la fecha, la hora y tu ubicación, que confirman dónde se trabaja. No se pueden subir fotos de la galería.</p>
         ${(fotos.length || pFotos.length) ? `<div class="cp-fotos">${pFotos.map(fotoPendienteHtml).join('')}${fotos.map(f => fotoHtml(f, p.nombre)).join('')}</div>` : ''}
+        </div>
+        <div data-pest="dia">
         <h4 class="cp-h4">2. Confirmar el lugar de trabajo de hoy</h4>
         <button type="button" class="cp-btn cp-btn-ok cp-btn-grande" data-confirmar><i class="fas fa-check-circle"></i> ${(dia || pDia) ? 'Actualizar confirmación' : 'Confirmar el día'}</button>
         ${pDia ? '<p class="cp-peq"><i class="fas fa-cloud-arrow-up"></i> Confirmación guardada en el teléfono: se enviará sola al tener señal.</p>'
           : dia ? `<p class="cp-ok">Confirmado a las ${esc(horaDe(msDe(dia.confirmado_en)))} con ${dia.fotos || fotos.length} foto(s).</p>` : ''}
-        <p class="cp-peq">Avisa al personal que sale en las fotos: es su imagen (LOPDP).</p>`;
+        <p class="cp-peq">Avisa al personal que sale en las fotos: es su imagen (LOPDP).</p>
+        </div>`;
+      if (window.TcPestanas) window.TcPestanas.montar(cont, 'campo-hoy', { inicial: 'fotos' });
       const v = cont.querySelector('[data-volver]'); if (v) v.onclick = lista;
       const bFoto = cont.querySelector('[data-foto]'), bConf = cont.querySelector('[data-confirmar]');
       if (fuera) { bFoto.disabled = true; bConf.disabled = true; }
