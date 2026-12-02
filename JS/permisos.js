@@ -1888,18 +1888,22 @@
     const st = { tab: 'mias', mias: null, aprobar: null, tthh: false, esJefe: false, errMias: '', errAprobar: '', subs: [], enlace: opts.enlace || null };
     cont.innerHTML = `<div class="pm-app">
       <header class="pm-hero"><div><h2>Permisos y vacaciones</h2><p>Pide vacaciones o permisos y sigue su estado.</p></div>
-        <button type="button" class="pm-btn pm-btn-pri" data-pm="nueva"><i class="fas fa-plus"></i> Nueva solicitud</button>
+        <button type="button" class="pm-btn pm-btn-pri" data-pm="nueva"><i class="fas fa-plus"></i> Nueva solicitud</button></header>
+      <nav class="pm-tabs" role="tablist">
+        <button type="button" role="tab" data-tab="tiempo" aria-selected="false"><i class="fas fa-hourglass-half"></i> Mi tiempo</button>
+        <button type="button" role="tab" data-tab="mias" aria-selected="true"><i class="fas fa-list-check"></i> Solicitudes <span class="pm-num pm-num-mias" hidden></span></button>
+        <button type="button" role="tab" data-tab="aprobar" aria-selected="false" hidden><i class="fas fa-user-check"></i> Por aprobar <span class="pm-num" hidden></span></button>
+      </nav>
+      <div class="pm-panel-tiempo" hidden>
         <a class="pm-guia" href="./guias/permisos/guia-permisos.html" target="_blank" rel="noopener">
           <span class="pm-guia-ico"><i class="fas fa-book-open"></i></span>
           <span class="pm-guia-txt"><strong>¿Cómo funciona? Mira la guía paso a paso</strong><small>Tipos de permiso, bolsa de 4 horas, vacaciones y aprobaciones, con capturas</small></span>
-          <i class="fas fa-chevron-right pm-guia-flecha"></i></a></header>
-      <section class="pm-tiempo" aria-live="polite"></section>
-      <nav class="pm-tabs" role="tablist" hidden>
-        <button type="button" role="tab" data-tab="mias" aria-selected="true">Mis solicitudes</button>
-        <button type="button" role="tab" data-tab="aprobar" aria-selected="false">Por aprobar <span class="pm-num" hidden></span></button>
-      </nav>
+          <i class="fas fa-chevron-right pm-guia-flecha"></i></a>
+        <section class="pm-tiempo" aria-live="polite"></section>
+      </div>
       <div class="pm-lista"></div></div>`;
-    const lista = cont.querySelector('.pm-lista'), tabs = cont.querySelector('.pm-tabs'), num = cont.querySelector('.pm-num');
+    const lista = cont.querySelector('.pm-lista'), tabs = cont.querySelector('.pm-tabs'), num = cont.querySelector('[data-tab="aprobar"] .pm-num'),
+      numMias = cont.querySelector('.pm-num-mias'), panelTiempo = cont.querySelector('.pm-panel-tiempo'), tabAprobar = cont.querySelector('[data-tab="aprobar"]');
     // Resumen de tiempo: al abrir y cuando cambia alguna de mis solicitudes (aprobada, regreso, cargo…)
     const boxTiempo = cont.querySelector('.pm-tiempo');
     let firmaMias = null, tTiempo = null;
@@ -1909,20 +1913,37 @@
       return (st.aprobar || []).filter(s => (s.estado === 'PENDIENTE_JEFE' && String(s.aprobador_id) === yo.id) || (st.tthh && s.estado === 'PENDIENTE_TTHH'));
     }
     function pintar() {
-      tabs.hidden = !(st.tthh || st.esJefe || (st.aprobar && st.aprobar.length));
+      const veAprobar = !!(st.tthh || st.esJefe || (st.aprobar && st.aprobar.length));
+      tabAprobar.hidden = !veAprobar;
+      if (!veAprobar && st.tab === 'aprobar') st.tab = 'mias';
+      const enCurso = (st.mias || []).filter(x => PENDIENTES.includes(x.estado)).length;
+      numMias.hidden = !enCurso; numMias.textContent = enCurso;
+      panelTiempo.hidden = st.tab !== 'tiempo';
+      lista.hidden = st.tab === 'tiempo';
       tabs.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === st.tab ? 'true' : 'false'));
       const pend = pendientesParaMi();
       num.hidden = !pend.length;
       num.textContent = pend.length;
       if (typeof opts.onPendientes === 'function') opts.onPendientes(pend.length);
+      if (st.tab === 'tiempo') return;
       if (st.tab === 'mias') {
         if (st.errMias) { lista.innerHTML = `<div class="pm-vacio">${esc(st.errMias)}</div>`; return; }
         if (!st.mias) { lista.innerHTML = '<div class="pm-vacio">' + (typeof tcEsq === 'function' ? tcEsq('lista', 3) : '<i class="fas fa-spinner fa-spin"></i> Cargando…') + '</div>'; return; }
         if (!st.mias.length) { lista.innerHTML = '<div class="pm-vacio"><i class="far fa-calendar"></i><strong>Aún no tienes solicitudes</strong>Usa «Nueva solicitud» para pedir vacaciones o un permiso.</div>'; return; }
-        lista.innerHTML = st.mias.map(s => tarjeta(s, {
+        const tarjetaMia = s => tarjeta(s, {
           docs: { yoId: yo.id, revisar: st.tthh },
           acciones: x => PENDIENTES.includes(x.estado) ? `<button type="button" class="pm-btn pm-btn-sec pm-btn-chico" data-cancelar="${esc(x.id)}">Cancelar solicitud</button>` : ''
-        })).join('');
+        });
+        const vivas = st.mias.filter(x => PENDIENTES.includes(x.estado)), pasadas = st.mias.filter(x => !PENDIENTES.includes(x.estado));
+        // Dos subsecciones: activas (esperando aprobación) y pasadas (resueltas o canceladas)
+        if (!st.sub) st.sub = vivas.length || !pasadas.length ? 'activas' : 'pasadas';
+        const dest = st.enlace && st.enlace.id && st.mias.find(x => x.id === st.enlace.id);
+        if (dest) st.sub = PENDIENTES.includes(dest.estado) ? 'activas' : 'pasadas';
+        const grupo = st.sub === 'activas' ? vivas : pasadas;
+        const subBtn = (id, txt, n) => `<button type="button" role="tab" data-sub="${id}" aria-selected="${st.sub === id}">${txt} <span class="pm-sub-n">${n}</span></button>`;
+        lista.innerHTML = `<div class="pm-sub" role="tablist" aria-label="Tipo de solicitudes">${subBtn('activas', 'Activas', vivas.length)}${subBtn('pasadas', 'Pasadas', pasadas.length)}</div>`
+          + (grupo.length ? grupo.map(tarjetaMia).join('')
+            : `<div class="pm-vacio"><i class="far fa-calendar"></i><strong>${st.sub === 'activas' ? 'No tienes solicitudes activas' : 'Aún no tienes solicitudes pasadas'}</strong>${st.sub === 'activas' ? 'Aquí aparecen las que esperan aprobación.' : 'Aquí quedan las aprobadas, rechazadas y canceladas.'}</div>`);
       } else {
         if (st.errAprobar) { lista.innerHTML = `<div class="pm-vacio">${esc(st.errAprobar)}</div>`; return; }
         if (!st.aprobar) { lista.innerHTML = '<div class="pm-vacio">' + (typeof tcEsq === 'function' ? tcEsq('lista', 3) : '<i class="fas fa-spinner fa-spin"></i> Cargando…') + '</div>'; return; }
@@ -1946,11 +1967,13 @@
       if (t.closest('[data-pm="tiempo"]')) { recalcularTiempo(); return; }
       if (t.closest('[data-pm="nueva"]')) {
         const emp = await leerEmpleado(yo.id) || Object.assign({}, opts.empleado);
-        abrirFormulario({ emp, creadoPor: { id: yo.id, nombre: yo.nombre, rol: 'COLABORADOR' }, onCreada: () => { st.tab = 'mias'; pintar(); } });
+        abrirFormulario({ emp, creadoPor: { id: yo.id, nombre: yo.nombre, rol: 'COLABORADOR' }, onCreada: () => { st.tab = 'mias'; st.sub = 'activas'; pintar(); } });
         return;
       }
       const tab = t.closest('[data-tab]');
       if (tab) { st.tab = tab.dataset.tab; pintar(); return; }
+      const sub = t.closest('[data-sub]');
+      if (sub) { st.sub = sub.dataset.sub; pintar(); return; }
       const can = t.closest('[data-cancelar]');
       if (can) {
         if (!window.confirm('¿Cancelar esta solicitud?')) return;
