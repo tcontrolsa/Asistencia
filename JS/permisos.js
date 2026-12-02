@@ -228,9 +228,9 @@
     if (!jefe || !activo(jefe)) return { jefe: null, motivo: 'jefe_inactivo' };
     return { jefe, motivo: '' };
   }
-  const MOTIVO_TTHH = { sin_jefe: 'No tienes jefe inmediato asignado', propio: 'Tu ficha te tiene como tu propio jefe', jefe_inactivo: 'Tu jefe inmediato no está activo', sin_respuesta: 'El jefe no respondió a tiempo' };
+  const MOTIVO_TTHH = { registro_manual: 'Lo registraste tú', sin_jefe: 'No tienes jefe inmediato asignado', propio: 'Tu ficha te tiene como tu propio jefe', jefe_inactivo: 'Tu jefe inmediato no está activo', sin_respuesta: 'El jefe no respondió a tiempo' };
   // Lo mismo dicho a TTHH o al jefe (tercera persona)
-  const MOTIVO_TTHH_3 = { sin_jefe: "No tiene jefe inmediato asignado", propio: "Su ficha lo tiene como su propio jefe", jefe_inactivo: "Su jefe inmediato no está activo", sin_respuesta: "El jefe no respondió a tiempo" };
+  const MOTIVO_TTHH_3 = { registro_manual: 'Registro manual', sin_jefe: "No tiene jefe inmediato asignado", propio: "Su ficha lo tiene como su propio jefe", jefe_inactivo: "Su jefe inmediato no está activo", sin_respuesta: "El jefe no respondió a tiempo" };
 
   // Saldo de vacaciones (hoja CALCULAR_vacaciones, columna J) menos los días de vacaciones futuros ya pedidos o aprobados.
   // También devuelve la lista de días de vacaciones (la usa el cálculo de la bolsa) y la capacidad en minutos para
@@ -639,7 +639,13 @@
 
     // Siempre espera respuesta: del jefe inmediato o, si no hay jefe que pueda responder, de TTHH
     const ap = await aprobadorDe(emp);
-    if (ap.jefe) {
+    // Excepción: el registro manual de un administrador o de TTHH no espera a nadie, se aprueba al guardar (más abajo)
+    const manual = !!p.registroManual && ['ADMIN', 'TTHH'].includes(String(quien.rol));
+    if (manual) {
+      sol.registro_manual = true;
+      sol.estado = 'PENDIENTE_TTHH'; sol.escalada = true; sol.escalada_en = ahora.toISOString(); sol.motivo_tthh = 'registro_manual';
+      if (ap.jefe) sol.jefe_informado_id = String(ap.jefe.id);
+    } else if (ap.jefe) {
       sol.estado = 'PENDIENTE_JEFE';
       sol.aprobador_id = String(ap.jefe.id);
       sol.aprobador_nombre = ap.jefe.nombre || '';
@@ -653,6 +659,16 @@
 
     const ref = await db().collection(COL).add(sol);
     sol.id = ref.id;
+    if (manual) {
+      // Se aprueba en el mismo paso, a nombre de quien la registró: registra la asistencia, arranca el plazo de
+      // documentos (72 h) y avisa al colaborador; al jefe solo se le informa. Si algo falla, no queda pendiente.
+      const r = await resolver(ref.id, 'APROBAR', { id: String(quien.id), nombre: quien.nombre || '' }, 'Registro manual', String(quien.rol) === 'ADMIN');
+      if (!r || r.error) {
+        try { await ref.update({ estado: 'CANCELADA', cancelada_en: ahoraIso(), historial: firebase.firestore.FieldValue.arrayUnion({ en: ahoraIso(), quien: quien.nombre || String(quien.id), accion: 'CANCELADA' }) }); } catch (e) { }
+        return { error: 'No se pudo registrar: ' + ((r && r.error) || 'error desconocido') };
+      }
+      return { ok: true, solicitud: r.solicitud };
+    }
     avisar('creada', sol).catch(e => console.warn('Permisos: avisos no enviados', e));
     return { ok: true, solicitud: sol };
   }
@@ -1033,8 +1049,14 @@
       await campana(s.empleadoId, ok ? 'permiso_aprobado' : 'permiso_rechazado', ok ? `${T.label} ${part(T, "aprobad")}` : `${T.label} no ${part(T, "aprobad")}`,
         `${per} · ${nombreCorto(s.resuelta_por)}` + (s.comentario ? ` · ${s.comentario}` : ''), s, 'col');
       resultado('aviso_colaborador', await whatsapp(colab, saludoWa(colab && colab.nombre) + (ok
-        ? `✅ Tu solicitud de *${T.label.toLowerCase()}* ${per} fue *aprobada* por ${nombreCorto(s.resuelta_por)}.` + (T.documentos ? `\n\nEntrega los documentos a TTHH antes del ${horaIso(s.docs_vence)} (app → *Permisos*); sin ellos se descuenta del rol.` : '')
+        ? (s.registro_manual ? `✅ *${nombreCorto(s.resuelta_por)}* registró a tu nombre *${T.label.toLowerCase()}* ${per}.` : `✅ Tu solicitud de *${T.label.toLowerCase()}* ${per} fue *aprobada* por ${nombreCorto(s.resuelta_por)}.`) + (T.documentos ? `\n\nEntrega los documentos a TTHH antes del ${horaIso(s.docs_vence)} (app → *Permisos*); sin ellos se descuenta del rol.` : '')
         : `❌ Tu solicitud de *${T.label.toLowerCase()}* ${per} *no fue aprobada*.` + (s.comentario ? `\nMotivo: ${s.comentario}` : '') + '\n\nSi necesitas aclararlo, habla con tu jefe inmediato.')));
+      if (ok && s.registro_manual && s.jefe_informado_id) {
+        // Solo informativo: el jefe no tiene que responder nada
+        const jefe = await leerEmpleado(s.jefe_informado_id);
+        await campana(s.jefe_informado_id, 'permiso_aprobado', `${T.label} ${part(T, 'registrad')} a un colaborador tuyo`, `${quien} ${per} · registro manual de ${nombreCorto(s.resuelta_por)}`, s, 'jefeinfo');
+        resultado('aviso_jefe_info', await whatsapp(jefe, saludoWa(jefe && jefe.nombre) + `ℹ️ *${nombreCorto(s.resuelta_por)}* registró *${T.label.toLowerCase()}* de *${quien}* ${per}. No necesitas hacer nada.`));
+      }
       if (ok) {
         const lista = await destinatariosTTHH();
         await Promise.allSettled(lista.filter(d => String(d.id) !== String(s.resuelta_por_id))
@@ -1101,6 +1123,7 @@
     const lineas = [];
     if (opts.conNombre) lineas.push(`<div class="pm-quien"><i class="fas fa-user"></i> ${esc(nombreCorto(s.nombre))} <span class="pm-sub">· ${esc(s.empleadoId)}${s.area ? ' · ' + esc(s.area) : ''}</span></div>`);
     lineas.push(`<div class="pm-periodo">${periodoHtml(s)}</div>`);
+    if (s.registro_manual) lineas.push(`<div class="pm-sub"><i class="fas fa-pen-to-square"></i> Registro manual${s.creada_por && s.creada_por.nombre ? ' por ' + esc(nombreCorto(s.creada_por.nombre)) : ''}</div>`);
     if (s.motivo) lineas.push(`<div class="pm-motivo">${esc(s.motivo)}</div>`);
     if (s.origen) lineas.push(`<div class="pm-sub"><i class="fas fa-fingerprint"></i> ${s.origen === 'SALIDA' ? 'Registrado al marcar la salida' : 'Registrado al marcar la entrada'} en la app</div>`);
     if (s.tipo === 'PERMISO_PERSONAL' && (s.plan_bolsa || s.estado === 'APROBADA')) {
@@ -1361,12 +1384,13 @@
           saldo: st.saldo && typeof st.saldo === 'object' ? st.saldo : null,
           planBolsa: st.tipo === "PERMISO_PERSONAL" && st.plan && st.plan.estado === "ok" ? st.plan.plan : null,
           aceptaCargo: !!st.necesitaCargo && $("pmAceptaCargo").checked,
-          creadoPor: opts.creadoPor
+          creadoPor: opts.creadoPor, registroManual: !!opts.registroManual
         });
         if (!res || res.error) throw new Error((res && res.error) || 'No se pudo enviar');
         cerrar();
         const s = res.solicitud;
-        toast(`Solicitud enviada a ${s.estado === 'PENDIENTE_JEFE' ? nombreCorto(s.aprobador_nombre) : 'TTHH'}. No es válida hasta que se apruebe.`, 'success');
+        if (s.registro_manual) toast(`Registro manual guardado: ${(TIPOS[s.tipo] || {}).label || 'permiso'} aprobado a nombre de ${nombreCorto(s.nombre)}.${(TIPOS[s.tipo] || {}).documentos ? ' Tiene 72 horas para entregar los documentos.' : ''}`, 'success');
+        else toast(`Solicitud enviada a ${s.estado === 'PENDIENTE_JEFE' ? nombreCorto(s.aprobador_nombre) : 'TTHH'}. No es válida hasta que se apruebe.`, 'success');
         if (typeof opts.onCreada === 'function') opts.onCreada(s);
       } catch (e) {
         mensaje(e.message || String(e));
@@ -1959,7 +1983,7 @@
         </nav>`}
         <div class="pm-pacc">
           <a class="pm-btn pm-btn-guia" href="./guias/permisos/guia-permisos.html#panel" target="_blank" rel="noopener" title="Abre la guía en otra pestaña"><i class="fas fa-book-open"></i> Guía paso a paso</a>
-          <button type="button" class="pm-btn pm-btn-sec" data-pm="a-nombre"${solo ? ' title="Un administrador registra un permiso médico o una calamidad a nombre de este colaborador"' : ''}>${solo ? '<i class="fas fa-pen-to-square"></i> Registro manual' : '<i class="fas fa-user-plus"></i> Pedir médico o calamidad'}</button>
+          <button type="button" class="pm-btn pm-btn-sec" data-pm="a-nombre" title="Un administrador o TTHH registra un permiso médico o una calamidad a nombre de un colaborador: se aprueba al guardar"><i class="fas fa-pen-to-square"></i> Registro manual</button>
         </div>
       </div>
       <div class="pm-cuerpo"></div></div>`;
@@ -2151,9 +2175,11 @@
           ...(solo ? {
             emp: opts.soloEmpleado, titulo: 'Registro manual de permiso',
             subtitulo: `A nombre de ${nombreCorto(opts.soloEmpleado.nombre)} · lo ingresa un administrador`,
-            aviso: `<strong>Registro manual.</strong> Estás ingresando este permiso a nombre de ${esc(nombreCorto(opts.soloEmpleado.nombre))}. Queda constancia de que lo registraste tú y sigue el mismo proceso: lo aprueba su jefe (o TTHH si no tiene jefe) y luego se entregan los documentos.`
-          } : { elegirEmpleado: empleados().sort((a, b) => String(a.nombre).localeCompare(String(b.nombre))) }),
-          tiposPermitidos: ['PERMISO_MEDICO', 'CALAMIDAD'],
+            aviso: `<strong>Registro manual.</strong> Se aprobará al guardar, a nombre de ${esc(nombreCorto(opts.soloEmpleado.nombre))}, y queda constancia de que lo registraste tú. No espera la aprobación del jefe, a quien solo se le informa. En permiso médico y calamidad el colaborador tendrá 72 horas para entregar los documentos.`
+          } : { titulo: 'Registro manual de permiso', subtitulo: 'Lo ingresa un administrador o TTHH a nombre de un colaborador',
+            aviso: '<strong>Registro manual.</strong> Elige al colaborador: el permiso se aprueba al guardar y queda constancia de que lo registraste tú. No espera la aprobación del jefe, a quien solo se le informa.',
+            elegirEmpleado: empleados().sort((a, b) => String(a.nombre).localeCompare(String(b.nombre))) }),
+          tiposPermitidos: ['PERMISO_MEDICO', 'CALAMIDAD'], registroManual: true,
           creadoPor: { id: yo.id, nombre: yo.nombre, rol: st.tthh ? 'TTHH' : 'ADMIN' },
           onCreada: () => { st.filtro = 'TODAS'; st.tab = 'bandeja'; pintar(); }
         });
