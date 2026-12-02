@@ -1210,6 +1210,8 @@ window.guardarEdicionEmpleadoDirectorio = async function () {
     if (datos.evaluacion_rol && (datos.evaluacion_rol === 'EVALUADO' || datos.evaluacion_rol === 'EVALUADOR Y EVALUADO') && !datos.evaluador_id && datos.jefe_inmediato_id) {
       datos.evaluador_id = datos.jefe_inmediato_id;
     }
+    // Ingreso posterior a la primera marcación real: pedir confirmación (JS/supervisor/supervisor_auditoria.js)
+    if (datos.fecha_ingreso && typeof window.confirmarFechaIngreso === 'function' && !window.confirmarFechaIngreso(id, datos.fecha_ingreso)) return;
   }
 
   mostrarLoader(true);

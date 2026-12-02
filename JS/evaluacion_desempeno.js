@@ -2196,7 +2196,14 @@
         cambiar(el.dataset.id, 'evaluacion_rol', el.value);
         if (!rolEsEvaluado(el.value)) cambiar(el.dataset.id, 'evaluador_id', '');
       } else if (a === 'evaluador') cambiar(el.dataset.id, 'evaluador_id', el.value);
-      else if (a === 'ingreso') cambiar(el.dataset.id, 'fecha_ingreso', el.value);
+      else if (a === 'ingreso') {
+        // Ingreso posterior a la primera marcación real: pedir confirmación (solo existe en el panel)
+        if (typeof window.confirmarFechaIngreso === 'function' && !window.confirmarFechaIngreso(el.dataset.id, el.value)) {
+          el.value = valor(lista().find(e => String(e.id) === String(el.dataset.id)) || {}, 'fecha_ingreso');
+          return;
+        }
+        cambiar(el.dataset.id, 'fecha_ingreso', el.value);
+      }
       else if (a === 'unidad') { st.unidad = el.value; st.area = ''; }
       else if (a === 'area') st.area = el.value;
       else if (a === 'solosin') st.soloSin = el.checked;
