@@ -255,3 +255,8 @@ a.pm-btn { text-decoration: none; }
 .pm-aviso-manual { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin-bottom: 12px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; color: #1e3a8a; font-size: 12.5px; line-height: 1.5; }
 .pm-aviso-manual i { margin-top: 2px; }
 @media (max-width: 640px) { .pm-solo .pm-pacc { margin-left: 0; width: 100%; } .pm-solo .pm-pacc .pm-btn { flex: 1; justify-content: center; } }
+
+/* Tiempo de permisos mostrado con el último dato guardado mientras se recalcula */
+.pm-tiempo[data-actualizando="1"] .pm-tcab h3::after, .pm-app [data-actualizando="1"] .pm-tcab h3::after { content: "Actualizando…"; margin-left: 10px; padding: 2px 9px; border-radius: 999px; background: #eef2ff; color: #4338ca; font-size: 11px; font-weight: 700; vertical-align: middle; animation: pm-pulso 1.2s ease-in-out infinite; }
+@keyframes pm-pulso { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .pm-tiempo[data-actualizando="1"] .pm-tcab h3::after { animation: none; } }

@@ -512,6 +512,21 @@
   // Pinta el resumen en un contenedor; se puede volver a llamar para recalcular.
   // opts: { panel (tercera persona), cacheMs (reusar el último cálculo de ese colaborador), forzar }
   const _cacheResumen = {};
+  // Último cálculo guardado en este equipo (solo la app del colaborador): se muestra al instante mientras se recalcula.
+  // El cálculo real tarda 5–12 s (lee el saldo de vacaciones de la hoja). Solo vale si sigue en el mismo período de nómina
+  // y tiene menos de 3 días; se borra al cerrar sesión (localStorage.clear()).
+  const CLAVE_RESUMEN = id => 'pm_tiempo_v1_' + String(id);
+  function leerResumenGuardado(id) {
+    try {
+      const g = JSON.parse(localStorage.getItem(CLAVE_RESUMEN(id)) || 'null');
+      if (!g || !g.r || !g.en || Date.now() - g.en > 3 * 86400000) return null;
+      const r = g.r, hoy = hoyStr();
+      if (!r.bolsa || !r.bolsa.periodo || hoy < r.bolsa.periodo.inicio || hoy > r.bolsa.periodo.fin) return null;
+      r.calculado = new Date(r.calculado);
+      return isNaN(r.calculado.getTime()) ? null : r;
+    } catch (e) { return null; }
+  }
+  function guardarResumen(id, r) { try { localStorage.setItem(CLAVE_RESUMEN(id), JSON.stringify({ r, en: Date.now() })); } catch (e) { } }
   async function montarResumenTiempo(cont, empId, opts = {}) {
     if (!cont || !empId) return;
     const panel = !!opts.panel;
@@ -527,17 +542,24 @@
     const c = _cacheResumen[String(empId)];
     if (!opts.forzar && opts.cacheMs && c && Date.now() - c.en < opts.cacheMs) { cont.innerHTML = htmlResumenTiempo(c.r, opts); return; }
     const seq = (cont._pmSeq = (cont._pmSeq || 0) + 1);
+    let conGuardado = false;
+    if (!cont.innerHTML.trim()) {
+      const g = c ? c.r : (panel ? null : leerResumenGuardado(empId));
+      if (g) { cont.innerHTML = htmlResumenTiempo(g, opts); cont.dataset.actualizando = '1'; conGuardado = true; }
+    }
     if (!cont.innerHTML.trim()) cont.innerHTML = `<div class="pm-tcarga">${typeof tcEsq === 'function' ? tcEsq('tarjetas', 3) : '<i class="fas fa-spinner fa-spin"></i>'} <span class="pm-tcarga-txt">Calculando ${panel ? 'la' : 'tu'} bolsa, vacaciones y descuentos…</span></div>`;
     else cont.classList.add('pm-tactualiza');
     try {
       const r = await resumenTiempo(empId);
       _cacheResumen[String(empId)] = { r, en: Date.now() };
+      if (!panel) guardarResumen(empId, r);
       if (seq !== cont._pmSeq) return;
       cont.innerHTML = htmlResumenTiempo(r, opts);
     } catch (e) {
       if (seq !== cont._pmSeq) return;
+      if (conGuardado) { toast('No se pudo actualizar tu tiempo de permisos: se muestra el último dato guardado.', 'warning'); return; }
       cont.innerHTML = `<div class="pm-alerta"><i class="fas fa-exclamation-triangle"></i> No se pudo calcular ${panel ? 'el' : 'tu'} tiempo de permisos: ${esc(e.message || e)}. <button type="button" class="pm-btn pm-btn-sec pm-btn-chico" data-pm="tiempo">Reintentar</button></div>`;
-    } finally { cont.classList.remove('pm-tactualiza'); }
+    } finally { cont.classList.remove('pm-tactualiza'); delete cont.dataset.actualizando; }
   }
 
   // ---------------------------------------------------------------- solicitudes
