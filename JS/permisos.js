@@ -1149,7 +1149,7 @@
       if (s.eliminada_error) lineas.push(`<div class="pm-alerta"><i class="fas fa-exclamation-triangle"></i> Falta deshacer: ${esc(s.eliminada_error)}</div>`);
     }
     const acciones = opts.acciones ? opts.acciones(s) : '';
-    return `<article class="pm-tarjeta" data-id="${esc(s.id)}">
+    return `<article class="pm-tarjeta" data-id="${esc(s.id)}" data-estado="${esc(s.eliminada ? 'ELIMINADA' : s.estado)}"${s.estado === 'REGISTRADA' ? ` data-docs="${esc(s.docs_estado || 'PENDIENTE')}"` : ''}>
       <div class="pm-cab"><span class="pm-tipo ${T.color}"><i class="fas ${T.icono}"></i> ${esc(T.label)}</span>${chipEstado(s, opts.comoAprobador)}</div>
       ${lineas.join('')}
       ${bloqueDocs(s, opts.docs)}
@@ -1177,6 +1177,7 @@
           <button type="button" class="pm-cerrar" data-pm="cerrar" aria-label="Cerrar">&times;</button>
         </div>
         <div class="pm-dcuerpo">
+          ${opts.aviso ? `<div class="pm-aviso-manual"><i class="fas fa-pen-to-square"></i><span>${opts.aviso}</span></div>` : ''}
           ${opts.elegirEmpleado ? `<label class="pm-etq" for="pmEmp">Colaborador</label>
             <select id="pmEmp" class="pm-campo"><option value="">Selecciona…</option>${opts.elegirEmpleado.map(e => `<option value="${esc(e.id)}">${esc(nombreCorto(e.nombre))} · ${esc(e.id)}</option>`).join('')}</select>` : ''}
           <div class="pm-etq">Tipo</div>
@@ -1947,17 +1948,18 @@
     if (!cont || !opts || !opts.usuario) return;
     if (cont._pm) { if (opts.enlace) cont._pm.enlace(opts.enlace); return; }
     const yo = { id: String(opts.usuario.id || ''), nombre: opts.usuario.nombre || '' };
-    const st = { tab: 'bandeja', filtro: 'PEND', busca: '', lista: null, err: '', tthh: false, cfg: { tthh: [], vacacionesSoloDias: true }, enlace: opts.enlace || null, subs: [] };
+    const solo = opts.soloEmpleado ? String(opts.soloEmpleado.id) : '';   // Detalle de empleado: solo las solicitudes de esa persona
+    const st = { tab: 'bandeja', filtro: solo ? 'TODAS' : 'PEND', busca: '', lista: null, err: '', tthh: false, cfg: { tthh: [], vacacionesSoloDias: true }, enlace: opts.enlace || null, subs: [] };
     const empleados = () => (typeof window.todoElPersonal === 'function' ? window.todoElPersonal() : (window.empCache || [])).filter(activo);
-    cont.innerHTML = `<div class="pm-panel">
+    cont.innerHTML = `<div class="pm-panel${solo ? ' pm-solo' : ''}">
       <div class="pm-pcab">
-        <nav class="pm-tabs" role="tablist">
+        ${solo ? `<div class="pm-solo-cab"><span class="pm-solo-ico"><i class="fas fa-inbox"></i></span><div><h3>Solicitudes de permiso</h3><p>Permisos, calamidades y vacaciones de ${esc(nombreCorto(opts.soloEmpleado.nombre))}</p></div></div>` : `<nav class="pm-tabs" role="tablist">
           <button type="button" role="tab" data-tab="bandeja" aria-selected="true">Solicitudes</button>
           <button type="button" role="tab" data-tab="tthh" aria-selected="false">Configuración</button>
-        </nav>
+        </nav>`}
         <div class="pm-pacc">
           <a class="pm-btn pm-btn-guia" href="./guias/permisos/guia-permisos.html#panel" target="_blank" rel="noopener" title="Abre la guía en otra pestaña"><i class="fas fa-book-open"></i> Guía paso a paso</a>
-          <button type="button" class="pm-btn pm-btn-sec" data-pm="a-nombre"><i class="fas fa-user-plus"></i> Pedir médico o calamidad</button>
+          <button type="button" class="pm-btn pm-btn-sec" data-pm="a-nombre"${solo ? ' title="Un administrador registra un permiso médico o una calamidad a nombre de este colaborador"' : ''}>${solo ? '<i class="fas fa-pen-to-square"></i> Registro manual' : '<i class="fas fa-user-plus"></i> Pedir médico o calamidad'}</button>
         </div>
       </div>
       <div class="pm-cuerpo"></div></div>`;
@@ -1966,9 +1968,60 @@
     // En lugar del jefe solo responde un administrador; TTHH no las ve hasta que el jefe las apruebe
     const puedeResponder = s => PENDIENTES.includes(s.estado) && String(s.empleadoId) !== yo.id &&
       (opts.admin || (st.tthh && s.estado === 'PENDIENTE_TTHH') || (s.estado === 'PENDIENTE_JEFE' && String(s.aprobador_id) === yo.id));
-    const visibles = () => (st.lista || []).filter(s => !s.eliminada).filter(s => opts.admin || !st.tthh || visibleTTHH(s) || String(s.aprobador_id) === yo.id);
+    const visibles = () => (st.lista || []).filter(s => !s.eliminada).filter(s => !solo || String(s.empleadoId) === solo).filter(s => opts.admin || !st.tthh || visibleTTHH(s) || String(s.aprobador_id) === yo.id);
 
-    const eliminadas = () => opts.admin ? (st.lista || []).filter(s => s.eliminada) : [];
+    const eliminadas = () => opts.admin ? (st.lista || []).filter(s => s.eliminada).filter(s => !solo || String(s.empleadoId) === solo) : [];
+    // Tareas por realizar de esta persona: qué falta y quién debe actuar (solo en el Detalle de empleado)
+    function resumenHtml() {
+      if (!st.lista) return '';
+      const l = visibles();
+      const de = s => s.estado === 'REGISTRADA' ? (s.docs_estado || 'PENDIENTE') : '';
+      const porResolver = l.filter(s => PENDIENTES.includes(s.estado)).length;
+      const aprobadas = l.filter(s => ['APROBADA', 'REGISTRADA'].includes(s.estado)).length;
+      const noAprobadas = l.filter(s => ['RECHAZADA', 'CADUCADA'].includes(s.estado)).length;
+      const canceladas = l.filter(s => s.estado === 'CANCELADA').length;
+      const docs = l.filter(s => ['PENDIENTE', 'RECHAZADO', 'ENTREGADO', 'VENCIDO'].includes(de(s))).length;
+      const t = typeof opts.tiempos === 'function' ? (opts.tiempos() || {}) : {};
+      const f = (clase, icono, n, etq, filtro) => `<button type="button" class="pm-ficha pm-ficha-${clase}"${filtro ? ` data-filtro="${filtro}"` : ' tabindex="-1"'}><span class="pm-ficha-ico"><i class="fas ${icono}"></i></span><span class="pm-ficha-n">${n}</span><span class="pm-ficha-t">${etq}</span></button>`;
+      return `<div class="pm-fichas" role="group" aria-label="Resumen de solicitudes">
+        ${f('pend', 'fa-hourglass-half', porResolver, 'Por resolver', 'PEND')}
+        ${f('ok', 'fa-circle-check', aprobadas, 'Aprobadas', 'TODAS')}
+        ${f('no', 'fa-circle-xmark', noAprobadas + canceladas, 'No aprobadas o canceladas', 'TODAS')}
+        ${f('docs', 'fa-file-lines', docs, 'Con documentos', 'DOCS')}
+        ${t.personal !== undefined ? f('tiempo', 'fa-user-clock', esc(t.personal), 'Permiso personal del período') : ''}
+        ${t.medico !== undefined ? f('medico', 'fa-notes-medical', esc(t.medico), 'Permiso médico del período') : ''}
+      </div>`;
+    }
+    function tareasHtml() {
+      if (!st.lista) return '';
+      const l = visibles();
+      const de = s => s.estado === 'REGISTRADA' ? (s.docs_estado || 'PENDIENTE') : '';
+      const jefe = l.filter(s => s.estado === 'PENDIENTE_JEFE');
+      const tthh = l.filter(s => s.estado === 'PENDIENTE_TTHH');
+      const faltan = l.filter(s => ['PENDIENTE', 'RECHAZADO'].includes(de(s)));
+      const validar = l.filter(s => de(s) === 'ENTREGADO');
+      const vencidos = l.filter(s => de(s) === 'VENCIDO');
+      const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
+      const primera = (lst, f) => lst.map(f).filter(Boolean).sort()[0];
+      const t = [];
+      if (jefe.length) t.push({ c: 'pend', i: 'fa-user-clock', f: 'PEND', toca: jefe.some(puedeResponder),
+        t: n(jefe.length, 'solicitud espera la aprobación del jefe', 'solicitudes esperan la aprobación del jefe'),
+        d: `${nombreCorto(jefe[0].aprobador_nombre) || 'Su jefe'} debe responder · plazo ${horaIso(caducaEn(jefe[0]).toISOString())}` });
+      if (tthh.length) t.push({ c: 'tthh', i: 'fa-users', f: 'PEND', toca: tthh.some(puedeResponder),
+        t: n(tthh.length, 'solicitud espera a TTHH', 'solicitudes esperan a TTHH'), d: 'TTHH debe aprobarla o rechazarla.' });
+      if (faltan.length) t.push({ c: 'docs', i: 'fa-file-circle-exclamation', f: 'DOCS', toca: false,
+        t: n(faltan.length, 'permiso con documentos por entregar', 'permisos con documentos por entregar'),
+        d: `El colaborador debe subirlos antes del ${horaIso(primera(faltan, s => s.docs_vence))}; sin ellos TTHH puede descontarlo del rol.` });
+      if (validar.length) t.push({ c: 'tthh', i: 'fa-file-circle-check', f: 'VALIDAR', toca: puedeResolver(),
+        t: n(validar.length, 'documento por validar', 'documentos por validar'), d: 'TTHH debe validar o rechazar lo que entregó.' });
+      if (vencidos.length) t.push({ c: 'venc', i: 'fa-hourglass-end', f: 'VENCIDOS', toca: puedeResolver(),
+        t: n(vencidos.length, 'plazo de documentos vencido', 'plazos de documentos vencidos'), d: 'TTHH decide: dar prórroga o confirmar el descuento al rol.' });
+      if (!t.length) return '<div class="pm-tareas pm-tareas-ok"><i class="fas fa-circle-check"></i><span><strong>Sin tareas por realizar</strong> Todo lo de esta persona está al día.</span></div>';
+      return `<section class="pm-tareas" aria-label="Tareas por realizar"><h4><i class="fas fa-bell"></i> Tareas por realizar <span class="pm-tareas-n">${t.length}</span></h4><ul>${t.map(x => `<li class="pm-tarea pm-tarea-${x.c}">
+        <span class="pm-tarea-ico"><i class="fas ${x.i}"></i></span>
+        <div class="pm-tarea-txt"><strong>${esc(x.t)}</strong>${x.toca ? ' <span class="pm-tarea-toca">Te toca</span>' : ''}<span>${esc(x.d)}</span></div>
+        <button type="button" class="pm-btn pm-btn-sec pm-btn-chico" data-filtro="${x.f}">Ver</button></li>`).join('')}</ul></section>`;
+    }
     function filtrar() {
       const q = st.busca.trim().toLowerCase();
       return (st.filtro === 'ELIM' ? eliminadas() : visibles()).filter(s => {
@@ -2000,7 +2053,7 @@
           <button type="button" data-filtro="TODAS" aria-pressed="${st.filtro === 'TODAS'}">Todas</button>
           ${opts.admin ? `<button type="button" data-filtro="ELIM" aria-pressed="${st.filtro === 'ELIM'}">Eliminadas (${eliminadas().length})</button>` : ''}
         </div>
-        <input type="search" class="pm-campo pm-buscar" id="pmBuscar" placeholder="Buscar por nombre, ID, área o motivo" value="${esc(st.busca)}" aria-label="Buscar">
+        ${solo ? '' : `<input type="search" class="pm-campo pm-buscar" id="pmBuscar" placeholder="Buscar por nombre, ID, área o motivo" value="${esc(st.busca)}" aria-label="Buscar">`}
       </div>`;
       let html;
       if (st.err) html = `<div class="pm-vacio">${esc(st.err)}</div>`;
@@ -2008,14 +2061,14 @@
       else {
         const l = filtrar();
         html = l.length ? `<div class="pm-grid">${l.slice(0, 200).map(s => tarjeta(s, {
-          conNombre: true, comoAprobador: true, yoId: yo.id, docs: { yoId: yo.id, revisar: puedeResolver() },
+          conNombre: !solo, comoAprobador: true, yoId: yo.id, docs: { yoId: yo.id, revisar: puedeResolver() },
           acciones: x => (opts.admin && !x.eliminada ? `<button type="button" class="pm-btn pm-btn-sec pm-btn-chico pm-btn-eliminar" data-eliminar="${esc(x.id)}"><i class="fas fa-trash"></i> Eliminar</button>` : '') +
             (opts.admin && x.eliminada && x.eliminada_error ? `<button type="button" class="pm-btn pm-btn-pri pm-btn-chico" data-reintentar="${esc(x.id)}"><i class="fas fa-redo"></i> Reintentar</button>` : '') +
             (puedeResponder(x) ? `<button type="button" class="pm-btn pm-btn-rojo pm-btn-chico" data-resolver="RECHAZAR" data-id="${esc(x.id)}"><i class="fas fa-times"></i> No aprobar</button>
                <button type="button" class="pm-btn pm-btn-verde pm-btn-chico" data-resolver="APROBAR" data-id="${esc(x.id)}"><i class="fas fa-check"></i> Aprobar${x.estado === 'PENDIENTE_JEFE' && String(x.aprobador_id) !== yo.id ? ' (en lugar del jefe)' : ''}</button>` : '')
         })).join('')}</div>` : `<div class="pm-vacio"><i class="fas fa-inbox"></i><strong>${st.filtro === 'PEND' ? 'No hay solicitudes pendientes' : 'Sin resultados'}</strong></div>`;
       }
-      cuerpo.innerHTML = avisoTthh + (puedeResolver() ? '' : '<div class="pm-sub pm-nota">Los jefes aprueban desde la app. En lugar del jefe solo puede responder un administrador.</div>') + filtros + html;
+      cuerpo.innerHTML = avisoTthh + (solo ? resumenHtml() + tareasHtml() : (puedeResolver() ? '' : '<div class="pm-sub pm-nota">Los jefes aprueban desde la app. En lugar del jefe solo puede responder un administrador.</div>')) + filtros + html;
       const b = cuerpo.querySelector('#pmBuscar');
       if (b) b.addEventListener('input', () => { st.busca = b.value; const pos = b.selectionStart; pintar(); const nb = cuerpo.querySelector('#pmBuscar'); nb.focus(); nb.setSelectionRange(pos, pos); });
       if (st.enlace && st.enlace.id) {
@@ -2095,7 +2148,11 @@
       }
       if (t.closest('[data-pm="a-nombre"]')) {
         abrirFormulario({
-          elegirEmpleado: empleados().sort((a, b) => String(a.nombre).localeCompare(String(b.nombre))),
+          ...(solo ? {
+            emp: opts.soloEmpleado, titulo: 'Registro manual de permiso',
+            subtitulo: `A nombre de ${nombreCorto(opts.soloEmpleado.nombre)} · lo ingresa un administrador`,
+            aviso: `<strong>Registro manual.</strong> Estás ingresando este permiso a nombre de ${esc(nombreCorto(opts.soloEmpleado.nombre))}. Queda constancia de que lo registraste tú y sigue el mismo proceso: lo aprueba su jefe (o TTHH si no tiene jefe) y luego se entregan los documentos.`
+          } : { elegirEmpleado: empleados().sort((a, b) => String(a.nombre).localeCompare(String(b.nombre))) }),
           tiposPermitidos: ['PERMISO_MEDICO', 'CALAMIDAD'],
           creadoPor: { id: yo.id, nombre: yo.nombre, rol: st.tthh ? 'TTHH' : 'ADMIN' },
           onCreada: () => { st.filtro = 'TODAS'; st.tab = 'bandeja'; pintar(); }
@@ -2120,14 +2177,15 @@
       st.tthh = st.cfg.tthh.some(x => x.id === yo.id);
       pintar();
     })();
-    st.subs.push(escuchar(db().collection(COL), (l, err) => {
+    st.subs.push(escuchar(solo ? db().collection(COL).where('empleadoId', '==', solo) : db().collection(COL), (l, err) => {
       if (err) st.err = 'No se pudieron cargar las solicitudes.'; else { st.err = ''; st.lista = l; }
-      if (typeof opts.onPendientes === 'function' && st.lista) opts.onPendientes(visibles().filter(s => PENDIENTES.includes(s.estado)).length);
+      if (typeof opts.onPendientes === 'function' && st.lista && !solo) opts.onPendientes(visibles().filter(s => PENDIENTES.includes(s.estado)).length);
       if (st.tab === 'bandeja') pintar();
     }));
     pintar();
     cont._pm = {
       enlace(e) { st.enlace = e; st.tab = 'bandeja'; pintar(); },
+      repintar() { pintar(); },
       destruir() { st.subs.forEach(u => { try { u(); } catch (e) { } }); cont._pm = null; }
     };
   }

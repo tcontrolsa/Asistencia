@@ -6600,13 +6600,19 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
 
     // Fila de totales para el tfoot
     const mA = v => v > 0 ? `<strong>${minutosAHHMMSS(v)}</strong>` : '—';
+    const totAlmuerzos = calcularAlmuerzosPeriodo(e, R_INI, R_FIN);   // días con almuerzo en planta (Sí) y fuera (No)
     const tfootRow = `<tr style="background:var(--g50); border-top:2px solid var(--g300); font-weight:700; font-size:11px;">
         <td style="padding:6px 8px; font-weight:800; color:#1e293b;">TOTALES</td>
         <td style="text-align:center; color:#94a3b8;">—</td>
         <td style="text-align:center; color:#475569; font-weight:800; padding:6px 8px;" title="Total de receso y almuerzo descontado en el período">${mA(totDescanso)}</td>
         <td style="text-align:center; color:#94a3b8;">—</td>
         <td style="text-align:center; color:#15803d; font-weight:800; padding:6px 8px;">${mA(totHoras)}</td>
-        <td style="text-align:center; color:#94a3b8;">—</td>
+        <td style="text-align:center; padding:6px 8px;" title="Días que almorzó en planta (Sí) y fuera (No) en el período">
+          <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:5px; font-size:10.5px;">
+            <span style="background:#dcfce7; color:#166534; padding:2px 7px; border-radius:5px; border:1px solid #bbf7d0;">Sí: <strong>${totAlmuerzos.almPlanta}</strong></span>
+            <span style="background:#f1f5f9; color:#475569; padding:2px 7px; border-radius:5px; border:1px solid #e2e8f0;">No: <strong>${totAlmuerzos.almFuera}</strong></span>
+          </div>
+        </td>
         <td style="text-align:center; padding:6px 8px;">
           <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:5px; font-size:10px;">
             ${totAtrasos > 0 ? `<span style="background:#fee2e2; color:#b91c1c; padding:2px 6px; border-radius:5px; border:1px solid #fca5a5;" title="Total Atrasos">Atrasos: <strong>${minutosAHHMMSS(totAtrasos)}</strong></span>` : ''}
@@ -6660,8 +6666,8 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
     if (elPunt) elPunt.style.color = puntualidadColor;
     ponerTarjeta('kpiDetPromEnt', minsToHHMM(pE));
     ponerTarjeta('kpiDetPromSal', minsToHHMM(pS));
-    ponerTarjeta('kpiDetTP', minutosAHHMMSS(totTP));
-    ponerTarjeta('kpiDetTM', minutosAHHMMSS(totTM));
+    // Las fichas del panel de permisos usan estos totales: se repintan al recalcular
+    try { if (window._detPermisosCont && window._detPermisosCont._pm && window._detPermisosCont._pm.repintar) window._detPermisosCont._pm.repintar(); } catch (eRp) { }
     ponerTarjeta('kpiDetAlmP', `${almP}d`);
     ponerTarjeta('kpiDetAlmF', `${almF}d`);
     const chipPunt = document.getElementById('detChipPuntual');
@@ -6912,38 +6918,13 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
 
       <section class="det-sec" data-dsec="permisos" hidden>
       <div class="det-body">
-        <div class="kpi-grid-detail det-kpi1">
-        <div class="kpi-metric-card kpi-card-purple">
-          <div class="kpi-header-row">
-            <span class="kpi-header-title">
-              <i class="fas fa-hand-holding-heart" style="color:#8b5cf6; font-size:12px;"></i> Permisos y Almuerzos
-            </span>
-            <span class="emp-chip" style="background:#faf5ff; color:#7e22ce; font-size:10px; padding:1px 6px;">Beneficios</span>
-          </div>
-          <div class="kpi-card-stats-grid">
-            <div class="kpi-stat-item">
-              <span class="kpi-stat-label">T. Personal</span>
-              <div class="kpi-stat-val-sub" id="kpiDetTP" style="color:#6366f1;">${minutosAHHMMSS(totTP)}</div>
-            </div>
-            <div class="kpi-stat-item">
-              <span class="kpi-stat-label">T. Médico</span>
-              <div class="kpi-stat-val-sub" id="kpiDetTM" style="color:#0d9488;">${minutosAHHMMSS(totTM)}</div>
-            </div>
-            <div class="kpi-stat-item">
-              <span class="kpi-stat-label">Alm. Planta</span>
-              <div class="kpi-stat-val-sub" id="kpiDetAlmP" style="color:#8b5cf6;">${almP}d</div>
-            </div>
-            <div class="kpi-stat-item">
-              <span class="kpi-stat-label">Alm. Fuera</span>
-              <div class="kpi-stat-val-sub" id="kpiDetAlmF" style="color:#64748b;">${almF}d</div>
-            </div>
-          </div>
-        </div>
+        <div id="detPermisosSolicitudes" class="det-permisos-sol"><div class="vac-cargando"><div class="spinner-border text-primary" role="status" style="width:16px; height:16px; border-width:2px;"></div><span>Cargando solicitudes…</span></div></div>
 
-        </div>
-<!-- TIEMPO DE PERMISOS (bolsa de 4 h, horas a vacaciones, descuento al rol · JS/permisos.js) -->
+        <h4 class="det-sub"><i class="fas fa-clock"></i> Tiempo y bolsa</h4>
+        <!-- TIEMPO DE PERMISOS (bolsa de 4 h, horas a vacaciones, descuento al rol · JS/permisos.js) -->
         <section id="pmTiempoDetalle" class="pm-panel pm-tiempo" aria-live="polite" style="margin:0 0 12px;"></section>
 
+        <h4 class="det-sub"><i class="fas fa-scale-balanced"></i> Descuentos</h4>
               ${ESTILOS_DESCONTAR}
         <div id="contenedorDescontarDetalle">${initialTable.cuadroDescontar}</div>
 
@@ -7013,6 +6994,21 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
   // otra persona abre en «Resumen»; si viene a regularizar una fecha, en «Asistencia»
   if (window._detTabEmpId !== String(id)) { window._detTabEmpId = String(id); window.detTabActual = 'asistencia'; }
   detSeleccionarTab(window.fechaEnfocarDetalleActual ? 'asistencia' : (window.detTabActual || 'asistencia'), true);
+
+  // Solicitudes de permiso de esta persona (mismo listado y acciones del módulo Permisos, solo de ella)
+  try { if (window._detPermisosCont && window._detPermisosCont._pm) window._detPermisosCont._pm.destruir(); } catch (ePm) { }
+  const contSolPm = $('detPermisosSolicitudes');
+  window._detPermisosCont = contSolPm;
+  if (contSolPm && window.Permisos && typeof window.Permisos.montarPanel === 'function') {
+    contSolPm.innerHTML = '';
+    const yoPm = (empCache || []).find(x => String(x.id) === String(sessionData.id)) || {};
+    window.Permisos.montarPanel(contSolPm, {
+      usuario: { id: String(sessionData.id || ''), nombre: sessionData.nombre || yoPm.nombre || (String(sessionData.id) === '1058' ? 'Admin Master' : '') },
+      admin: tienePermisoAdmin(),
+      soloEmpleado: e,
+      tiempos: () => ({ personal: minutosAHHMMSS(totTP), medico: minutosAHHMMSS(totTM) })
+    });
+  }
 
   // Tiempo de permisos del período actual (mismo resumen que ve el colaborador en la app; se reusa 2 min)
   if (window.Permisos && typeof window.Permisos.montarResumenTiempo === 'function') {
