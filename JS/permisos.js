@@ -443,7 +443,7 @@
         periodo: pv, aprobadasMin: vacAprobadasMin, porAprobarMin: vacPorAprobarMin,
         diasPorHoras: Math.floor(vacAprobadasMin / MIN_DIA) - Math.floor(vacAntesMin / MIN_DIA),
         haciaSiguiente: vacAprobadasMin % MIN_DIA, arrastre: vacAntesMin % MIN_DIA,
-        saldoDias: vac ? vac.disponible : null, comprometidos: vac ? vac.comprometidos : 0, diasSinSaldo
+        saldoDias: vac ? vac.restantes : null, comprometidos: vac ? vac.comprometidos : 0, diasSinSaldo
       },
       rol: { periodo: per, ocurrido: rolOcurrido, programado: rolProgramado, aVacaciones: aVacJornada, porCalcular }
     };
@@ -474,16 +474,18 @@
           ${V.arrastre ? `<li><span>Horas que vienen del año anterior</span><strong>${durTxt(V.arrastre)}</strong></li>` : ''}
           <li><span>Días descontados por horas este año (permisos, atrasos y faltantes)</span><strong>${V.diasPorHoras}</strong></li>
           ${conPend >= MIN_DIA ? `<li class="pm-tavisa"><span>Si se aprueba lo pendiente, se descuenta</span><strong>${Math.floor(conPend / MIN_DIA)} día${Math.floor(conPend / MIN_DIA) === 1 ? '' : 's'} más</strong></li>` : ''}
-          <li><span>Saldo de vacaciones disponible</span><strong>${V.saldoDias === null ? '—' : `${Math.floor(V.saldoDias)} día${Math.floor(V.saldoDias) === 1 ? '' : 's'}`}</strong></li>
+          <li><span>Saldo de vacaciones (los días se descuentan cuando llega la fecha)</span><strong>${V.saldoDias === null ? '—' : `${Math.floor(V.saldoDias)} día${Math.floor(V.saldoDias) === 1 ? '' : 's'}`}</strong></li>
+          ${V.comprometidos ? `<li><span>Días pedidos o aprobados por venir (aún no descontados)</span><strong>${V.comprometidos} día${V.comprometidos === 1 ? '' : 's'}</strong></li>` : ''}
           ${V.diasSinSaldo ? `<li class="pm-tavisa"><span>Vacaciones pedidas sin saldo (van al rol)</span><strong>${V.diasSinSaldo} día${V.diasSinSaldo === 1 ? '' : 's'}</strong></li>` : ''}
         </ul>
         <div class="pm-sub">Año de vacaciones ${fechaCorta(V.periodo.inicio)} – ${fechaCorta(V.periodo.fin)}. Cada 8 h que no cubre la bolsa (permisos y, desde el 26/11/2026, atrasos y faltantes) descuentan 1 día; lo que al 30/11 no llegue a 8 h pasa al año siguiente.</div>`;
     // Vista del colaborador (2026-11-12): solo días completos; las horas acumuladas hacia el próximo día las ve el panel
     const diasPend = Math.floor(conPend / MIN_DIA);
     const saldoEntero = V.saldoDias === null ? null : Math.max(0, Math.floor(V.saldoDias));
-    const vacacionesColab = `<div class="pm-tnum">${saldoEntero === null ? '—' : `${saldoEntero} día${saldoEntero === 1 ? '' : 's'}`} <small>disponibles</small></div>
+    const vacacionesColab = `<div class="pm-tnum">${saldoEntero === null ? '—' : `${saldoEntero} día${saldoEntero === 1 ? '' : 's'}`} <small>de saldo; se descuentan cuando llega la fecha</small></div>
         <ul class="pm-tlista">
           <li><span>Días descontados por permisos, atrasos y faltantes este año</span><strong>${V.diasPorHoras}</strong></li>
+          ${V.comprometidos ? `<li><span>Días pedidos o aprobados por venir (aún no descontados)</span><strong>${V.comprometidos} día${V.comprometidos === 1 ? '' : 's'}</strong></li>` : ''}
           ${diasPend ? `<li class="pm-tavisa"><span>Si se aprueba lo pendiente, se descuenta</span><strong>${diasPend} día${diasPend === 1 ? '' : 's'} más</strong></li>` : ''}
           ${V.diasSinSaldo ? `<li class="pm-tavisa"><span>Vacaciones pedidas sin saldo (van al rol)</span><strong>${V.diasSinSaldo} día${V.diasSinSaldo === 1 ? '' : 's'}</strong></li>` : ''}
         </ul>
@@ -1344,9 +1346,12 @@
         if (st.saldo === 'cargando') partes.push('<div class="pm-sub"><i class="fas fa-spinner fa-spin"></i> Consultando saldo de vacaciones…</div>');
         else if (st.saldo === null) partes.push('<div class="pm-sub">No se pudo consultar el saldo de vacaciones; TTHH lo revisará.</div>');
         else {
+          // El saldo que se muestra es el de la hoja (solo cuenta los días que ya llegaron); lo ya pedido para fechas futuras
+          // no se descuenta todavía, pero sí se tiene en cuenta para no dejar pedir más de lo que hay.
           const disp = Math.max(0, Math.floor(st.saldo.disponible));
+          const saldoHoja = Math.floor(st.saldo.restantes);
           sinSaldo = Math.max(0, fechas.length - disp);
-          partes.push(`<div><i class="fas fa-wallet"></i> Saldo disponible: <strong>${disp} día${disp === 1 ? '' : 's'}</strong>${st.saldo.comprometidos ? ` <span class="pm-sub">(${st.saldo.comprometidos} ya pedidos para fechas futuras)</span>` : ''}</div>`);
+          partes.push(`<div><i class="fas fa-wallet"></i> Saldo de vacaciones: <strong>${saldoHoja} día${saldoHoja === 1 ? '' : 's'}</strong>${st.saldo.comprometidos ? ` <span class="pm-sub">(${st.saldo.comprometidos} ya pedidos para fechas futuras, aún no descontados; puedes pedir hasta ${disp} más)</span>` : ''}</div>`);
         }
       }
       // Permiso personal (fase 2): bolsa de 4 h del período; lo que no cabe va a vacaciones y, sin vacaciones, al rol
