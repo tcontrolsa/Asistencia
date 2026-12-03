@@ -175,7 +175,21 @@ window.obtenerEstadoEmpleadoEnFecha = function (emp, fechaStr) {
   const dow = dObj.getDay(); // 0=Dom, 6=Sab
   const esFinSemanaOFeriado = (dow === 0 || dow === 6 || (typeof esFeriadoODomingo === 'function' && esFeriadoODomingo(fechaStr)));
 
-  // 1. TRABAJO DE CAMPO
+  // 1. TRABAJO DE CAMPO (con cliente_visita: visita comercial)
+  const clienteVisita = String((regs.find(r => r.cliente_visita && r.tipo === 'ENTRADA') || {}).cliente_visita || '').trim();
+  if (clienteVisita && modoStr.includes('CAMPO')) {
+    return {
+      codigo: 'CAMPO',
+      label: 'Visita comercial',
+      sub: clienteVisita,
+      icono: 'fas fa-briefcase',
+      color: '#c2410c',
+      bg: '#fff7ed',
+      border: '#fed7aa',
+      alm: (rEntrada?.almuerzo || emp.almuerzoHoy || ''),
+      detalle: `Visita comercial: ${clienteVisita}${rEntrada?.hora ? ' · Entrada: ' + rEntrada.hora.slice(0, 5) : ''}`
+    };
+  }
   if (modoStr.includes('CAMPO') || razonStr.includes('CAMPO') || razonStr.includes('TRABAJO_DE_CAMPO')) {
     return {
       codigo: 'CAMPO',

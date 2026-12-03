@@ -1049,7 +1049,7 @@ window.FirebaseBackend = {
                 razon_entrada_tardia: data.razon_entrada_tardia || '',
                 quien_justifica_entrada: data.quien_justifica_entrada || '',
                 tipo_salida: data.tipo_salida || '',
-                razon_permiso: data.razon_permiso || '',
+                razon_permiso: data.razon_permiso || '', cliente_visita: data.cliente_visita || '',
                 estado: data.estado || '',
                 estado_timestamp: data.estado_timestamp ? (data.estado_timestamp.toDate ? data.estado_timestamp.toDate().getTime() : new Date(data.estado_timestamp).getTime()) : null,
                 permiso_personal_mins: data.permiso_personal_mins || 0,
@@ -1125,7 +1125,7 @@ window.FirebaseBackend = {
                     razon_entrada_tardia: data.razonEntradaTardia || data.razon_entrada_tardia || '',
                     quien_justifica_entrada: data.quienJustificaEntrada || data.quien_justifica_entrada || '',
                     tipo_salida: data.tipoSalida || data.tipo_salida || '',
-                    razon_permiso: data.razonPermiso || data.razon_permiso || '',
+                    razon_permiso: data.razonPermiso || data.razon_permiso || '', cliente_visita: data.cliente_visita || '',
                     permiso_personal_mins: data.permiso_personal_mins || 0,
                     permiso_medico_mins: data.permiso_medico_mins || 0,
                     tiempo_justificado_mins: data.tiempo_justificado_mins || 0
@@ -1214,6 +1214,11 @@ window.FirebaseBackend = {
         const pideCampo = String(data.modo || '').toUpperCase() === 'CAMPO' || String(data.tipo || '').toUpperCase() === 'TRABAJO_DE_CAMPO';
         if (data.origen_app === 'COLABORADOR' && pideCampo && !campoAutorizado) {
             return { error: "No tienes un permiso de campo vigente. Se activa al asignarte a un proyecto de campo; consulta con Talento Humano." };
+        }
+        // Visita comercial: la ENTRADA en campo debe indicar el cliente que visita
+        if (data.origen_app === 'COLABORADOR' && campoAutorizado && this._visitaComercial(infoEmpleado) && String(data.modo || '').toUpperCase() === 'CAMPO'
+            && String(data.tipo || '').toUpperCase() === 'ENTRADA' && String(data.cliente_visita || '').trim().length < 3) {
+            return { error: 'Indica el cliente que visitas para registrar tu entrada.' };
         }
         // TELETRABAJO: personal administrativo habilitado que aceptó el aviso de datos (LOPDP).
         // La ubicación se guarda redondeada (~100 m): basta para saber que no estaba en la empresa.
@@ -1443,6 +1448,8 @@ window.FirebaseBackend = {
         // Precisión del GPS y distancia a la empresa al registrar desde la app (auditoría de "fuera de área")
         if (data.precision_gps !== undefined && data.precision_gps !== null && data.precision_gps !== '' && !isNaN(Number(data.precision_gps))) nuevoRegistro.precision_gps = Math.round(Number(data.precision_gps));
         if (data.distancia_m !== undefined && data.distancia_m !== null && data.distancia_m !== '' && !isNaN(Number(data.distancia_m))) nuevoRegistro.distancia_m = Math.round(Number(data.distancia_m));
+        // Visita comercial: cliente que visita al registrar la entrada
+        if (data.cliente_visita) nuevoRegistro.cliente_visita = String(data.cliente_visita).replace(/\s+/g, ' ').trim().slice(0, 80);
         if (data.justificado) nuevoRegistro.justificado = data.justificado;
         if (data.quien_justifica) nuevoRegistro.quien_justifica = data.quien_justifica;
         if (data.observacion) nuevoRegistro.observacion = data.observacion;
@@ -3943,7 +3950,7 @@ window.FirebaseBackend = {
                     razon_entrada_tardia: reg.razon_entrada_tardia || reg.razonEntradaTardia || '',
                     quien_justifica_entrada: reg.quien_justifica_entrada || reg.quienJustificaEntrada || '',
                     tipo_salida: reg.tipo_salida || reg.tipoSalida || '',
-                    razon_permiso: reg.razon_permiso || reg.razonPermiso || '',
+                    razon_permiso: reg.razon_permiso || reg.razonPermiso || '', cliente_visita: reg.cliente_visita || '',
                     horasExtra: reg.horasExtra || '',
                     autoriza: reg.autoriza || '',
                     justificado: reg.justificado || '',

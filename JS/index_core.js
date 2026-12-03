@@ -985,6 +985,55 @@ function esVisitaComercial() {
     return typeof empleado !== 'undefined' && !!empleado && empleado.visitaComercial === true;
 }
 
+// Visita comercial: al marcar ENTRADA se pide el cliente que visita (obligatorio, texto libre). Se sugieren los últimos
+// clientes usados en este teléfono para no volver a escribirlos.
+function clavesClientesVisita() { return 'tcontrol_clientes_vc_' + (empleado ? empleado.id : ''); }
+function ultimosClientesVisita() {
+    try { const l = JSON.parse(localStorage.getItem(clavesClientesVisita()) || '[]'); return Array.isArray(l) ? l.filter(x => typeof x === 'string').slice(0, 6) : []; } catch (e) { return []; }
+}
+function recordarClienteVisita(nombre) {
+    try {
+        const k = nombre.toLowerCase();
+        const l = [nombre].concat(ultimosClientesVisita().filter(x => x.toLowerCase() !== k)).slice(0, 6);
+        localStorage.setItem(clavesClientesVisita(), JSON.stringify(l));
+    } catch (e) { }
+}
+function pedirClienteVisita(alAceptar) {
+    document.getElementById('modalClienteVisita')?.remove();
+    const m = document.createElement('div');
+    m.id = 'modalClienteVisita';
+    m.style.cssText = 'position: fixed; inset: 0; z-index: 99999; background: rgba(15,23,42,.7); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 16px;';
+    const sug = ultimosClientesVisita();
+    m.innerHTML = `<div style="background: #fff; border-radius: 20px; max-width: 420px; width: 100%; box-shadow: 0 20px 40px rgba(0,0,0,.3); overflow: hidden;">
+        <div style="background: linear-gradient(135deg,#b45309,#f59e0b); color: #fff; padding: 16px 20px;">
+            <div style="font-size: 16px; font-weight: 800;"><i class="fas fa-briefcase"></i> Visita comercial</div>
+            <div style="font-size: 12px; opacity: .95;">Antes de registrar tu entrada</div></div>
+        <div style="padding: 16px 20px;">
+            <label for="cvInput" style="display: block; font-size: 13px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">¿A qué cliente visitas?</label>
+            <input id="cvInput" type="text" maxlength="80" autocomplete="off" placeholder="Nombre del cliente o empresa" style="width: 100%; padding: 12px; border-radius: 12px; border: 1.5px solid #cbd5e1; font-size: 15px;">
+            ${sug.length ? `<div style="margin-top: 10px; font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase;">Usados antes</div>
+                <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px;">${sug.map((x, i) => `<button type="button" data-cv="${i}" style="border: 1.5px solid #fcd34d; background: #fffbeb; color: #92400e; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700;">${escapeHtml(x)}</button>`).join('')}</div>` : ''}
+            <div id="cvError" style="display: none; color: #b91c1c; font-size: 12px; font-weight: 700; margin-top: 8px;"></div>
+            <button type="button" id="cvOk" style="width: 100%; margin-top: 14px; padding: 13px; border-radius: 12px; border: none; background: #b45309; color: #fff; font-weight: 800; font-size: 14px;">Registrar entrada</button>
+            <button type="button" id="cvCancelar" style="width: 100%; margin-top: 8px; padding: 10px; border-radius: 12px; border: 1.5px solid #cbd5e1; background: #fff; color: #334155; font-weight: 700;">Cancelar</button>
+        </div></div>`;
+    document.body.appendChild(m);
+    const inp = m.querySelector('#cvInput');
+    const aceptar = (txt) => {
+        const v = String(txt == null ? inp.value : txt).replace(/\s+/g, ' ').trim();
+        if (v.length < 3) { const e = m.querySelector('#cvError'); e.textContent = 'Escribe el nombre del cliente (mínimo 3 letras).'; e.style.display = 'block'; inp.focus(); return; }
+        empleado.clienteVisita = v;
+        recordarClienteVisita(v);
+        m.remove();
+        alAceptar();
+    };
+    m.querySelectorAll('[data-cv]').forEach(b => b.addEventListener('click', () => aceptar(sug[Number(b.dataset.cv)])));
+    m.querySelector('#cvOk').addEventListener('click', () => aceptar());
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') aceptar(); });
+    m.querySelector('#cvCancelar').addEventListener('click', () => { m.remove(); empleado.tipoRegistro = ''; });
+    setTimeout(() => { try { inp.focus(); } catch (e) { } }, 50);
+}
+
 function esCampoAutorizado() {
     if (typeof empleado === 'undefined' || !empleado || empleado.campoAutorizado !== true) return false;
     return !empleado.campoHasta || getLocalHoyStr(new Date()) <= empleado.campoHasta;
@@ -2253,6 +2302,12 @@ window.cancelarRazonSalida = function () {
 async function procederConRegistro() {
     if (!(await asegurarUbicacionParaRegistrar(empleado.tipoRegistro))) return;
 
+    // Visita comercial: la entrada lleva el cliente que visita (obligatorio)
+    if (esVisitaComercial() && currentMode === 'CAMPO' && empleado.tipoRegistro === 'ENTRADA' && !empleado.clienteVisita) {
+        pedirClienteVisita(() => procederConRegistro());
+        return;
+    }
+
     // Cancelación silenciosa antes de las 09:30 o confirmación antes de las 10:00 a.m.
     if (empleado.tipoRegistro === 'SALIDA') {
         const ahora = new Date();
@@ -2337,7 +2392,8 @@ async function procederConRegistro() {
         origen_app: 'COLABORADOR',
         razon_permiso: empleado.razon_permiso || '',
         precision_gps: (window._ubicacion && window._ubicacion.acc) || null,
-        distancia_m: window._ubicacion ? window._ubicacion.dist : null
+        distancia_m: window._ubicacion ? window._ubicacion.dist : null,
+        cliente_visita: (esVisitaComercial() && currentMode === 'CAMPO' && empleado.tipoRegistro === 'ENTRADA') ? (empleado.clienteVisita || '') : ''
     };
 
     // ---- Confirmación real: el éxito solo se muestra cuando el servidor confirmó el guardado ----
@@ -2395,6 +2451,7 @@ async function procederConRegistro() {
         return;
     }
     bitacoraIntento({ ...evBase, fase: 'guardado', registro: res.id || '', hora_servidor: res.hora || '' });
+    empleado.clienteVisita = '';
 
     const ahora = new Date();
     const horaActual = res.hora ? String(res.hora).slice(0, 5) : formatearHora(ahora);
