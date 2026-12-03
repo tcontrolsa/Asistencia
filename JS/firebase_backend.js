@@ -444,6 +444,7 @@ window.FirebaseBackend = {
                 baseLat: empData.baseLat,
                 baseLng: empData.baseLng,
                 campoAutorizado: window.FirebaseBackend._campoVigente(empData),
+                visitaComercial: window.FirebaseBackend._visitaComercial(empData),
                 campoDesde: empData.campo_desde || '',
                 campoHasta: empData.campo_hasta || '',
                 tipoPersonal: empData.tipo_personal || '',
@@ -620,6 +621,7 @@ window.FirebaseBackend = {
                 baseLat: empData.baseLat,
                 baseLng: empData.baseLng,
                 campoAutorizado: window.FirebaseBackend._campoVigente(empData),
+                visitaComercial: window.FirebaseBackend._visitaComercial(empData),
                 campoDesde: empData.campo_desde || '',
                 campoHasta: empData.campo_hasta || '',
                 tipoPersonal: empData.tipo_personal || '',
@@ -979,6 +981,7 @@ window.FirebaseBackend = {
             baseLat: empData.baseLat,
             baseLng: empData.baseLng,
             campoAutorizado: window.FirebaseBackend._campoVigente(empData),
+            visitaComercial: window.FirebaseBackend._visitaComercial(empData),
             campoDesde: empData.campo_desde || '',
             campoHasta: empData.campo_hasta || '',
             tipoPersonal: empData.tipo_personal || '',
@@ -1491,11 +1494,35 @@ window.FirebaseBackend = {
     // Fuera del período el colaborador debe volver a solicitar.
     _campoVigente(e) {
         if (!e) return false;
+        if (this._visitaComercial(e)) return true;   // visita comercial: vale siempre, sin fechas
         const aut = e.campo_autorizado === true || String(e.campo_autorizado || '').toUpperCase() === 'SI';
         const desde = String(e.campo_desde || ''), hasta = String(e.campo_hasta || '');
         if (!aut || !desde || !hasta) return false;
         const hoy = this._hoyStr();
         return desde <= hoy && hoy <= hasta;
+    },
+
+    // Visita comercial: perfiles de ingeniería comercial que visitan clientes fuera de la empresa. Un
+    // supervisor admin o TTHH los agrega a la lista (empleados.visita_comercial = true); registran en
+    // modo CAMPO sin permiso ni fechas. Se muestra como «Visita comercial». El personal externo no aplica.
+    _visitaComercial(e) {
+        return Boolean(e) && e.visita_comercial === true && String(e.tipo_personal || '').toUpperCase() !== 'EXTERNO';
+    },
+
+    async asignarVisitaComercial(params) {
+        const id = String(params.empleadoId || '').trim();
+        if (!id) return { error: 'ID faltante' };
+        const ref = db.collection('empleados').doc(id);
+        const snap = await ref.get();
+        if (!snap.exists) return { error: 'Empleado no encontrado' };
+        const emp = snap.data();
+        if (String(emp.tipo_personal || '').toUpperCase() === 'EXTERNO') return { error: 'El personal externo no usa visita comercial' };
+        await ref.set({
+            id: String(emp.id != null ? emp.id : id),
+            visita_comercial: params.habilitado !== false,
+            visita_comercial_actualizado: { por: String(params.supervisor || 'Supervisor'), en: new Date().toISOString() }
+        }, { merge: true });
+        return { ok: true };
     },
 
     _diasCampo(desde, hasta) {

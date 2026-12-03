@@ -100,7 +100,7 @@
     if (_emps && Date.now() - _empsEn < 120000) return _emps;
     const snap = await db().collection('empleados').get();
     _emps = [];
-    snap.forEach(d => { const x = d.data() || {}; _emps.push({ id: String(x.id || d.id).trim(), nombre: x.nombre || '', area: x.area || '', cargo: x.cargo || '', telefono: x.telefono || '', foto_url: x.foto_url || '', activo: activo(x) }); });
+    snap.forEach(d => { const x = d.data() || {}; _emps.push({ id: String(x.id || d.id).trim(), nombre: x.nombre || '', area: x.area || '', cargo: x.cargo || '', telefono: x.telefono || '', foto_url: x.foto_url || '', activo: activo(x), visita_comercial: x.visita_comercial === true, tipo_personal: x.tipo_personal || '' }); });
     _emps.sort((a, b) => a.nombre.localeCompare(b.nombre));
     _empsEn = Date.now();
     return _emps;
@@ -221,7 +221,7 @@
     // Borrar proyectos (con sus fotos) es solo del Admin Master y los supervisores admin; TTHH puede cerrarlos
     const st = {
       proyectos: [], puede: false, abierto: null, fecha: hoyStr(), admin: !!opts.admin || String(usuario.id) === '1058',
-      tab: leerPref('cp_tab') === 'cerradas' ? 'cerradas' : 'activas', q: '', filtro: 'todas', fotos: {}
+      tab: ['cerradas', 'comercial'].includes(leerPref('cp_tab')) ? leerPref('cp_tab') : 'activas', q: '', filtro: 'todas', fotos: {}, emps: []
     };
     cont.classList.add('cp-raiz');
     if (!cont._cpDelegado) { delegarAmpliar(cont); cont._cpDelegado = true; }
@@ -234,6 +234,7 @@
         st.sync = await leerSyncOdoo();
       } catch (e) { cont.innerHTML = `<div class="cp-vacio cp-mal">No se pudieron cargar los proyectos: ${esc(e.message || e)}</div>`; return; }
       try { st.fotos = await fotosDeEmpleados(); } catch (e) { st.fotos = {}; }   // sin fotos se muestran las iniciales
+      try { st.emps = await empleados(); } catch (e) { st.emps = []; }
       // Abierto desde un aviso de la campana (modulo 'campo_proyecto')
       if (window.__cpEnlacePendiente && window.__cpEnlacePendiente.id) { st.abierto = window.__cpEnlacePendiente.id; window.__cpEnlacePendiente = null; }
       if (st.abierto) { const p = st.proyectos.find(x => x.id === st.abierto); if (p) return detalle(p); st.abierto = null; }
@@ -293,6 +294,7 @@
       }
       const g = cont.querySelector('#cpGrid');
       if (!g) return;
+      if (st.tab === 'comercial') return pintarComercial(g);
       if (l.length) g.innerHTML = l.map(tarjeta).join('');
       else {
         const hayFiltro = st.q.trim() || (act && st.filtro !== 'todas');
@@ -301,6 +303,45 @@
           <span>${hayFiltro ? 'Prueba con otra búsqueda o quita el filtro.' : act ? 'Los nuevos servicios de Odoo aparecerán aquí solos.' : 'Cuando un servicio termine, pasará aquí.'}</span></div>`;
       }
       g.querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => { st.abierto = b.dataset.abrir; st.fecha = hoyStr(); detalle(st.proyectos.find(p => p.id === st.abierto)); });
+    }
+
+    // ---------------------------------------------------------------- Visita comercial: lista de perfiles que visitan clientes
+    // Quien está en la lista registra entrada y salida fuera de la empresa en la app como «Visita comercial» (modo CAMPO, sin permiso ni fechas).
+    function pintarComercial(g) {
+      const q = norm(st.q).split(/\s+/).filter(Boolean);
+      const coincide = e => !q.length || q.every(w => norm([e.nombre, e.id, e.cargo, e.area].join(' ')).indexOf(w) >= 0);
+      const lis = st.emps.filter(e => e.visita_comercial && e.activo).filter(coincide);
+      const fila = e => `<div class="cp-vc-fila">${avatarHtml(e.id, e.nombre, 's', st.fotos)}
+          <div class="cp-vc-dato"><b>${esc(e.nombre)}</b><span>ID ${esc(e.id)}${e.cargo ? ' · ' + esc(e.cargo) : ''}${e.area ? ' · ' + esc(e.area) : ''}</span></div>
+          ${st.puede ? `<button type="button" class="cp-btn" data-quitar="${esc(e.id)}" title="Quitar de la lista"><i class="fas fa-user-minus"></i> Quitar</button>` : ''}</div>`;
+      g.innerHTML = `<div class="cp-vc">
+          <p class="cp-vc-info"><i class="fas fa-briefcase"></i> Perfiles comerciales que visitan clientes fuera de la empresa. Quien está en esta lista registra su <b>entrada y salida</b> desde la app como <b>Visita comercial</b>, en cualquier lugar, sin pedir permiso ni fechas. Se guarda su ubicación GPS.</p>
+          ${st.puede ? `<div class="cp-vc-agregar"><label class="cp-buscar"><i class="fas fa-user-plus"></i><input type="search" id="cpVcBuscar" placeholder="Agregar a la lista: buscar por nombre o ID…" autocomplete="off"></label><div id="cpVcSug" class="cp-vc-sug"></div></div>` : '<p class="cp-vc-info">Solo un supervisor administrador o Talento Humano puede cambiar esta lista.</p>'}
+          <div class="cp-vc-lista">${lis.length ? lis.map(fila).join('') : `<div class="cp-vacio cp-vacio-grande"><i class="fas fa-briefcase"></i><b>${st.q.trim() ? 'Nadie coincide con la búsqueda' : 'Todavía no hay personas en la lista'}</b><span>${st.puede && !st.q.trim() ? 'Usa el buscador de arriba para agregar a los ingenieros comerciales.' : ''}</span></div>`}</div></div>`;
+      g.querySelectorAll('[data-quitar]').forEach(b => b.onclick = () => cambiarComercial(b.dataset.quitar, false));
+      const bus = g.querySelector('#cpVcBuscar'), sug = g.querySelector('#cpVcSug');
+      if (bus) bus.oninput = () => {
+        const w = norm(bus.value).split(/\s+/).filter(Boolean);
+        if (!w.length) { sug.innerHTML = ''; return; }
+        const c = st.emps.filter(e => e.activo && !e.visita_comercial && String(e.tipo_personal).toUpperCase() !== 'EXTERNO' && !/^9\d{3}$/.test(e.id)
+          && w.every(x => norm([e.nombre, e.id, e.cargo].join(' ')).indexOf(x) >= 0)).slice(0, 8);
+        sug.innerHTML = c.length ? c.map(e => `<button type="button" class="cp-vc-op" data-add="${esc(e.id)}">${avatarHtml(e.id, e.nombre, 's', st.fotos)}<span class="cp-vc-txt"><b>${esc(e.nombre)}</b><small>ID ${esc(e.id)}${e.cargo ? ' · ' + esc(e.cargo) : ''}</small></span><i class="fas fa-plus"></i></button>`).join('')
+          : '<div class="cp-vc-nada">Nadie coincide (el personal externo no aplica).</div>';
+        sug.querySelectorAll('[data-add]').forEach(b => b.onclick = () => cambiarComercial(b.dataset.add, true));
+      };
+    }
+
+    async function cambiarComercial(id, valor) {
+      if (!st.puede) return;
+      const e = st.emps.find(x => x.id === String(id)); if (!e) return;
+      if (!valor && !confirm('¿Quitar a ' + e.nombre + ' de Visita comercial? Ya no podrá registrar fuera de la empresa sin un permiso de campo.')) return;
+      try {
+        const res = await window.FirebaseBackend.asignarVisitaComercial({ empleadoId: e.id, habilitado: valor, supervisor: usuario.nombre || usuario.id });
+        if (!res || res.error) throw new Error((res && res.error) || 'No se pudo guardar');
+        e.visita_comercial = valor;
+        toast(valor ? e.nombre + ' ya puede registrar como Visita comercial' : e.nombre + ' salió de Visita comercial', 'success');
+        lista();
+      } catch (err) { toast('No se pudo guardar: ' + (err.message || err), 'error'); }
     }
 
     function lista() {
@@ -318,6 +359,7 @@
         <div class="cp-tabs" role="tablist">
           <button type="button" role="tab" class="cp-tab${st.tab === 'activas' ? ' on' : ''}" data-tab="activas"><i class="fas fa-bolt"></i> Activas <span class="cp-cnt">${nAct}</span></button>
           <button type="button" role="tab" class="cp-tab${st.tab === 'cerradas' ? ' on' : ''}" data-tab="cerradas"><i class="fas fa-box-archive"></i> Cerradas <span class="cp-cnt">${nCer}</span></button>
+          <button type="button" role="tab" class="cp-tab${st.tab === 'comercial' ? ' on' : ''}" data-tab="comercial"><i class="fas fa-briefcase"></i> Visita comercial <span class="cp-cnt">${st.emps.filter(e => e.visita_comercial && e.activo).length}</span></button>
         </div>
         <div class="cp-barra">
           <label class="cp-buscar"><i class="fas fa-magnifying-glass"></i><input type="search" id="cpBuscarPanel" placeholder="Buscar proyecto, OV, cliente o persona…" value="${esc(st.q)}" autocomplete="off"></label>

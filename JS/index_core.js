@@ -535,7 +535,7 @@ function mostrarSplashTransicion({
                         <div class="radar-ping-ring"></div>
                     </div>
                     <div class="trans-pill-badge campo-pill">
-                        <i class="fas fa-truck-pickup me-1"></i> MODO CAMPO ACTIVO
+                        <i class="fas ${esVisitaComercial() ? 'fa-briefcase' : 'fa-truck-pickup'} me-1"></i> ${esVisitaComercial() ? 'VISITA COMERCIAL' : 'MODO CAMPO ACTIVO'}
                     </div>
                 </div>
             `;
@@ -980,6 +980,11 @@ function abrirPanelAdmin() {
 // se guarda su ubicación GPS. Al vencer el período debe volver a solicitarlo desde la app.
 const distanciaLegible = d => d >= 1000 ? `${Math.round(d / 100) / 10} km` : `${d} m`;
 
+// Perfiles comerciales (lista de Campo > Visita comercial): usan el modo CAMPO, pero se les muestra como «Visita comercial»
+function esVisitaComercial() {
+    return typeof empleado !== 'undefined' && !!empleado && empleado.visitaComercial === true;
+}
+
 function esCampoAutorizado() {
     if (typeof empleado === 'undefined' || !empleado || empleado.campoAutorizado !== true) return false;
     return !empleado.campoHasta || getLocalHoyStr(new Date()) <= empleado.campoHasta;
@@ -1254,6 +1259,7 @@ function panelUbicacionHtml() {
 
     // 5) Fuera, con permiso de campo vigente
     if (currentMode === 'CAMPO') {
+        if (esVisitaComercial()) return chip('#fffbeb', '#fcd34d', '#92400e', 'fa-briefcase', 'Registrarás como VISITA COMERCIAL', `Estás a ${km(u.dist)} de la empresa. Marca tu entrada y tu salida como siempre.`);
         return chip('#fffbeb', '#fcd34d', '#92400e', 'fa-truck-pickup', 'Registrarás en CAMPO', `Estás a ${km(u.dist)} de la empresa · permiso hasta el ${fechaCortaCampo(empleado.campoHasta)}.`);
     }
 
@@ -1409,7 +1415,7 @@ function verificarDistanciaEmpresa(silencioso = false) {
         mostrarCard(false); // En CAMPO se registra con Entrada/Salida: el reporte de "fuera de área" no aplica
         const indCampo = document.getElementById('distanceIndicator');
         if (indCampo) {
-            indCampo.textContent = `🚗 En campo · a ${distanciaLegible(u.dist)} de la empresa`;
+            indCampo.textContent = `${esVisitaComercial() ? '💼 Visita comercial' : '🚗 En campo'} · a ${distanciaLegible(u.dist)} de la empresa`;
             indCampo.classList.remove('hidden');
         }
         return true;
@@ -1527,7 +1533,7 @@ window.abrirModalReporteFueraArea = function () {
         return;
     }
     if (currentMode === 'CAMPO') {
-        mostrarToast('Estás registrando en CAMPO: usa el botón de Entrada o Salida.', 'info');
+        mostrarToast(esVisitaComercial() ? 'Estás registrando como VISITA COMERCIAL: usa el botón de Entrada o Salida.' : 'Estás registrando en CAMPO: usa el botón de Entrada o Salida.', 'info');
         return;
     }
     // Si el colaborador ya tiene registrada su jornada (Entrada o Salida), no aplica reporte de ausencia
@@ -3142,6 +3148,7 @@ async function verificarPIN() {
                 baseLat: res.empleado.baseLat || null,
                 baseLng: res.empleado.baseLng || null,
                 campoAutorizado: res.empleado.campoAutorizado === true,
+                visitaComercial: res.empleado.visitaComercial === true,
                 campoDesde: res.empleado.campoDesde || '',
                 campoHasta: res.empleado.campoHasta || '',
                 tipoPersonal: res.empleado.tipoPersonal || '',
@@ -3388,6 +3395,7 @@ window.ejecutarCambioPasswordDirecto = async function(empleadoId) {
                 baseLat: estadoRes.baseLat || null,
                 baseLng: estadoRes.baseLng || null,
                 campoAutorizado: estadoRes.campoAutorizado === true,
+                visitaComercial: estadoRes.visitaComercial === true,
                 campoDesde: estadoRes.campoDesde || '',
                 campoHasta: estadoRes.campoHasta || '',
                 tipoPersonal: estadoRes.tipoPersonal || '',
@@ -3628,6 +3636,7 @@ async function confirmarRegistroInicial() {
                     baseLat: estadoRes.baseLat || null,
                     baseLng: estadoRes.baseLng || null,
                     campoAutorizado: estadoRes.campoAutorizado === true,
+                    visitaComercial: estadoRes.visitaComercial === true,
                     campoDesde: estadoRes.campoDesde || '',
                     campoHasta: estadoRes.campoHasta || '',
                     tipoPersonal: estadoRes.tipoPersonal || '',
@@ -4829,7 +4838,7 @@ function renderHomePage() {
 
                         ${campoConPermiso ? `
                         <div style="background: #f0fdf4; border-left: 3.5px solid #16a34a; border-radius: 8px; padding: 9px 12px; margin-top: 8px; font-size: 11.5px; color: #166534; line-height: 1.45;">
-                            <div style="font-weight: 800; margin-bottom: 2px;"><i class="fas fa-check-circle" style="color: #16a34a;"></i> Permiso de campo vigente${empleado.campoHasta ? ` hasta el ${fechaCortaCampo(empleado.campoHasta)}` : ''}</div>
+                            <div style="font-weight: 800; margin-bottom: 2px;"><i class="fas fa-check-circle" style="color: #16a34a;"></i> ${esVisitaComercial() ? 'Visita comercial' : 'Permiso de campo vigente'}${empleado.campoHasta && !esVisitaComercial() ? ` hasta el ${fechaCortaCampo(empleado.campoHasta)}` : ''}</div>
                             <div>No necesitas regularizar nada. Registra tu entrada y tu salida desde aquí, como siempre.</div>
                         </div>` : estadoAutorreportado ? `
                         <!-- ALERTA INSTITUCIONAL OBLIGATORIA -->
@@ -8819,6 +8828,7 @@ async function verificarEstadoInicial() {
                         baseLat: estadoRes.baseLat || null,
                         baseLng: estadoRes.baseLng || null,
                         campoAutorizado: estadoRes.campoAutorizado === true,
+                        visitaComercial: estadoRes.visitaComercial === true,
                         campoDesde: estadoRes.campoDesde || '',
                         campoHasta: estadoRes.campoHasta || '',
                         tipoPersonal: estadoRes.tipoPersonal || '',
