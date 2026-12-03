@@ -41,7 +41,8 @@ var COLUMNAS = {
   RAZON_JUSTIFICAC: 21,       // V
   PERMISO_PERSONAL_MINS: 22,  // W
   PERMISO_MEDICO_MINS: 23,    // X
-  TIEMPO_JUSTIFICADO_MINS: 24 // Y
+  TIEMPO_JUSTIFICADO_MINS: 24, // Y
+  CLIENTE_VISITA: 25           // Z (visita comercial: cliente de la entrada)
 };
 
 // Columnas de la hoja EMPLEADOS
@@ -501,7 +502,12 @@ function archivarRegistrosEnHojas_(data) {
     var sheetRegs = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('REGISTROS');
     if (!sheetRegs) {
       sheetRegs = SpreadsheetApp.getActiveSpreadsheet().insertSheet('REGISTROS');
-      sheetRegs.appendRow(['FECHA', 'ID', 'NOMBRE', 'TIPO', 'ALMUERZO', 'HORA', 'LAT', 'LNG', 'DISPOSITIVO', 'TIMESTAMP', 'DIA', 'MODO', 'HORAS_EXTRA', 'AUTORIZA', 'RAZON_SALIDA_TEMPRANA', 'QUIEN_JUSTIFICA', 'RAZON_ENTRADA_TARDIA', 'QUIEN_JUSTIFICA_ENTRADA', 'TIPO_SALIDA', 'RAZON_PERMISO', 'JUSTIFICADO', 'RAZON_JUSTIFICAC', 'PERMISO_PERSONAL_MINS', 'PERMISO_MEDICO_MINS', 'TIEMPO_JUSTIFICADO_MINS']);
+      sheetRegs.appendRow(['FECHA', 'ID', 'NOMBRE', 'TIPO', 'ALMUERZO', 'HORA', 'LAT', 'LNG', 'DISPOSITIVO', 'TIMESTAMP', 'DIA', 'MODO', 'HORAS_EXTRA', 'AUTORIZA', 'RAZON_SALIDA_TEMPRANA', 'QUIEN_JUSTIFICA', 'RAZON_ENTRADA_TARDIA', 'QUIEN_JUSTIFICA_ENTRADA', 'TIPO_SALIDA', 'RAZON_PERMISO', 'JUSTIFICADO', 'RAZON_JUSTIFICAC', 'PERMISO_PERSONAL_MINS', 'PERMISO_MEDICO_MINS', 'TIEMPO_JUSTIFICADO_MINS', 'CLIENTE_VISITA']);
+    }
+    // Hoja ya existente: se agrega la columna Z (CLIENTE_VISITA) una sola vez
+    if (sheetRegs.getLastColumn() < 26) {
+      if (sheetRegs.getMaxColumns() < 26) sheetRegs.insertColumnsAfter(sheetRegs.getMaxColumns(), 26 - sheetRegs.getMaxColumns());
+      sheetRegs.getRange(1, 26).setValue('CLIENTE_VISITA');
     }
     var sheetVacs = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('VACACIONES');
     if (!sheetVacs) {
@@ -587,6 +593,7 @@ function archivarRegistrosEnHojas_(data) {
       var r_permisoPersonalMins = r.permiso_personal_mins || 0;
       var r_permisoMedicoMins = r.permiso_medico_mins || 0;
       var r_tiempoJustificadoMins = r.tiempo_justificado_mins || 0;
+      var r_clienteVisita = r.cliente_visita ? String(r.cliente_visita).slice(0, 80) : '';
 
       var esVacaciones = (String(r_tipo).toUpperCase() === 'VACACIONES' || String(r_tipo).toUpperCase() === 'VACACION');
 
@@ -642,7 +649,7 @@ function archivarRegistrosEnHojas_(data) {
           r_fecha, r_id, r_nombre, r_tipo, r_almuerzo, r_hora, r_lat, r_lng, r_dispositivo, tsStr,
           r_dia, r_modo, r_horasExtra, r_autoriza, r_razonSalidaTemprana, r_quienJustifica,
           r_razonEntradaTardia, r_quienJustificaEntrada, r_tipoSalida, r_razonPermiso,
-          r_justificado, r_razonJustificac, r_permisoPersonalMins, r_permisoMedicoMins, r_tiempoJustificadoMins
+          r_justificado, r_razonJustificac, r_permisoPersonalMins, r_permisoMedicoMins, r_tiempoJustificadoMins, r_clienteVisita
         ]);
       }
     }
@@ -881,8 +888,10 @@ function procesarAccion(params, validada) {
       var colTJ = COLUMNAS.TIEMPO_JUSTIFICADO_MINS;
       var colPP = COLUMNAS.PERMISO_PERSONAL_MINS;
       var colPM = COLUMNAS.PERMISO_MEDICO_MINS;
+      var colCV = -1;
       for (var c = 0; c < headers.length; c++) {
         var hNorm = String(headers[c] || '').toUpperCase().trim();
+        if (hNorm === 'CLIENTE_VISITA') colCV = c;
         if (hNorm === 'TIEMPO_JUSTIFICADO_MINS' || hNorm === 'TIEMPO_JUSTIFICADO' || hNorm === 'JUSTIFICADO_MINS') colTJ = c;
         if (hNorm === 'PERMISO_PERSONAL_MINS' || hNorm === 'PERMISO_PERSONAL') colPP = c;
         if (hNorm === 'PERMISO_MEDICO_MINS' || hNorm === 'PERMISO_MEDICO') colPM = c;
@@ -937,7 +946,8 @@ function procesarAccion(params, validada) {
           fecha: fechaStr, empleadoId: rEmpId, nombre: r[2]?String(r[2]):'', tipo: r[3]?String(r[3]):'', almuerzo: r[4]?String(r[4]):'', hora: horaStr, lat: r[6]?String(r[6]):'', lng: r[7]?String(r[7]):'', dispositivo: r[8]?String(r[8]):'', timestamp: r[9]?String(r[9]):'', dia: r[10]?String(r[10]):'', modo: r[11]?String(r[11]):'', horasExtra: r[12]?String(r[12]):'', autoriza: r[13]?String(r[13]):'', razonSalidaTemprana: r[14]?String(r[14]):'', quienJustifica: r[15]?String(r[15]):'', razonEntradaTardia: r[16]?String(r[16]):'', quienJustificaEntrada: r[17]?String(r[17]):'', tipoSalida: r[18]?String(r[18]):'', razonPermiso: r[19]?String(r[19]):'', justificado: r[20]?String(r[20]):'', razon_justificac: r[21]?String(r[21]):'',
           permiso_personal_mins: (valPP !== undefined && valPP !== '' && !isNaN(Number(valPP))) ? Number(valPP) : 0,
           permiso_medico_mins:   (valPM !== undefined && valPM !== '' && !isNaN(Number(valPM))) ? Number(valPM) : 0,
-          tiempo_justificado_mins: (valTJ !== undefined && valTJ !== '' && !isNaN(Number(valTJ))) ? Number(valTJ) : 0
+          tiempo_justificado_mins: (valTJ !== undefined && valTJ !== '' && !isNaN(Number(valTJ))) ? Number(valTJ) : 0,
+          cliente_visita: (colCV >= 0 && colCV < r.length && r[colCV]) ? String(r[colCV]) : ''
         });
       }
       return { ok: true, registros: registros, hoja: nombreHojaArch, filaInicial: filaInicialArch };
