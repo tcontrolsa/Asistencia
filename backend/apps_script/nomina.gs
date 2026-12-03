@@ -104,10 +104,14 @@ function ingresoEnVacaciones_(aplicar) {
     if (aplicar) hoja.getRange(i + 1, COL_FECHA).setValue(aFecha(emp.fecha_ingreso));
   }
 
-  // Colaboradores activos de la nómina (con unidad) que no tienen fila
+  // Colaboradores activos con fecha de ingreso que no tienen fila. Antes se exigía "unidad" y las fichas nuevas
+  // (sin ese dato de nómina) nunca entraban. No entran pasantes, fichas de prueba (8000+) ni personal externo.
+  var sinFecha = [];
   var faltan = Object.keys(empleados).filter(function (id) {
     var e = empleados[id];
-    return !enHoja[id] && e.unidad && /^\d{4}-\d{2}-\d{2}$/.test(e.fecha_ingreso || '') && String(e.activo || 'SI').toUpperCase() !== 'NO';
+    if (enHoja[id] || String(e.activo || 'SI').toUpperCase() === 'NO' || !vacEntraEnHoja_(id, e)) return false;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.fecha_ingreso || '')) { sinFecha.push(id + ' ' + (e.nombre || '')); return false; }
+    return true;
   });
   if (aplicar && faltan.length && ultimaFilaId) {
     var nCols = hoja.getLastColumn();
@@ -120,7 +124,7 @@ function ingresoEnVacaciones_(aplicar) {
       // Solo se conservan las fórmulas; los valores escritos a mano del modelo se vacían
       formulasModelo.forEach(function (f, c) { if (!f) hoja.getRange(fila, c + 1).clearContent(); });
       hoja.getRange(fila, 1).setValue(Number(id));
-      hoja.getRange(fila, 2).setValue(empleados[id].nombre || '');
+      hoja.getRange(fila, 2).setValue(nombreVacaciones_(empleados[id].nombre));
       hoja.getRange(fila, COL_FECHA).setValue(aFecha(empleados[id].fecha_ingreso));
     });
   }
@@ -128,8 +132,59 @@ function ingresoEnVacaciones_(aplicar) {
   Logger.log((aplicar ? 'APLICADO' : 'REVISIÓN (sin cambios)') + ' · fechas distintas: ' + cambios.length +
     (cambios.length ? '\n  ' + cambios.join('\n  ') : '') +
     '\nFilas que faltan: ' + faltan.length + (faltan.length ? ' → ' + faltan.map(function (id) {
-      return id + ' ' + (empleados[id].nombre || '') + ' (' + empleados[id].fecha_ingreso + ')';
-    }).join(', ') : ''));
+      return id + ' ' + nombreVacaciones_(empleados[id].nombre) + ' (' + empleados[id].fecha_ingreso + ')';
+    }).join(', ') : '') +
+    (sinFecha.length ? '\nActivos sin fecha de ingreso (no se agregan hasta tenerla): ' + sinFecha.join(', ') : ''));
+  return { agregadas: aplicar ? faltan : [], faltan: faltan, sinFecha: sinFecha };
+}
+
+/** ¿Esta ficha debe tener fila en CALCULAR_vacaciones? No: pasantes, pruebas (8000+) ni externos. */
+function vacEsPasante_(e) {
+  return ['cargo', 'cargo_nomina', 'cargo_contrato', 'area', 'area_nomina', 'tipo'].some(function (k) {
+    return /PASANT/i.test(String((e && e[k]) || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+  });
+}
+function vacEntraEnHoja_(id, e) {
+  var n = Number(id);
+  if (isNaN(n) || n >= 8000) return false;
+  return !vacEsPasante_(e);
+}
+
+/**
+ * Nombre uniforme para la hoja: "Apellido Nombre" con mayúscula inicial. La ficha trae APELLIDO APELLIDO NOMBRE NOMBRE
+ * en mayúsculas: se toma el primer apellido y el primer nombre ("ABALCO CHUQUIN NAYDELIN RUBIELA" → "Abalco Naydelin").
+ */
+function nombreVacaciones_(nombre) {
+  var p = String(nombre || '').replace(/\(.*?\)/g, ' ').trim().split(/\s+/).filter(String);
+  var t = p.length >= 3 ? [p[0], p[2]] : p;
+  return t.map(function (x) { return x.charAt(0).toUpperCase() + x.slice(1).toLowerCase(); }).join(' ');
+}
+
+// ---------------------------------------------------------------- nombres uniformes en CALCULAR_vacaciones
+/** Solo informa qué nombres cambiarían (no escribe). */
+function revisarNombresVacaciones() { return nombresVacaciones_(false); }
+/** Pone en la columna B el nombre uniforme de cada ficha. */
+function uniformarNombresVacaciones() { return nombresVacaciones_(true); }
+
+function nombresVacaciones_(aplicar) {
+  var empleados = leerEmpleadosFirestoreNomina_();
+  var hoja = SpreadsheetApp.getActive().getSheetByName('CALCULAR_vacaciones');
+  if (!hoja) throw new Error('No existe la hoja CALCULAR_vacaciones');
+  var datos = hoja.getDataRange().getValues(), cambios = [], sinFicha = [];
+  for (var i = 1; i < datos.length; i++) {
+    var id = String(datos[i][0] || '').trim();
+    if (!/^\d+$/.test(id)) continue;
+    var e = empleados[id];
+    if (!e || !e.nombre) { sinFicha.push(id + ' ' + String(datos[i][1] || '')); continue; }
+    var nuevo = nombreVacaciones_(e.nombre), actual = String(datos[i][1] || '');
+    if (actual === nuevo) continue;
+    cambios.push(id + ': "' + actual + '" → "' + nuevo + '"');
+    if (aplicar) hoja.getRange(i + 1, 2).setValue(nuevo);
+  }
+  Logger.log((aplicar ? 'APLICADO' : 'REVISIÓN (sin cambios)') + ' · nombres distintos: ' + cambios.length +
+    (cambios.length ? '\n  ' + cambios.join('\n  ') : '') +
+    (sinFicha.length ? '\nFilas sin ficha activa en Firestore (no se tocan): ' + sinFicha.join(', ') : ''));
+  return cambios.length;
 }
 
 // ---------------------------------------------------------------- años de servicio (columna E)

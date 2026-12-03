@@ -252,7 +252,7 @@ function actualizarVacacionesDiario() {
   if (anioHoy > vacAnioActual_()) cerrarAnioVacaciones_(true);
 
   // Fechas de ingreso desde la nómina y filas para quienes ingresaron (copian las fórmulas de la última fila)
-  ingresoEnVacaciones_(true);
+  var ingreso = ingresoEnVacaciones_(true);
 
   vacAsegurarHojaHoras_();
   // Toda fila de colaborador con sus fórmulas (por si alguien escribió un valor encima)
@@ -273,13 +273,14 @@ function actualizarVacacionesDiario() {
   var anio = vacAnioActual_();
   var tom = vacTomadas_(anio);
   var empleados = leerEmpleadosFirestoreNomina_();
-  var negativos = [], sinIngreso = [], inactivos = [];
+  var negativos = [], sinIngreso = [], inactivos = [], pasantes = [];
   vacFilas_(hoja).forEach(function (r) {
     var id = String(r.v[0]).trim(), nom = String(r.v[1] || '');
     var e = empleados[id];
     if (!(r.v[VC.INGRESO - 1] instanceof Date)) sinIngreso.push(id + ' ' + nom);
     if (Number(r.v[VC.RESTANTES - 1]) < 0 && Number(r.v[VC.ANIOS - 1]) >= 1) negativos.push(id + ' ' + nom + ' (' + r.v[VC.RESTANTES - 1] + ')');
     if (!e || String(e.activo || 'SI').toUpperCase() === 'NO') inactivos.push(id + ' ' + nom);
+    else if (!vacEntraEnHoja_(id, e)) pasantes.push(id + ' ' + nom);
   });
   var dup = Object.keys(tom.duplicados).map(function (id) { return id + ': ' + tom.duplicados[id].join(', '); });
   var partes = [];
@@ -287,6 +288,9 @@ function actualizarVacacionesDiario() {
   if (negativos.length) partes.push('Saldo negativo: ' + negativos.join(', '));
   if (sinIngreso.length) partes.push('Sin fecha de ingreso: ' + sinIngreso.join(', '));
   if (inactivos.length) partes.push('Inactivos o desvinculados con fila: ' + inactivos.join(', '));
+  if (pasantes.length) partes.push('Pasantes con fila (no corresponde): ' + pasantes.join(', '));
+  if (ingreso && ingreso.sinFecha.length) partes.push('Activos sin fecha de ingreso, no tienen fila: ' + ingreso.sinFecha.join(', '));
+  if (ingreso && ingreso.agregadas.length) partes.push('Filas nuevas: ' + ingreso.agregadas.join(', '));
   if (partes.length) {
     try {
       crearNotificacion_({ para: 'rol:rrhh', tipo: 'general', clave: 'vacaciones_revision', reemplazar: true,
