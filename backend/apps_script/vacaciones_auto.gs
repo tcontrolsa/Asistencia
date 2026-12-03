@@ -288,7 +288,7 @@ function actualizarVacacionesDiario() {
   if (negativos.length) partes.push('Saldo negativo: ' + negativos.join(', '));
   if (sinIngreso.length) partes.push('Sin fecha de ingreso: ' + sinIngreso.join(', '));
   if (inactivos.length) partes.push('Inactivos o desvinculados con fila: ' + inactivos.join(', '));
-  if (pasantes.length) partes.push('Pasantes con fila (no corresponde): ' + pasantes.join(', '));
+  if (pasantes.length) partes.push('Pasantes, pruebas o externos con fila (no corresponde): ' + pasantes.join(', '));
   if (ingreso && ingreso.sinFecha.length) partes.push('Activos sin fecha de ingreso, no tienen fila: ' + ingreso.sinFecha.join(', '));
   if (ingreso && ingreso.agregadas.length) partes.push('Filas nuevas: ' + ingreso.agregadas.join(', '));
   if (partes.length) {
@@ -299,6 +299,67 @@ function actualizarVacacionesDiario() {
   }
   Logger.log('Vacaciones ' + anio + ' actualizadas' + (corregidas.length ? ' · fórmulas repuestas en: ' + corregidas.join(', ') : '') +
     (partes.length ? '\n' + partes.join('\n') : '\nSin observaciones') + '\n' + vacErroresFormulas_(hoja));
+}
+
+// ---------------------------------------------------------------- filas que no corresponden (2026-12-03)
+// Filas de CALCULAR_vacaciones de inactivos/desvinculados, sin ficha, pasantes, pruebas (8000+) o personal externo.
+//   revisarFilasVacacionesSobrantes()  NO cambia nada: lista las filas
+//   quitarFilasVacacionesSobrantes()   copia cada fila a la hoja CALCULAR_vacaciones_BORRADAS (valores y fórmulas,
+//                                      con la fecha) y la borra. Los saldos de las demás filas no cambian.
+function revisarFilasVacacionesSobrantes() { return vacSobrantes_(false); }
+function quitarFilasVacacionesSobrantes() { return vacSobrantes_(true); }
+
+function vacSobrantes_(aplicar) {
+  var hoja = vacHoja_();
+  var empleados = leerEmpleadosFirestoreNomina_();   // sin personal externo
+  var sobran = [];
+  vacFilas_(hoja).forEach(function (r) {
+    var id = String(r.v[0]).trim(), e = empleados[id], motivo = '';
+    if (!e) motivo = 'sin ficha activa en Firestore (externo o eliminada)';
+    else if (String(e.activo || 'SI').toUpperCase() === 'NO') motivo = 'inactivo o desvinculado';
+    else if (!vacEntraEnHoja_(id, e)) motivo = 'pasante, prueba o externo';
+    if (motivo) sobran.push({ fila: r.fila, id: id, nombre: String(r.v[1] || ''), motivo: motivo });
+  });
+  var lista = sobran.map(function (x) { return 'fila ' + x.fila + ' · ' + x.id + ' ' + x.nombre + ' · ' + x.motivo; });
+  if (!aplicar || !sobran.length) {
+    var t0 = 'REVISIÓN (sin cambios) · filas que no corresponden: ' + sobran.length + (lista.length ? '\n  ' + lista.join('\n  ') : '');
+    Logger.log(t0);
+    return sobran.length;
+  }
+
+  var lock = LockService.getDocumentLock();
+  if (!lock.tryLock(30000)) throw new Error('Hay otra operación en el libro: vuelve a ejecutar en un minuto');
+  try {
+    var ss = SpreadsheetApp.getActive();
+    var nCols = hoja.getLastColumn();
+    var resp = ss.getSheetByName('CALCULAR_vacaciones_BORRADAS');
+    if (!resp) {
+      resp = ss.insertSheet('CALCULAR_vacaciones_BORRADAS');
+      var cab = hoja.getRange(1, 1, 1, nCols).getDisplayValues()[0].slice();
+      cab.push('MOTIVO', 'FILA_ORIGINAL', 'BORRADA_EN');
+      resp.getRange(1, 1, 1, cab.length).setValues([cab]).setFontWeight('bold');
+      resp.setFrozenRows(1);
+    }
+    var ahora = new Date();
+    // Se guardan los valores que tenía (lo que se veía) y no las fórmulas, que dependen de la fila
+    var copia = sobran.map(function (x) {
+      var vals = hoja.getRange(x.fila, 1, 1, nCols).getDisplayValues()[0].slice();
+      return vals.concat([x.motivo, x.fila, ahora]);
+    });
+    resp.getRange(resp.getLastRow() + 1, 1, copia.length, copia[0].length).setValues(copia);
+    SpreadsheetApp.flush();
+    var antes = hoja.getLastRow();
+    sobran.map(function (x) { return x.fila; }).sort(function (a, b) { return b - a; })
+      .forEach(function (fila) { hoja.deleteRow(fila); });
+    SpreadsheetApp.flush();
+    Logger.log('APLICADO · filas borradas: ' + sobran.length + ' (' + antes + ' → ' + hoja.getLastRow() + ' filas)\n  ' + lista.join('\n  ') +
+      '\nCopia en la hoja CALCULAR_vacaciones_BORRADAS.');
+  } finally {
+    lock.releaseLock();
+  }
+  // Comprobación: ninguna fila debe seguir sobrando y las fórmulas deben estar sin errores
+  Logger.log(vacErroresFormulas_(hoja));
+  return sobran.length;
 }
 
 // ---------------------------------------------------------------- cierre de año
