@@ -43,7 +43,7 @@ function extraerMinutosDelDia(val) {
 
 // Feriados: la salida automática es a las 15:15, igual que sábado y domingo (mismas fechas que reglas_jornada.js).
 var AUTO_FERIADOS_MD = ['1/1', '2/16', '2/17', '4/3', '4/30', '5/1', '5/25', '8/10', '10/9', '11/2', '11/3', '12/6', '12/25'];
-var AUTO_FERIADOS_FECHA = ['2026-06-26', '2026-11-20'];   // feriados imprevistos
+var AUTO_FERIADOS_FECHA = ['2026-06-26', '2026-11-20', '2026-12-07'];   // feriados imprevistos
 function esFeriadoFechaAuto_(fechaIso) {
   var p = String(fechaIso || '').split('-');
   if (p.length < 3) return false;

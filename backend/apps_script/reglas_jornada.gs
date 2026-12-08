@@ -167,7 +167,7 @@ var window = (typeof window !== 'undefined') ? window : globalThis;
 
   function esFeriadoODomingo(fechaStr) {
     if (!fechaStr) return false;
-    if (fechaStr === '2026-06-26' || fechaStr === '2026-11-20') return true; // Feriados imprevistos: 26/06/2026 y 20/11/2026
+    if (fechaStr === '2026-06-26' || fechaStr === '2026-11-20' || fechaStr === '2026-12-07') return true; // Feriados imprevistos: 26/06, 20/11 y 07/12/2026
     const fecha = new Date(fechaStr + 'T12:00:00');
     if (fecha.getDay() === 0) return true;
     return FERIADOS_MD.includes(`${fecha.getMonth() + 1}/${fecha.getDate()}`);

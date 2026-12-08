@@ -117,7 +117,7 @@ function esFeriadoEcuador(fecha) {
   }
   // Feriados móviles 2026
   if (y === 2026) {
-    const moviles2026 = ['16/02', '17/02', '03/04', '26/06'];
+    const moviles2026 = ['16/02', '17/02', '03/04', '26/06', '20/11', '07/12'];
     if (moviles2026.includes(fechaStr)) return true;
   }
   
