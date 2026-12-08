@@ -308,6 +308,11 @@
     return Math.max(0, ordNeto);
   }
 
+  // Salida que el sistema puso a la hora de un permiso no aprobado (autocompletar_salidas.gs): el tiempo ya se
+  // descuenta como faltante, no se suma además la penalización por no marcar
+  function esSalidaPorPermisoNoAprobado(r) {
+    return String((r && (r.razon_salida_temprana || r.razonSalidaTemprana || r.razon_justificac)) || '').toLowerCase().includes('permiso no aprobado');
+  }
   function esSalidaSinRegistrar(r) {
     if (!r) return false;
     const disp = String(r.dispositivo || '').trim().toUpperCase();
@@ -603,7 +608,7 @@
       const periodosNeto = tramosPermiso.length ? recortarPeriodos(periodosDia, tramosPermiso) : periodosDia;
       const horDia = horarioDe(e, f);
       const permisoHastaFin = tramosPermiso.some(t => t.b >= horDia.salida);
-      const inconclusos = periodosDia.filter(p => p.entrada && (!p.salida || (esSalidaSinRegistrar(p.salida) && !permisoHastaFin))).length;
+      const inconclusos = periodosDia.filter(p => p.entrada && (!p.salida || (esSalidaSinRegistrar(p.salida) && !permisoHastaFin && !esSalidaPorPermisoNoAprobado(p.salida)))).length;
       const netWorkedOrdinario = calcularNetWorkedOrdinario(periodosNeto, esFestivo, f, e.id, e);
       const missingMinutesDia = esFestivo ? 0 : Math.max(0, 480 - netWorkedOrdinario);
       if (!esFestivo && f >= DESCANSOS_DESDE) minsSalidaTemprana = Math.min(minsSalidaTemprana, missingMinutesDia);

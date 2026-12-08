@@ -1074,7 +1074,7 @@
         `${per} · ${nombreCorto(s.resuelta_por)}` + (s.comentario ? ` · ${s.comentario}` : ''), s, 'col');
       resultado('aviso_colaborador', await whatsapp(colab, saludoWa(colab && colab.nombre) + (ok
         ? (s.registro_manual ? `✅ *${nombreCorto(s.resuelta_por)}* registró a tu nombre *${T.label.toLowerCase()}* ${per}.` : `✅ Tu solicitud de *${T.label.toLowerCase()}* ${per} fue *aprobada* por ${nombreCorto(s.resuelta_por)}.`) + (T.documentos ? `\n\nEntrega los documentos a TTHH antes del ${horaIso(s.docs_vence)} (app → *Permisos*); sin ellos se descuenta del rol.` : '')
-        : `❌ Tu solicitud de *${T.label.toLowerCase()}* ${per} *no fue aprobada*.` + (s.comentario ? `\nMotivo: ${s.comentario}` : '') + '\n\nSi necesitas aclararlo, habla con tu jefe inmediato.')));
+        : `❌ Tu solicitud de *${T.label.toLowerCase()}* ${per} *no fue aprobada*.` + (s.comentario ? `\nMotivo: ${s.comentario}` : '') + (s.modalidad === 'HORAS' && !s.origen ? `\n\n⚠️ Si te retiras sin marcar, tu salida se registrará a las ${s.hora_desde} y el tiempo se descontará.` : '') + '\n\nSi necesitas aclararlo, habla con tu jefe inmediato.')));
       if (ok && s.registro_manual && s.jefe_informado_id) {
         // Solo informativo: el jefe no tiene que responder nada
         const jefe = await leerEmpleado(s.jefe_informado_id);
@@ -1170,6 +1170,9 @@
       lineas.push(`<div class="pm-alerta"><i class="fas fa-hourglass-end"></i> No se respondió antes del ${esc(horaIso(caducaEn(s).toISOString()))}: la solicitud no es válida${s.escalada ? '' : ' y no llegó a TTHH'}.</div>`);
     } else if (s.estado === 'APROBADA' || s.estado === 'RECHAZADA' || (s.estado === 'REGISTRADA' && s.resuelta_por)) {
       lineas.push(`<div class="pm-sub"><i class="fas ${s.estado === 'RECHAZADA' ? 'fa-times' : 'fa-check'}"></i> ${s.estado === 'RECHAZADA' ? 'Rechazó' : 'Aprobó'} ${esc(nombreCorto(s.resuelta_por))}${s.resuelta_como === 'TTHH' ? ' (TTHH)' : s.resuelta_como === 'ADMIN' ? ' (administrador)' : ''} · ${esc(horaIso(s.resuelta_en))}${s.comentario ? `<br>«${esc(s.comentario)}»` : ''}</div>`);
+    }
+    if (s.modalidad === 'HORAS' && !s.origen && !s.eliminada && ['CADUCADA', 'RECHAZADA'].includes(s.estado) && s.desde >= '2026-12-08') {
+      lineas.push(`<div class="pm-alerta"><i class="fas fa-triangle-exclamation"></i> Si hubo retiro sin marcar la salida, se registra a las ${esc(s.hora_desde)} y el tiempo se descuenta.</div>`);
     }
     if (PENDIENTES.includes(s.estado)) {
       lineas.push(`<div class="pm-alerta"><i class="fas fa-hourglass-half"></i> Aún no es válida. Sin respuesta antes del ${esc(horaIso(caducaEn(s).toISOString()))}, no será válida.</div>`);

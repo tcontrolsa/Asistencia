@@ -152,7 +152,8 @@ function avisarCaducada_(s, caduca) {
   crearNotificacion_({ para: s.empleadoId, tipo: 'permiso_vencido', titulo: 'Tu solicitud de ' + tipo + ' no es válida', texto: periodoPermiso_(s) + ' · no se respondió antes del ' + textoPlazoPermiso_(caduca),
     enlace: enlace, clave: 'permiso_' + s.id + '_caducada_col' });
   var r = whatsappA_(s.empleadoId, 'Hola *' + primerNombre_(s.nombre) + '*, te escribimos de TCONTROL.\n\n⌛ Tu solicitud de *' + tipo + '* ' + periodoPermiso_(s) +
-    ' no se respondió a tiempo y *no es válida*: ese tiempo no está justificado.\n\nHabla con tu jefe inmediato y, si todavía lo necesitas, pide un permiso nuevo.');
+    ' no se respondió a tiempo y *no es válida*: ese tiempo no está justificado.' +
+    (s.modalidad === 'HORAS' && !s.origen ? '\n\n⚠️ Si te retiras sin marcar, tu salida se registrará a las ' + String(s.hora_desde).slice(0, 5) + ' y el tiempo se descontará.' : '') + '\n\nHabla con tu jefe inmediato y, si todavía lo necesitas, pide un permiso nuevo.');
   if (!r || r.ok === false) Logger.log('WhatsApp a ' + s.empleadoId + ' no enviado: ' + (r && r.error));
   respondenPermiso_(s).forEach(function (d) {
     crearNotificacion_({ para: d.id, tipo: 'permiso_vencido', titulo: 'Solicitud sin responder: no es válida', texto: quien + ' ' + periodoPermiso_(s) + ' · ' + tipo + ' · venció el plazo para responder',

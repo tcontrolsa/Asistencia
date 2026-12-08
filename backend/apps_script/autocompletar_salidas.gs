@@ -273,6 +273,52 @@ function regularizarSalidasFinDeSemana(ssParam) {
   return { totalAnalizados: data.length - 1, totalRegularizados: modificaciones };
 }
 
+// ---------------------------------------------------------------- permiso por horas no aprobado (2026-12-08)
+// El texto debe contener «No registró salida» y «permiso no aprobado»: reglas_jornada lo usa para no sumar además
+// los 15 min de penalización.
+var AUTO_RAZON_PERMISO_NO_APROBADO = 'No registró salida · permiso no aprobado';
+var AUTO_PERMISO_NO_APROBADO_DESDE = '2026-12-08';   // la regla no se aplica a días anteriores
+
+function minutosHoraAuto_(v) {
+  if (v instanceof Date) return v.getHours() * 60 + v.getMinutes();
+  const m = String(v || '').match(/(\d{1,2}):(\d{2})/);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+// { 'id_fecha': { min, solicitud } } con la solicitud por horas no aprobada que empieza antes ese día.
+// No cuentan las canceladas, las eliminadas ni las creadas al marcar en la app. Si no se pueden leer, se completa como siempre.
+function permisosNoAprobadosAuto_(fechas) {
+  const mapa = {};
+  try {
+    ['CADUCADA', 'RECHAZADA', 'PENDIENTE_JEFE', 'PENDIENTE_TTHH'].forEach(estado => {
+      solicitudesPorEstado_(estado).forEach(s => {   // permisos_escalado.gs
+        if (s.modalidad !== 'HORAS' || s.origen || s.eliminada) return;
+        if (s.desde < AUTO_PERMISO_NO_APROBADO_DESDE || fechas.indexOf(s.desde) === -1) return;
+        const min = minutosHoraAuto_(s.hora_desde);
+        const key = `${String(s.empleadoId).trim()}_${s.desde}`;
+        if (min !== null && (!mapa[key] || min < mapa[key].min)) mapa[key] = { min: min, solicitud: s };
+      });
+    });
+  } catch (e) {
+    console.warn('Permisos no aprobados no leídos: ' + e);
+  }
+  return mapa;
+}
+
+function avisarSalidaAsumida_(s) {
+  const fecha = s.desde.split('-').reverse().join('/');
+  const hora = String(s.hora_desde).slice(0, 5);
+  const enlace = { modulo: 'permisos', id: s.id };
+  crearNotificacion_({ para: s.empleadoId, tipo: 'permiso_vencido', titulo: 'Salida registrada por permiso no aprobado',
+    texto: fecha + ' · no marcaste salida: se registró a las ' + hora, enlace: enlace, clave: 'permiso_' + s.id + '_asumida_col' });
+  const r = whatsappA_(s.empleadoId, 'Hola *' + primerNombre_(s.nombre) + '*, te escribimos de TCONTROL.\n\nTu permiso del *' + fecha + '* no fue aprobado y no marcaste la salida, así que se registró a las *' + hora + '* y el tiempo restante se descuenta.\n\nSi te quedaste trabajando, avisa a tu jefe o a Talento Humano para corregirlo.');
+  if (!r || r.ok === false) console.warn('WhatsApp a ' + s.empleadoId + ' no enviado: ' + (r && r.error));
+  if (s.aprobador_id && String(s.aprobador_id) !== String(s.empleadoId)) {
+    crearNotificacion_({ para: String(s.aprobador_id), tipo: 'permiso_vencido', titulo: 'Salida asumida por permiso no aprobado',
+      texto: nombreCorto_(s.nombre) + ' (ID ' + s.empleadoId + ') · ' + fecha + ' a las ' + hora, enlace: enlace, clave: 'permiso_' + s.id + '_asumida_jefe' });
+  }
+}
+
 /**
  * Función principal para buscar marcaciones de salida faltantes en los últimos 7 días
  * e insertar registros de SALIDA:
@@ -429,6 +475,8 @@ function autoCompletarSalidasFaltantesSheets() {
       
       if (tipo === 'ENTRADA' || tipo === 'RETORNO_CAMPO') {
         mapaRegs[key].ENTRADA = true;
+        const mEnt = minutosHoraAuto_(fila[5]);   // F: HORA
+        if (mEnt !== null && (mapaRegs[key].entradaMin === undefined || mEnt < mapaRegs[key].entradaMin)) mapaRegs[key].entradaMin = mEnt;
       } else if (tipo === 'SALIDA' || tipo === 'SALIDA_CAMPO') {
         mapaRegs[key].SALIDA = true;
       }
@@ -440,6 +488,8 @@ function autoCompletarSalidasFaltantesSheets() {
   const filasAInsertar = [];
   
   cargarHorariosEspeciales_();   // salida automática según el horario propio (ficha), si lo tiene
+  const permisosNoAprobados = permisosNoAprobadosAuto_(fechasAProcesar);
+  const asumidas = [];
   empleadosActivos.forEach(emp => {
     fechasAProcesar.forEach(fecha => {
       const key = `${emp.id}_${fecha}`;
@@ -458,7 +508,15 @@ function autoCompletarSalidasFaltantesSheets() {
         // Regla: en fines de semana y feriados salida a las 15:15:00; entre semana a las 16:15:00
         const esFinDeSemana = (dayOfWeek === 0 || dayOfWeek === 6 || esFeriadoFechaAuto_(fecha));
         // Entre semana: 16:15 o la salida de su horario especial (p. ej. 16:30)
-        const minSalidaAuto = esFinDeSemana ? 915 : horarioSalidaMin_(emp.id, fecha);
+        let minSalidaAuto = esFinDeSemana ? 915 : horarioSalidaMin_(emp.id, fecha);
+        // Pidió permiso por horas, no se aprobó y no marcó salida: se asume que se fue a la hora en que empezaba
+        let razonAuto = 'No registró salida';
+        const perm = permisosNoAprobados[key];
+        if (perm && !esFinDeSemana && regs.entradaMin !== undefined && perm.min > regs.entradaMin && perm.min < minSalidaAuto) {
+          minSalidaAuto = perm.min;
+          razonAuto = AUTO_RAZON_PERMISO_NO_APROBADO;
+          asumidas.push(perm.solicitud);
+        }
         const horaNum = Math.floor(minSalidaAuto / 60), minNum = minSalidaAuto % 60;
         const horaSalida = ('0' + horaNum).slice(-2) + ':' + ('0' + minNum).slice(-2) + ':00';
         const dateObj = new Date(y, m, d, horaNum, minNum, 0);
@@ -482,14 +540,14 @@ function autoCompletarSalidasFaltantesSheets() {
         nuevaFila[11] = 'OFICINA';               // L: MODO / UBICACION
         nuevaFila[12] = 'NO';                    // M: HORAS_EXTRA
         nuevaFila[13] = '';                      // N: AUTORIZA
-        nuevaFila[14] = 'No registró salida';    // O: RAZON_SALIDA_TEMPRANA
+        nuevaFila[14] = razonAuto;               // O: RAZON_SALIDA_TEMPRANA
         nuevaFila[15] = 'SISTEMA';               // P: QUIEN_JUSTIFICA
         nuevaFila[16] = '';                      // Q: RAZON_ENTRADA_TARDIA
         nuevaFila[17] = '';                      // R: QUIEN_JUSTIFICA_ENTRADA
         nuevaFila[18] = '';                      // S: TIPO_SALIDA
         nuevaFila[19] = '';                      // T: RAZON_PERMISO
         nuevaFila[20] = 'NO';                    // U: JUSTIFICADO
-        nuevaFila[21] = 'No registró salida';    // V: RAZON_JUSTIFICAC
+        nuevaFila[21] = razonAuto;               // V: RAZON_JUSTIFICAC
         nuevaFila[22] = '';                      // W: PERMISO_PERSONAL_MINS
         nuevaFila[23] = '';                      // X: PERMISO_MEDICO_MINS
         nuevaFila[24] = '';                      // Y: TIEMPO_JUSTIFICADO_MINS
@@ -504,6 +562,7 @@ function autoCompletarSalidasFaltantesSheets() {
     const startRow = sheetRegs.getLastRow() + 1;
     sheetRegs.getRange(startRow, 1, filasAInsertar.length, 25).setValues(filasAInsertar);
     console.log(`✅ [Auto-completar] Proceso finalizado con éxito. Se insertaron ${filasAInsertar.length} registros de salida automáticamente en bloque.`);
+    asumidas.forEach(s => { try { avisarSalidaAsumida_(s); } catch (e) { console.warn('Aviso de salida asumida (' + s.empleadoId + '): ' + e); } });
     // Las salidas recién completadas no dejan horas extra por confirmar (mantenimiento_registros.gs, pedido 2026-11-25)
     if (typeof confirmarExtrasPorConfirmar === 'function') {
       try { confirmarExtrasPorConfirmar(); } catch (e) { console.warn('Confirmar horas extra: ' + e); }
