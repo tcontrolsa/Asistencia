@@ -6390,12 +6390,12 @@ function resumenDiaHistorial(fecha, regs) {
     const sinEntrada = tramos.some(t => !t.e && t.s);
 
     const etiquetas = [], notas = [];
-    const poner = (lista, texto, clase) => { if (texto && !lista.some(x => x.texto === texto)) lista.push({ texto, clase }); };
-    if (atraso) poner(etiquetas, `Atraso ${histDur(atraso)}`, 'mal');
-    if (tolerado) poner(etiquetas, `${histDur(tolerado)} dentro de la tolerancia`, 'bien');
-    if (sinSalida && !esHoy) poner(etiquetas, 'Sin salida marcada', 'ojo');
-    if (sinEntrada) poner(etiquetas, 'Sin entrada marcada', 'ojo');
-    if (regs.some(r => String(getVal(r, 'tipo_salida', 18) || r[18] || '').includes('SALIDA_TEMPRANA'))) poner(etiquetas, 'Salida anticipada', 'ojo');
+    const poner = (lista, texto, clase, icono) => { if (texto && !lista.some(x => x.texto === texto)) lista.push({ texto, clase, icono }); };
+    if (atraso) poner(etiquetas, `Atraso ${histDur(atraso)}`, 'mal', 'fa-clock');
+    if (tolerado) poner(etiquetas, `${histDur(tolerado)} dentro de la tolerancia`, 'bien', 'fa-check');
+    if (sinSalida && !esHoy) poner(etiquetas, 'Sin salida marcada', 'ojo', 'fa-triangle-exclamation');
+    if (sinEntrada) poner(etiquetas, 'Sin entrada marcada', 'ojo', 'fa-triangle-exclamation');
+    if (regs.some(r => String(getVal(r, 'tipo_salida', 18) || r[18] || '').includes('SALIDA_TEMPRANA'))) poner(etiquetas, 'Salida anticipada', 'ojo', 'fa-person-walking-arrow-right');
 
     const conMinutos = {};
     regs.forEach(r => {
@@ -6405,14 +6405,14 @@ function resumenDiaHistorial(fecha, regs) {
             if (m > 0) conMinutos[tipo] = { nombre, m: (conMinutos[tipo] ? conMinutos[tipo].m : 0) + m };
         });
     });
-    Object.values(conMinutos).forEach(x => poner(etiquetas, `${x.nombre} ${histDur(x.m)}`, 'info'));
+    Object.values(conMinutos).forEach(x => poner(etiquetas, `${x.nombre} ${histDur(x.m)}`, 'info', 'fa-file-signature'));
     // El permiso del día, una sola vez (si ya salió con sus minutos o es el título del día, no se repite)
-    if (marca && ausencia && !conMinutos[ausencia]) poner(etiquetas, HIST_TIPOS[ausencia], 'info');
-    if (regs.some(r => ['SALIDA_CAMPO', 'RETORNO_CAMPO'].includes(histTipo(r)) || String(getVal(r, 'modo', 10) || r[10] || '') === 'CAMPO')) poner(etiquetas, 'En campo', 'info');
+    if (marca && ausencia && !conMinutos[ausencia]) poner(etiquetas, HIST_TIPOS[ausencia], 'info', 'fa-file-signature');
+    if (regs.some(r => ['SALIDA_CAMPO', 'RETORNO_CAMPO'].includes(histTipo(r)) || String(getVal(r, 'modo', 10) || r[10] || '') === 'CAMPO')) poner(etiquetas, 'En campo', 'campo', 'fa-helmet-safety');
 
     const almuerzo = regs.map(r => String(getVal(r, 'almuerzo', 4) || r.almuerzo || '').toUpperCase()).find(v => v);
-    if (marca && ['SI', 'PLANTA', 'EXTRA'].includes(almuerzo)) poner(etiquetas, 'Almorzó en planta', 'gris');
-    else if (marca && ['NO', 'FUERA'].includes(almuerzo)) poner(etiquetas, 'Almorzó fuera', 'gris');
+    if (marca && ['SI', 'PLANTA', 'EXTRA'].includes(almuerzo)) poner(etiquetas, 'Almorzó en planta', 'gris', 'fa-utensils');
+    else if (marca && ['NO', 'FUERA'].includes(almuerzo)) poner(etiquetas, 'Almorzó fuera', 'gris', 'fa-house');
 
     regs.forEach(r => {
         const tarde = histMotivo(getVal(r, 'razon_entrada_tardia', 16) || r[16]);
@@ -6432,21 +6432,39 @@ function resumenDiaHistorial(fecha, regs) {
 
     const titulo = marca ? '' : (HIST_TIPOS[ausencia] || (regs.some(r => histTipo(r) === 'SOLO_ALMUERZO') ? 'Solo registro de almuerzo' : 'Sin marcación'));
     const total = neto.tramos.length ? histDur(neto.neto) : (marca && esHoy ? 'En curso' : '');
-    return { f, esHoy, marca, tramos, total, titulo, estado, etiquetas, notas, atraso, trabajado: esDiaTrabajadoApp(regs),
-        neto: neto.neto, esAusencia: !marca && !!ausencia };
+    const vacacion = ausencia === 'VACACIONES' || ausencia === 'VACACION';
+    const icono = vacacion ? 'fa-umbrella-beach' : ausencia === 'PERMISO_MEDICO' ? 'fa-notes-medical'
+        : ausencia && ausencia.includes('CAMPO') ? 'fa-helmet-safety' : ausencia ? 'fa-file-signature' : 'fa-circle-question';
+    return { f, esHoy, marca, tramos, total, titulo, estado, etiquetas, notas, atraso, icono, trabajado: esDiaTrabajadoApp(regs),
+        neto: neto.neto, esAusencia: !marca && !!ausencia,
+        sinMarcar: (sinSalida && !esHoy) || sinEntrada, conPermiso: !!ausencia || Object.keys(conMinutos).length > 0 };
 }
 
 function histDiaHtml(d) {
-    const horas = d.tramos.map(t => `<span class="hs-tramo"><span><small>Entrada</small>${t.e || '—'}</span><i class="fas fa-arrow-right" aria-hidden="true"></i><span><small>Salida</small>${t.s || (d.esHoy ? 'pendiente' : '—')}</span></span>`).join('');
-    return `<li class="hs-dia hs-${d.estado}">
-        <div class="hs-fecha"><b>${d.f.getDate()}</b><span>${d.esHoy ? 'Hoy' : d.f.toLocaleDateString('es-EC', { weekday: 'short' }).replace('.', '')}</span></div>
+    const horas = d.tramos.map(t => `<span class="hs-tramo"><span class="hs-e"><small>Entrada</small>${t.e || '—'}</span><i class="fas fa-arrow-right" aria-hidden="true"></i><span class="hs-s"><small>Salida</small>${t.s || (d.esHoy ? 'pendiente' : '—')}</span></span>`).join('');
+    const titulo = t => `<span class="hs-titulo"><i class="fas ${d.marca ? 'fa-helmet-safety' : d.icono}" aria-hidden="true"></i> ${escapeHtml(t)}</span>`;
+    return `<li class="hs-dia hs-${d.estado}${d.esHoy ? ' hs-hoy' : ''}">
+        <div class="hs-fecha"><span>${d.esHoy ? 'Hoy' : d.f.toLocaleDateString('es-EC', { weekday: 'short' }).replace('.', '')}</span><b>${d.f.getDate()}</b></div>
         <div class="hs-cuerpo">
-            <div class="hs-linea">${d.marca ? `<div class="hs-horas">${horas || '<span class="hs-titulo">Trabajo en campo</span>'}</div>` : `<span class="hs-titulo">${escapeHtml(d.titulo)}</span>`}
+            <div class="hs-linea">${d.marca ? `<div class="hs-horas">${horas || titulo('Trabajo en campo')}</div>` : titulo(d.titulo)}
                 ${d.total ? `<strong class="hs-total">${d.total}</strong>` : ''}</div>
-            ${d.etiquetas.length ? `<div class="hs-etiquetas">${d.etiquetas.map(x => `<span class="hs-et hs-et-${x.clase}">${escapeHtml(x.texto)}</span>`).join('')}</div>` : ''}
+            ${d.etiquetas.length ? `<div class="hs-etiquetas">${d.etiquetas.map(x => `<span class="hs-et hs-et-${x.clase}"><i class="fas ${x.icono}" aria-hidden="true"></i> ${escapeHtml(x.texto)}</span>`).join('')}</div>` : ''}
             ${d.notas.map(n => `<p class="hs-nota">${escapeHtml(n.texto)}</p>`).join('')}
         </div></li>`;
 }
+
+// Filtros del Historial: tocar una tarjeta deja solo esos días
+const HIST_FILTROS = [
+    { id: 'todos', texto: 'Días trabajados', icono: 'fa-calendar-check', cuenta: d => d.trabajado, pasa: () => true },
+    { id: 'atrasos', texto: 'Atrasos', icono: 'fa-clock', cuenta: d => !!d.atraso, pasa: d => !!d.atraso },
+    { id: 'sinmarcar', texto: 'Sin marcar', icono: 'fa-triangle-exclamation', cuenta: d => d.sinMarcar, pasa: d => d.sinMarcar },
+    { id: 'permisos', texto: 'Permisos y ausencias', icono: 'fa-file-signature', cuenta: d => d.conPermiso, pasa: d => d.conPermiso }
+];
+let histFiltro = 'todos';
+window.histFiltrar = function (id) {
+    histFiltro = histFiltro === id ? 'todos' : id;
+    actualizarHistorialAgrupado();
+};
 
 // Semana de lunes a domingo
 function histLunes(f) {
@@ -6511,24 +6529,37 @@ function actualizarHistorialAgrupado() {
     }
     const claves = Object.keys(semanas).filter(c => semanas[c].length).sort().reverse();
 
-    let html = claves.map((clave, i) => {
-        const dias = semanas[clave].sort().reverse().map(f => resumenDiaHistorial(f, porDia[f]));
+    const porSemana = claves.map(clave => ({ clave, dias: semanas[clave].sort().reverse().map(f => resumenDiaHistorial(f, porDia[f])) }));
+    const todosDias = porSemana.flatMap(w => w.dias);
+    const filtro = HIST_FILTROS.find(x => x.id === histFiltro) || HIST_FILTROS[0];
+    const filtrando = filtro.id !== 'todos';
+
+    let html = !todosDias.length ? '' : `<div class="hs-resumen">
+            <div class="hs-total-periodo"><i class="fas fa-stopwatch" aria-hidden="true"></i>
+                <div><b>${histDur(todosDias.reduce((t, d) => t + d.neto, 0))}</b><span>trabajadas ${verTodo ? 'en total' : 'en el período'}</span></div></div>
+            <div class="hs-filtros">${HIST_FILTROS.map(x => `<button type="button" class="hs-filtro hs-f-${x.id}" onclick="histFiltrar('${x.id}')" aria-pressed="${x.id === filtro.id}">
+                <i class="fas ${x.icono}" aria-hidden="true"></i><b>${todosDias.filter(x.cuenta).length}</b><span>${x.texto}</span></button>`).join('')}</div>
+        </div>`;
+
+    html += porSemana.map(({ clave, dias }, i) => {
+        const visibles = dias.filter(filtro.pasa);
+        if (!visibles.length) return '';
         const trabajados = dias.filter(d => d.trabajado).length;
         const minutos = dias.reduce((t, d) => t + d.neto, 0);
-        const atrasos = dias.filter(d => d.atraso).length;
-        const ausencias = dias.filter(d => d.esAusencia).length;
         const n = histNombreSemana(clave);
-        return `<section class="hs-semana${i === 0 ? ' abierta' : ''}">
-            <button type="button" class="hs-cab" onclick="toggleSemana(this)" aria-expanded="${i === 0}">
-                <span class="hs-cab-txt"><b>${n.titulo}</b>${n.rango ? `<small>${n.rango}</small>` : ''}
-                    <span class="hs-cab-res">${histPlural(trabajados, 'día trabajado', 'días trabajados')}${minutos ? ` · ${histDur(minutos)}` : ''}</span>
-                    ${atrasos || ausencias ? `<span class="hs-etiquetas">${atrasos ? `<span class="hs-et hs-et-mal">${histPlural(atrasos, 'atraso', 'atrasos')}</span>` : ''}${ausencias ? `<span class="hs-et hs-et-ojo">${histPlural(ausencias, 'día de ausencia', 'días de ausencia')}</span>` : ''}</span>` : ''}
-                </span>
+        const abierta = filtrando || i === 0;
+        return `<section class="hs-semana${abierta ? ' abierta' : ''}">
+            <button type="button" class="hs-cab" onclick="toggleSemana(this)" aria-expanded="${abierta}">
+                <span class="hs-cab-txt"><b>${n.titulo}</b>${n.rango ? `<small>${n.rango}</small>` : ''}</span>
+                <span class="hs-cab-res"><b>${minutos ? histDur(minutos) : dias.some(d => d.esHoy && d.marca) ? 'En curso' : '0 h'}</b><small>${histPlural(trabajados, 'día', 'días')}</small></span>
                 <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                <span class="hs-puntos" aria-hidden="true">${[...dias].reverse().map(d => `<span class="hs-p-${d.estado}"></span>`).join('')}</span>
             </button>
-            <ul class="hs-dias">${dias.map(histDiaHtml).join('')}</ul>
+            <ul class="hs-dias">${visibles.map(histDiaHtml).join('')}</ul>
         </section>`;
     }).join('') || '<p class="hs-vacio">Todavía no hay registros en este período.</p>';
+    if (filtrando && !todosDias.some(filtro.pasa)) html += `<p class="hs-vacio"><i class="fas fa-circle-check"></i> No hay días en «${filtro.texto}». <button type="button" class="hs-quitar" onclick="histFiltrar('todos')">Ver todos</button></p>`;
+    else if (filtrando) html += `<p class="hs-vacio">Mostrando solo «${filtro.texto}». <button type="button" class="hs-quitar" onclick="histFiltrar('todos')">Ver todos</button></p>`;
 
     if (periodoResumenOffset === 0 && !window.descargarPeriodosAnterioresAccionado) {
         html += `<div id="btnDescargarAnterioresContainer"><button type="button" id="btnDescargarAnteriores" class="hs-mas" onclick="descargarPeriodosAnteriores()"><i class="fas fa-download"></i> Ver períodos anteriores</button></div>`;
