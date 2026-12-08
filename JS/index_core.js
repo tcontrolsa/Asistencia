@@ -4875,8 +4875,8 @@ function renderHomePage() {
                         <!-- ALERTA INSTITUCIONAL OBLIGATORIA -->
                         <div style="background: #fff7ed; border-left: 3.5px solid #ea580c; border-radius: 8px; padding: 9px 12px; margin-top: 8px; font-size: 11.5px; color: #9a3412; line-height: 1.45;">
                             <div style="font-weight: 800; margin-bottom: 2px;"><i class="fas fa-exclamation-triangle" style="color: #ea580c;"></i> Regularización Obligatoria:</div>
-                            <div>Debe regularizar este evento con su supervisor tal como ya está establecido institucionalmente.</div>
-                            <div style="font-weight: 700; color: #c2410c; margin-top: 2px;">Recuerde que las faltas injustificadas son tomadas como vacaciones.</div>
+                            <div>Debes regularizar este evento con tu supervisor, como está establecido.</div>
+                            <div style="font-weight: 700; color: #c2410c; margin-top: 2px;">Recuerda que las faltas injustificadas se toman como vacaciones.</div>
                         </div>` : `
                         <div style="background: #f8fafc; border-left: 3.5px solid #94a3b8; border-radius: 8px; padding: 9px 12px; margin-top: 8px; font-size: 11.5px; color: #475569; line-height: 1.45;">
                             <i class="fas fa-user-check" style="color: #64748b;"></i> Registrado por supervisión. No necesitas hacer nada más.
@@ -4929,7 +4929,7 @@ function renderHomePage() {
                             <h3 style="color: #db2777; font-size: clamp(14px, 4vw, 16px); font-weight: 800; text-align: center; margin: 0 0 8px 0;">¡Feliz Cumpleaños!</h3>
                             <div style="background: rgba(255,255,255,0.6); border-radius: 8px; padding: 10px;">
                                 <p style="color: #9d174d; font-size: clamp(11px, 3.2vw, 13px); line-height: 1.4; margin: 0; text-align: center; font-weight: 600;">
-                                    Disfrute su medio día laborable libre. Recuerde registrar su salida como "Cumpleaños".
+                                    Disfruta tu medio día libre. Recuerda registrar tu salida como "Cumpleaños".
                                 </p>
                             </div>
                         </div>
@@ -5537,21 +5537,21 @@ function renderHistoryPage() {
                                     <div style="display: flex; justify-content: space-between; align-items: center;">
                                         <div>
                                             <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600; display: block;">Extras (50%)</span>
-                                            <small style="font-size: 9px; color: #94a3b8; font-weight: 500;">(A+C Autorizadas)</small>
+                                            <small style="font-size: 9px; color: #94a3b8; font-weight: 500;">(Lunes a viernes, autorizadas)</small>
                                         </div>
                                         <span style="font-size: clamp(14px, 4.2vw, 16px); color: #d97706; font-weight: 850;">${stats.horas_extras_50}</span>
                                     </div>
                                     <div style="display: flex; justify-content: space-between; align-items: center;">
                                         <div>
                                             <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600; display: block;">Extras (100%)</span>
-                                            <small style="font-size: 9px; color: #94a3b8; font-weight: 500;">(B+D Feriado/Sáb/Dom)</small>
+                                            <small style="font-size: 9px; color: #94a3b8; font-weight: 500;">(Fin de semana, feriados y de 00:00 a 06:00)</small>
                                         </div>
                                         <span style="font-size: clamp(14px, 4.2vw, 16px); color: #dc2626; font-weight: 850;">${stats.horas_extras_100}</span>
                                     </div>
                                     <div style="display: flex; justify-content: space-between; align-items: center;">
                                         <div>
                                             <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600; display: block;">Horas en Campo</span>
-                                            <small style="font-size: 9px; color: #94a3b8; font-weight: 500;">(Labores de Campo)</small>
+                                            <small style="font-size: 9px; color: #94a3b8; font-weight: 500;">(Sus extras ya están sumadas arriba)</small>
                                         </div>
                                         <span style="font-size: clamp(14px, 4.2vw, 16px); color: #2563eb; font-weight: 850;">${stats.horas_campo}</span>
                                     </div>
@@ -6783,13 +6783,7 @@ async function renderProfilePage() {
                             </div>
                         </div>
 
-                        <div>
-                            <label class="form-label small fw-bold text-secondary mb-1">URL de Foto de Perfil</label>
-                            <div class="input-group">
-                                <input type="url" id="profFotoUrl" class="form-control" value="${escapeHtml(empleado.foto_url || '')}" placeholder="https://drive.google.com/...">
-                                <button class="btn btn-outline-primary" type="button" onclick="triggerProfilePhotoUpload(event)"><i class="fas fa-camera"></i></button>
-                            </div>
-                        </div>
+                        <input type="hidden" id="profFotoUrl" value="${escapeHtml(empleado.foto_url || '')}">
 
                         <hr style="margin: 8px 0; border-color: #e2e8f0;">
 
@@ -6833,11 +6827,11 @@ async function renderProfilePage() {
                     
                     <div style="display: flex; flex-direction: column; gap: 10px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(248,250,252,0.8); padding: 10px 14px; border-radius: 10px; border: 1px solid #f1f5f9; box-shadow: inset 0 1px 2px rgba(0,0,0,0.02);">
-                            <span style="font-size: 11px; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;"><i class="fas fa-fingerprint me-1"></i> TOKEN:</span>
+                            <span style="font-size: 11px; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;"><i class="fas fa-fingerprint me-1"></i> Código del equipo:</span>
                             <span class="font-monospace" style="font-size: 11px; color: #334155; font-weight: 600; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #e2e8f0; padding: 2px 8px; border-radius: 4px;">${deviceToken || '--'}</span>
                         </div>
                         <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(248,250,252,0.8); padding: 10px 14px; border-radius: 10px; border: 1px solid #f1f5f9; box-shadow: inset 0 1px 2px rgba(0,0,0,0.02);">
-                            <span style="font-size: 11px; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;"><i class="fas fa-location-crosshairs me-1"></i> GPS:</span>
+                            <span style="font-size: 11px; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;"><i class="fas fa-location-crosshairs me-1"></i> Mi ubicación:</span>
                             <span style="font-size: 11px; color: #334155; font-weight: 700;">${gpsActivo && posicion.lat ? `<i class="fas fa-circle text-success me-1" style="font-size: 8px;"></i> ${posicion.lat.toFixed(6)}, ${posicion.lng.toFixed(6)}` : '<span style="color:#ef4444;"><i class="fas fa-triangle-exclamation me-1"></i> No disponible</span>'}</span>
                         </div>
                     </div>
@@ -6853,11 +6847,8 @@ async function renderProfilePage() {
                             <i class="fas fa-exclamation-triangle"></i> Control de Emergencias (Simulacros)
                         </button>
                         ` : ''}
-                        <button class="btn btn-outline-secondary w-100" onclick="location.reload()" style="font-size: 13.5px; padding: 12px 14px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; transition: all 0.2s; border-color: #cbd5e1; color: #334155; background: white;">
-                            <i class="fas fa-arrows-rotate" style="color: #64748b;"></i> Sincronizar Datos
-                        </button>
                         <button class="btn w-100" onclick="window.forzarActualizacionTerminalManual()" style="font-size: 13.5px; padding: 12px 14px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; transition: all 0.2s; border: 1px solid #bae6fd; background: #f0f9ff; color: #0284c7; cursor: pointer;">
-                            <i class="fas fa-cloud-arrow-down" style="color: #0284c7;"></i> Forzar Descarga de Actualizaciones
+                            <i class="fas fa-cloud-arrow-down" style="color: #0284c7;"></i> Actualizar la app
                         </button>
                         <button class="btn btn-outline-primary w-100" onclick="verificarDistanciaEmpresa()" style="font-size: 13.5px; padding: 12px 14px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; transition: all 0.2s; border-color: rgba(59,130,246,0.5); color: #2563eb; background: rgba(59,130,246,0.02);">
                             <i class="fas fa-location-dot" style="color: #3b82f6;"></i> Probar Rango de Ubicación
@@ -7593,7 +7584,9 @@ function renderAlmuerzoPage() {
         } else {
             accionesAlmuerzoHTML = `${avisoAlmuerzoFindeHtml()}
                     <div style="font-size: 11px; text-align: center; color: #64748b; font-weight: 600; margin-bottom: 15px; background: #f8fafc; padding: 8px; border-radius: 10px; border: 1px solid #e2e8f0;">
-                        <i class="fas fa-lock"></i> El tiempo límite para cambios (09:30) ha expirado
+                        <i class="fas fa-lock"></i> ${['SI', 'PLANTA'].includes(almuerzo) ? 'Quedaste en «En planta». Los cambios se cerraron a las 09:30.'
+                            : ['NO', 'FUERA'].includes(almuerzo) ? 'Quedaste en «Fuera». Los cambios se cerraron a las 09:30.'
+                                : 'No elegiste antes de las 09:30. La app te lo preguntará entre las 12:25 y las 14:00.'}
                     </div>
                     `;
         }
@@ -8395,9 +8388,9 @@ function renderPagosPage() {
                     <div class="glass-card text-center" style="background: white; border-radius: 24px; padding: 40px 20px; box-shadow: 0 12px 40px rgba(0,0,0,0.06); border: 1px solid rgba(255, 255, 255, 0.7);">
                         <div style="font-size: 60px; margin-bottom: 20px;">📄</div>
                         <h4 class="fw-bold mb-2" style="color: #0f172a;">Roles de Pago</h4>
-                        <p class="text-muted" style="font-size: 14px; max-width: 320px; margin: 0 auto 24px; line-height: 1.5;">No se ha configurado su enlace de roles de pago en el sistema.</p>
+                        <p class="text-muted" style="font-size: 14px; max-width: 320px; margin: 0 auto 24px; line-height: 1.5;">Todavía no está configurado tu enlace de roles de pago.</p>
                         <div class="alert alert-info" style="font-size: 13px; max-width: 360px; margin: 0 auto; border-radius: 12px; background: rgba(59,130,246,0.05); border: 1px solid rgba(59,130,246,0.1); color: #1e3a8a;">
-                            <i class="fas fa-info-circle me-1"></i> Por favor, contacte con el departamento de Administración para vincular su cuenta.
+                            <i class="fas fa-info-circle me-1"></i> Pide a Administración que vincule tu cuenta.
                         </div>
                     </div>
                 </div>
@@ -8425,7 +8418,7 @@ function renderPagosPage() {
                         </a>
                         
                         <div class="alert alert-warning text-start" style="font-size: 12px; max-width: 360px; margin: 0 auto; border-radius: 12px; line-height: 1.4; background: rgba(245,158,11,0.05); border: 1px solid rgba(245,158,11,0.15); color: #92400e;">
-                            <i class="fas fa-exclamation-triangle me-1"></i> <strong>Nota:</strong> Si se le solicita, ingrese sus credenciales corporativas para abrir y descargar el documento de forma segura.
+                            <i class="fas fa-exclamation-triangle me-1"></i> <strong>Nota:</strong> Si te lo pide, ingresa tus credenciales corporativas para abrir y descargar el documento de forma segura.
                         </div>
                     </div>
                 </div>

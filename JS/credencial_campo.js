@@ -258,7 +258,7 @@
           <section class="cc-panel cc-ayuda">
             <h4>Cómo presentarla</h4>
             <ol>
-              <li>Abre la pestaña Carné y muestra o entrega el teléfono al guardia.</li>
+              <li>Abre «Carné de campo» (menú Más) y muestra o entrega el teléfono al guardia.</li>
               <li>El guardia escanea el QR con la cámara de su teléfono y ve tu foto y tu estado en la página de Tcontrol.</li>
               <li>Si no puede escanear, puede llamar al ${esc(EMPRESA.telefono)} y dar tu ID de empleado ${esc(e.id)}.</li>
             </ol>
