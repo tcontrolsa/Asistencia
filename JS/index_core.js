@@ -5281,66 +5281,50 @@ function renderHistoryPage() {
     const selectorPeriodoHTML = `<div role="group" aria-label="Período del resumen" style="display: flex; gap: 4px; padding: 4px; margin: 0 0 14px; background: #f1f5f9; border-radius: 12px;">
             ${botonPeriodo(0, 'Período actual')}${botonPeriodo(-1, 'Período anterior')}</div>`;
 
-    // Formatear fecha/hora actual
-    function obtenerFechaHoraActualFormateada() {
-        const ahora = new Date();
-        const dia = String(ahora.getDate()).padStart(2, '0');
-        const mes = String(ahora.getMonth() + 1).padStart(2, '0');
-        const anio = ahora.getFullYear();
-        const hh = String(ahora.getHours()).padStart(2, '0');
-        const mm = String(ahora.getMinutes()).padStart(2, '0');
-        const ss = String(ahora.getSeconds()).padStart(2, '0');
-        return `${dia}-${mes}-${anio} ${hh}:${mm}:${ss}`;
-    }
-
-    const formatMins = (mins) => {
-        const h = Math.floor(mins / 60);
-        const m = Math.floor(mins % 60);
-        return `${h}h ${m}m`;
-    };
+    // Mismo formato de horas que el Historial («47 h 48 min»)
+    const formatMins = mins => histDur(mins);
+    const horasTxt = t => { const [h, m] = String(t).match(/\d+/g) || [0, 0]; return histDur(Number(h) * 60 + Number(m)); };
 
     // Generar logros del periodo
     let logrosHTML = '';
+    const logro = (icono, titulo, desc, tono, avance) => {
+        logrosHTML += `<article class="rs-logro rs-${tono}">
+            <span class="rs-medalla" aria-hidden="true">${icono}</span>
+            <div class="rs-logro-txt"><h6>${titulo}</h6><p>${desc}</p>
+                ${avance ? `<div class="rs-barra" role="progressbar" aria-valuenow="${avance.pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${avance.pct}%"></span></div><small>${avance.texto}</small>` : ''}
+            </div></article>`;
+    };
+    // Niveles por cantidad: Oro desde 8 y Platino desde 15; solo el período en curso puede seguir subiendo
+    const nivel = (n, uno, varios) => {
+        const meta = n >= 15 ? 15 : n >= 8 ? 15 : 8, falta = meta - n, nombre = meta === 8 ? 'Oro' : 'Platino';
+        return { pct: Math.min(100, Math.round(n / meta * 100)), texto: falta <= 0 ? 'Nivel máximo alcanzado'
+            : periodoResumenOffset === 0 ? `Te ${falta === 1 ? 'falta 1 ' + uno : 'faltan ' + falta + ' ' + varios} para ${nombre}` : `Quedó a ${falta} de ${nombre}` };
+    };
 
     // Logro 1: Asistencia (basado en días trabajados)
     let asistenciaTitulo = '';
     let asistenciaDesc = '';
     let asistenciaIcono = '';
-    let asistenciaColor = '';
 
     if (stats.diasTrabajados >= 15) {
         asistenciaTitulo = 'Asistencia de Platino';
         asistenciaDesc = `¡Extraordinario! Has registrado ${stats.diasTrabajados} días laborados en este período. Excelente compromiso.`;
         asistenciaIcono = '🏆';
-        asistenciaColor = 'linear-gradient(135deg, #e2e8f0, #cbd5e1)';
     } else if (stats.diasTrabajados >= 8) {
         asistenciaTitulo = 'Asistencia de Oro';
         asistenciaDesc = `Muy buena constancia con ${stats.diasTrabajados} días laborados en este período. ¡Sigue así!`;
         asistenciaIcono = '🥇';
-        asistenciaColor = 'linear-gradient(135deg, #fef3c7, #fde68a)';
     } else if (stats.diasTrabajados >= 1) {
         asistenciaTitulo = 'Asistencia de Plata';
         asistenciaDesc = `Has registrado ${stats.diasTrabajados} días laborados en este período. Buen inicio.`;
         asistenciaIcono = '🥈';
-        asistenciaColor = 'linear-gradient(135deg, #ffedd5, #fed7aa)';
     } else {
         asistenciaTitulo = 'Iniciando Camino';
         asistenciaDesc = 'Aún no registras asistencias en este período. ¡Registra tu entrada hoy!';
         asistenciaIcono = '🥉';
-        asistenciaColor = 'linear-gradient(135deg, #f1f5f9, #e2e8f0)';
     }
 
-    logrosHTML += `
-                <div class="achievement-card" style="display: flex; align-items: center; gap: 15px; background: rgba(255, 255, 255, 0.7); padding: 12px 15px; border-radius: 12px; border: 1px solid rgba(226, 232, 240, 0.8); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
-                    <div class="achievement-icon" style="font-size: 24px; background: ${asistenciaColor}; width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid rgba(0,0,0,0.05); flex-shrink: 0;">
-                        ${asistenciaIcono}
-                    </div>
-                    <div style="flex: 1;">
-                        <div style="font-weight: 700; font-size: 13px; color: #1e293b;">${asistenciaTitulo}</div>
-                        <div style="font-size: 11px; color: #64748b; margin-top: 2px;">${asistenciaDesc}</div>
-                    </div>
-                </div>
-            `;
+    logro(asistenciaIcono, asistenciaTitulo, asistenciaDesc, 'verde', nivel(stats.diasTrabajados, 'día', 'días'));
 
     // Logro 2: Puntualidad (basado en porcentaje)
     const esPasanteEmpLogro = (typeof esEmpleadoPasante === 'function') && esEmpleadoPasante(empleado);
@@ -5348,66 +5332,40 @@ function renderHistoryPage() {
     let puntualidadTitulo = '';
     let puntualidadDesc = '';
     let puntualidadIcono = '';
-    let puntualidadColor = '';
 
     if (esPasanteEmpLogro) {
         puntualidadTitulo = 'Horario Flexible (Pasante)';
         puntualidadDesc = 'Modalidad de horario flexible. Recuerda registrar siempre tanto tu entrada como tu salida.';
         puntualidadIcono = '🎓';
-        puntualidadColor = 'linear-gradient(135deg, #f5f3ff, #ede9fe)';
     } else if (stats.diasTrabajados === 0) {
         puntualidadTitulo = 'Sin Registro';
         puntualidadDesc = 'Se evaluará tu puntualidad una vez que registres asistencias.';
         puntualidadIcono = '⏱️';
-        puntualidadColor = 'linear-gradient(135deg, #f1f5f9, #e2e8f0)';
     } else if (puntualidadPct === 100) {
         puntualidadTitulo = 'Puntualidad Impecable (100%)';
         puntualidadDesc = '¡Asombroso! No registras ningún atraso en este período. Eres un ejemplo de puntualidad.';
         puntualidadIcono = '🌟';
-        puntualidadColor = 'linear-gradient(135deg, #ecfdf5, #a7f3d0)';
     } else if (puntualidadPct >= 90) {
         puntualidadTitulo = 'Puntualidad de Élite';
         puntualidadDesc = `Excelente puntualidad del ${puntualidadPct}% (${stats.diasTrabajados - stats.atrasos} de ${stats.diasTrabajados} días a tiempo).`;
         puntualidadIcono = '🎖️';
-        puntualidadColor = 'linear-gradient(135deg, #ecfdf5, #d1fae5)';
     } else if (puntualidadPct >= 75) {
         puntualidadTitulo = 'Buen Ritmo de Entrada';
         puntualidadDesc = `Has mantenido un ${puntualidadPct}% de puntualidad en el periodo. ¡Sigue concentrado!`;
         puntualidadIcono = '👍';
-        puntualidadColor = 'linear-gradient(135deg, #eff6ff, #dbeafe)';
     } else {
         puntualidadTitulo = 'Puntualidad por Mejorar';
         puntualidadDesc = `Tienes un ${puntualidadPct}% de puntualidad (${stats.atrasos} atrasos en ${stats.diasTrabajados} días). ¡Llega más temprano!`;
         puntualidadIcono = '⚠️';
-        puntualidadColor = 'linear-gradient(135deg, #fff5f5, #fed7d7)';
     }
 
-    logrosHTML += `
-                <div class="achievement-card" style="display: flex; align-items: center; gap: 15px; background: rgba(255, 255, 255, 0.7); padding: 12px 15px; border-radius: 12px; border: 1px solid rgba(226, 232, 240, 0.8); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); margin-top: 8px;">
-                    <div class="achievement-icon" style="font-size: 24px; background: ${puntualidadColor}; width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid rgba(0,0,0,0.05); flex-shrink: 0;">
-                        ${puntualidadIcono}
-                    </div>
-                    <div style="flex: 1;">
-                        <div style="font-weight: 700; font-size: 13px; color: #1e293b;">${puntualidadTitulo}</div>
-                        <div style="font-size: 11px; color: #64748b; margin-top: 2px;">${puntualidadDesc}</div>
-                    </div>
-                </div>
-            `;
+    logro(puntualidadIcono, puntualidadTitulo, puntualidadDesc, puntualidadPct >= 90 ? 'verde' : puntualidadPct >= 75 ? 'azul' : 'rojo',
+        esPasanteEmpLogro || !stats.diasTrabajados ? null : { pct: puntualidadPct, texto: `${puntualidadPct} % de días a tiempo` });
 
     // Logro 3: Campo
     if (stats.minutosCampo > 0) {
         const campoMinsStr = formatMins(stats.minutosCampo);
-        logrosHTML += `
-                    <div class="achievement-card" style="display: flex; align-items: center; gap: 15px; background: rgba(255, 255, 255, 0.7); padding: 12px 15px; border-radius: 12px; border: 1px solid rgba(226, 232, 240, 0.8); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); margin-top: 8px;">
-                        <div class="achievement-icon" style="font-size: 24px; background: linear-gradient(135deg, #f0f9ff, #e0f2fe); width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid rgba(0,0,0,0.05); flex-shrink: 0;">
-                            🏗️
-                        </div>
-                        <div style="flex: 1;">
-                            <div style="font-weight: 700; font-size: 13px; color: #1e293b;">Héroe de Campo</div>
-                            <div style="font-size: 11px; color: #64748b; margin-top: 2px;">Has sumado ${campoMinsStr} trabajando activamente en campo durante este período.</div>
-                        </div>
-                    </div>
-                `;
+        logro('🏗️', 'Héroe de Campo', `Has sumado ${campoMinsStr} trabajando activamente en campo durante este período.`, 'naranja');
     }
 
     // Logro 4: Almuerzo Saludable (basado en almuerzos en planta)
@@ -5415,36 +5373,22 @@ function renderHistoryPage() {
         let almTitulo = '';
         let almDesc = '';
         let almIcono = '';
-        let almColor = '';
 
         if (stats.almuerzos >= 15) {
             almTitulo = 'Almuerzo Platinum';
             almDesc = `¡Espectacular! Has almorzado en planta ${stats.almuerzos} veces en este período, priorizando tu permanencia y bienestar.`;
             almIcono = '👑';
-            almColor = 'linear-gradient(135deg, #f0fdf4, #bbf7d0)';
         } else if (stats.almuerzos >= 8) {
             almTitulo = 'Almuerzo de Oro';
             almDesc = `Muy buen hábito. Has registrado ${stats.almuerzos} almuerzos en la planta durante este período.`;
             almIcono = '🥗';
-            almColor = 'linear-gradient(135deg, #f0fdf4, #dcfce7)';
         } else {
             almTitulo = 'Almuerzo de Plata';
             almDesc = `Has registrado ${stats.almuerzos} almuerzos en la planta. ¡Sigue manteniendo tu constancia!`;
             almIcono = '🥪';
-            almColor = 'linear-gradient(135deg, #fdf8f6, #fee2e2)';
         }
 
-        logrosHTML += `
-                    <div class="achievement-card" style="display: flex; align-items: center; gap: 15px; background: rgba(255, 255, 255, 0.7); padding: 12px 15px; border-radius: 12px; border: 1px solid rgba(226, 232, 240, 0.8); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); margin-top: 8px;">
-                        <div class="achievement-icon" style="font-size: 24px; background: ${almColor}; width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid rgba(0,0,0,0.05); flex-shrink: 0;">
-                            ${almIcono}
-                        </div>
-                        <div style="flex: 1;">
-                            <div style="font-weight: 700; font-size: 13px; color: #1e293b;">${almTitulo}</div>
-                            <div style="font-size: 11px; color: #64748b; margin-top: 2px;">${almDesc}</div>
-                        </div>
-                    </div>
-                `;
+        logro(almIcono, almTitulo, almDesc, 'violeta', nivel(stats.almuerzos, 'almuerzo', 'almuerzos'));
     }
 
     const hoy = new Date();
@@ -5488,6 +5432,35 @@ function renderHistoryPage() {
 
                 <!-- Pestaña Período: estadísticas y cómo se calculan -->
                 <div class="glass-card" data-pest="periodo">
+                    <div class="hs-total-periodo"><i class="fas fa-stopwatch" aria-hidden="true"></i>
+                        <div><b>${horasTxt(stats.horas_trabajadas)}</b><span>trabajadas en ${stats.diasTrabajados} ${stats.diasTrabajados === 1 ? 'día' : 'días'} · ${stats.almuerzos} ${stats.almuerzos === 1 ? 'almuerzo' : 'almuerzos'} en planta</span></div></div>
+
+                    <div class="rs-tiles">
+                        <div class="rs-tile rs-azul"><i class="fas fa-bolt" aria-hidden="true"></i><b>${horasTxt(stats.horas_extras_50)}</b><span>Extras 50 %</span><small>Lunes a viernes, autorizadas</small></div>
+                        <div class="rs-tile rs-violeta"><i class="fas fa-fire" aria-hidden="true"></i><b>${horasTxt(stats.horas_extras_100)}</b><span>Extras 100 %</span><small>Fin de semana, feriados y 00:00 a 06:00</small></div>
+                        <div class="rs-tile rs-naranja"><i class="fas fa-helmet-safety" aria-hidden="true"></i><b>${horasTxt(stats.horas_campo)}</b><span>En campo</span><small>Sus extras también están en 50 % y 100 %</small></div>
+                    </div>
+
+                    <div class="rs-grupos">
+                        <section class="rs-grupo ${stats.atrasos ? 'rs-rojo' : 'rs-verde'}">
+                            <h6><i class="fas fa-clock" aria-hidden="true"></i> Puntualidad</h6>
+                            <dl>
+                                <div><dt>Días con atraso</dt><dd>${stats.atrasos}</dd></div>
+                                <div><dt>Demoras acumuladas</dt><dd>${stats.minutosAtrasoTotal} min</dd></div>
+                                <div><dt>Salidas anticipadas</dt><dd>${stats.salidas_tempranas}</dd></div>
+                                <div><dt>Tolerancia de entrada</dt><dd>${textoToleranciaApp(periodoResumenOffset)}</dd></div>
+                            </dl>
+                        </section>
+                        <section class="rs-grupo rs-indigo">
+                            <h6><i class="fas fa-file-signature" aria-hidden="true"></i> Permisos y vacaciones</h6>
+                            <dl>
+                                <div><dt>Permisos personales</dt><dd>${stats.minutosPermisoPersonal > 0 ? formatMins(stats.minutosPermisoPersonal) : '—'}</dd></div>
+                                <div><dt>Permisos médicos</dt><dd>${stats.minutosPermisoMedico > 0 ? formatMins(stats.minutosPermisoMedico) : '—'}</dd></div>
+                                <div><dt>Tiempo justificado</dt><dd>${stats.minutosTiempoJustificado > 0 ? formatMins(stats.minutosTiempoJustificado) : '—'}</dd></div>
+                                <div><dt>Días de vacaciones</dt><dd>${stats.vacacionesEnPeriodo > 0 ? stats.vacacionesEnPeriodo : '—'}</dd></div>
+                            </dl>
+                        </section>
+                    </div>
 
                     <!-- Horario, receso y almuerzo (cómo se calculan las horas) -->
                     <details class="info-jornada" style="margin: -4px 0 14px; border: 1px solid #e2e8f0; border-radius: 12px; background: rgba(248, 250, 252, 0.85); padding: 10px 12px;">
@@ -5504,130 +5477,12 @@ function renderHistoryPage() {
                             <div style="margin-top: 6px;"><b>De 00:00 a 06:00:</b> las horas extra se cuentan al 100 %.</div>
                         </div>
                     </details>
-                    
-                    <div class="row g-3">
-                        <!-- Tarjeta 1: Asistencia y Almuerzos -->
-                        <div class="col-12 col-md-6">
-                            <div class="stat-card" style="padding: 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(226, 232, 240, 0.8); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.03); height: 100%; display: flex; flex-direction: column;">
-                                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px; border-bottom: 1.5px solid rgba(226, 232, 240, 0.8); padding-bottom: 10px;">
-                                    <div style="font-size: 20px; background: rgba(99, 102, 241, 0.1); width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 50%;">📅</div>
-                                    <div style="font-weight: 750; font-size: clamp(11px, 3.2vw, 13px); color: #1e293b; text-transform: uppercase; letter-spacing: 0.5px;">Asistencia y Almuerzos</div>
-                                </div>
-                                <div style="display: flex; flex-direction: column; gap: 12px; flex-grow: 1; justify-content: center;">
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600;">Días Trabajados</span>
-                                        <span style="font-size: clamp(15px, 4.5vw, 18px); color: #4f46e5; font-weight: 850;">${stats.diasTrabajados}</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600;">Horas Trabajadas</span>
-                                        <span style="font-size: clamp(14px, 4.2vw, 16px); color: #10b981; font-weight: 800;">${stats.horas_trabajadas}</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600;">Almuerzos en Planta</span>
-                                        <span style="font-size: clamp(15px, 4.5vw, 18px); color: #0284c7; font-weight: 850;">${stats.almuerzos}</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Tarjeta 2: Horas Extras y Campo -->
-                        <div class="col-12 col-md-6">
-                            <div class="stat-card" style="padding: 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(226, 232, 240, 0.8); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.03); height: 100%; display: flex; flex-direction: column;">
-                                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px; border-bottom: 1.5px solid rgba(226, 232, 240, 0.8); padding-bottom: 10px;">
-                                    <div style="font-size: 20px; background: rgba(245, 158, 11, 0.1); width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 50%;">⏳</div>
-                                    <div style="font-weight: 750; font-size: clamp(11px, 3.2vw, 13px); color: #1e293b; text-transform: uppercase; letter-spacing: 0.5px;">Horas Extras y Campo</div>
-                                </div>
-                                <div style="display: flex; flex-direction: column; gap: 12px; flex-grow: 1; justify-content: center;">
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <div>
-                                            <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600; display: block;">Extras (50%)</span>
-                                            <small style="font-size: 9px; color: #94a3b8; font-weight: 500;">(Lunes a viernes, autorizadas)</small>
-                                        </div>
-                                        <span style="font-size: clamp(14px, 4.2vw, 16px); color: #d97706; font-weight: 850;">${stats.horas_extras_50}</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <div>
-                                            <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600; display: block;">Extras (100%)</span>
-                                            <small style="font-size: 9px; color: #94a3b8; font-weight: 500;">(Fin de semana, feriados y de 00:00 a 06:00)</small>
-                                        </div>
-                                        <span style="font-size: clamp(14px, 4.2vw, 16px); color: #dc2626; font-weight: 850;">${stats.horas_extras_100}</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <div>
-                                            <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600; display: block;">Horas en Campo</span>
-                                            <small style="font-size: 9px; color: #94a3b8; font-weight: 500;">(Sus extras ya están sumadas arriba)</small>
-                                        </div>
-                                        <span style="font-size: clamp(14px, 4.2vw, 16px); color: #2563eb; font-weight: 850;">${stats.horas_campo}</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Tarjeta 3: Puntualidad y Control -->
-                        <div class="col-12 col-md-6">
-                            <div class="stat-card" style="padding: 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(226, 232, 240, 0.8); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.03); height: 100%; display: flex; flex-direction: column;">
-                                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px; border-bottom: 1.5px solid rgba(226, 232, 240, 0.8); padding-bottom: 10px;">
-                                    <div style="font-size: 20px; background: rgba(239, 68, 68, 0.1); width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 50%;">⏱️</div>
-                                    <div style="font-weight: 750; font-size: clamp(11px, 3.2vw, 13px); color: #1e293b; text-transform: uppercase; letter-spacing: 0.5px;">Puntualidad y Control</div>
-                                </div>
-                                <div style="display: flex; flex-direction: column; gap: 12px; flex-grow: 1; justify-content: center;">
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600;">Días con Atraso</span>
-                                        <span style="font-size: clamp(15px, 4.5vw, 18px); color: #1f2937; font-weight: 850;">${stats.atrasos}</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-                                        <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600;">Tolerancia de entrada</span>
-                                        <span style="font-size: clamp(12px, 3.4vw, 14px); color: #166534; font-weight: 800; text-align: right;">${textoToleranciaApp(periodoResumenOffset)}</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600;">Demoras Acumuladas</span>
-                                        <span style="font-size: clamp(13px, 3.8vw, 15px); color: #4b5563; font-weight: 800;">+${stats.minutosAtrasoTotal} min</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600;">Salidas Tempranas</span>
-                                        <span style="font-size: clamp(15px, 4.5vw, 18px); color: #10b981; font-weight: 850;">${stats.salidas_tempranas}</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Tarjeta 4: Administración del Tiempo -->
-                        <div class="col-12 col-md-6">
-                            <div class="stat-card" style="padding: 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(226, 232, 240, 0.8); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.03); height: 100%; display: flex; flex-direction: column;">
-                                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px; border-bottom: 1.5px solid rgba(226, 232, 240, 0.8); padding-bottom: 10px;">
-                                    <div style="font-size: 20px; background: rgba(16, 185, 129, 0.1); width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 50%;">🗓️</div>
-                                    <div style="font-weight: 750; font-size: clamp(11px, 3.2vw, 13px); color: #1e293b; text-transform: uppercase; letter-spacing: 0.5px;">Administración del Tiempo</div>
-                                </div>
-                                <div style="display: flex; flex-direction: column; gap: 12px; flex-grow: 1; justify-content: center;">
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600;">Permisos Personales</span>
-                                        <span style="font-size: clamp(14px, 4.2vw, 16px); color: var(--indigo); font-weight: 850;">${stats.minutosPermisoPersonal > 0 ? formatMins(stats.minutosPermisoPersonal) : '—'}</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600;">Permisos Médicos</span>
-                                        <span style="font-size: clamp(14px, 4.2vw, 16px); color: var(--teal); font-weight: 850;">${stats.minutosPermisoMedico > 0 ? formatMins(stats.minutosPermisoMedico) : '—'}</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600;">Tiempo Justificado</span>
-                                        <span style="font-size: clamp(14px, 4.2vw, 16px); color: #eab308; font-weight: 850;">${stats.minutosTiempoJustificado > 0 ? formatMins(stats.minutosTiempoJustificado) : '—'}</span>
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600;">Días de vacaciones en el período</span>
-                                        <span style="font-size: clamp(14px, 4.2vw, 16px); color: #0284c7; font-weight: 850;">${stats.vacacionesEnPeriodo > 0 ? stats.vacacionesEnPeriodo + ' día(s)' : '—'}</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
                 </div>
 
                 <!-- Pestaña Logros -->
                 <div class="glass-card" data-pest="logros">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                        <h5 class="fw-bold m-0" style="font-size: clamp(14px, 4.5vw, 16px); color: #1e3a8a;"><i class="fas fa-trophy text-warning"></i> Mis Logros</h5>
-                        <span style="font-size: 10px; color: #64748b; font-weight: 600;">Actual al: ${obtenerFechaHoraActualFormateada()}</span>
-                    </div>
-                    <div style="display: flex; flex-direction: column; gap: 10px;">
+                    <h5 class="fw-bold mb-3"><i class="fas fa-trophy text-warning"></i> Mis logros</h5>
+                    <div class="rs-logros">
                         ${logrosHTML}
                     </div>
                 </div>
