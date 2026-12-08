@@ -19,6 +19,8 @@ let registrosHoy = [];
 let consumidosHoy = new Set();
 let secuenciaRecalculo = 0;
 const cacheEmpleados = new Map();
+const fichasEnCamino = new Map();   // id → lectura en curso, para no pedir la misma ficha dos veces
+let registrosListos = false;
 
 // ============================================================
 //  UTILIDADES
@@ -53,7 +55,7 @@ function convertirUrlDrive(url) {
     const urlStr = safeString(url);
     if (!urlStr) return null;
     
-    if (urlStr.includes('lh3.googleusercontent.com')) return urlStr;
+    if (urlStr.startsWith('data:image/') || urlStr.includes('lh3.googleusercontent.com')) return urlStr;
     
     let fileId = null;
     let match = urlStr.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
@@ -271,6 +273,7 @@ function actualizarStats() {
     if ($('totalCount')) $('totalCount').textContent = total;
     if ($('pendingCount')) $('pendingCount').textContent = pendientes;
     if ($('consumedCount')) $('consumedCount').textContent = consumidos;
+    if ($('tabPendientes')) $('tabPendientes').textContent = pendientes;
 }
 
 // ============================================================
@@ -319,7 +322,7 @@ function renderizarLista(lista) {
     if (!lista || lista.length === 0) {
         let mensaje = '';
         if (filtroActual === 'pendientes') mensaje = '✅ No hay almuerzos pendientes';
-        else if (filtroActual === 'consumidos') mensaje = '📋 No hay almuerzos consumidos registrados';
+        else if (filtroActual === 'consumidos') mensaje = '📋 Todavía no hay almuerzos entregados';
         else mensaje = '🍽️ No hay empleados que almuerzan en planta hoy';
         
         container.innerHTML = `
@@ -356,7 +359,7 @@ function renderizarLista(lista) {
                  data-nombre="${nombre}"
                  onclick="${consumido || procesando ? '' : `registrarConsumo('${id.replace(/'/g, "\\'")}', '${nombre.replace(/'/g, "\\'")}')`}">
                 ${tieneFoto ? 
-                    `<img class="emp-photo" src="${escapeHtml(fotoUrl)}" alt="${nombre}" 
+                    `<img class="emp-photo" loading="lazy" decoding="async" src="${escapeHtml(fotoUrl)}" alt="${nombre}" 
                           onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
                      <div class="emp-photo-placeholder" style="display:none">${inicial}</div>` : 
                     `<div class="emp-photo-placeholder">${inicial}</div>`
@@ -370,7 +373,7 @@ function renderizarLista(lista) {
                     </div>
                 </div>
                 <div class="emp-status ${consumido ? 'status-consumed' : 'status-pending'}">
-                    ${consumido ? '<i class="bi bi-check-circle-fill"></i> Consumido' : '<i class="bi bi-egg-fried"></i> Servir'}
+                    ${consumido ? '<i class="bi bi-check-circle-fill"></i> Entregado' : '<i class="bi bi-egg-fried"></i> Entregar'}
                 </div>
             </div>
         `;
@@ -395,7 +398,7 @@ async function registrarConsumo(id, nombre) {
     empleados[empleadoIndex].consumido = true;
     actualizarStats();
     filtrarLista();
-    mostrarToast(`✓ ${nombre} - Almuerzo marcado como consumido`);
+    mostrarToast(`✓ ${nombre} - Almuerzo entregado`);
     
     try {
         const res = await marcarConsumido(id, nombre);
@@ -446,6 +449,8 @@ function iniciarTiempoReal() {
     const hoyStr = hoyCatering();
     fechaTiempoReal = hoyStr;
     tiempoRealActivo = true;
+    registrosListos = false;
+    cargarFichasGuardadas(hoyStr);
 
     const fallo = (err) => {
         if (!tiempoRealActivo) return; // el primer error ya cortó ambos listeners
@@ -460,6 +465,7 @@ function iniciarTiempoReal() {
         .where('tipo', 'in', ['ENTRADA', 'SOLO_ALMUERZO'])
         .onSnapshot(snap => {
             registrosHoy = snap.docs.map(d => d.data());
+            registrosListos = true;
             recalcularEnVivo();
         }, fallo));
 
@@ -478,43 +484,84 @@ function asegurarTiempoReal() {
     if (!iniciarTiempoReal()) cargarDatos();
 }
 
+// Fichas ya leídas hoy en este equipo: la lista abre completa sin volver a descargar las fotos
+function cargarFichasGuardadas(hoyStr) {
+    try {
+        const g = JSON.parse(localStorage.getItem('catering_fichas') || 'null');
+        if (g && g.fecha === hoyStr) {
+            Object.entries(g.fichas).forEach(([id, f]) => cacheEmpleados.set(id, f));
+        } else {
+            cacheEmpleados.clear();
+        }
+    } catch (e) { /* caché dañada: se vuelve a leer */ }
+}
+
+function guardarFichas() {
+    try {
+        const fichas = {};
+        cacheEmpleados.forEach((f, id) => { if (f) fichas[id] = f; });
+        localStorage.setItem('catering_fichas', JSON.stringify({ fecha: fechaTiempoReal, fichas }));
+    } catch (e) { /* sin espacio: solo queda en memoria */ }
+}
+
+// Lee las fichas en grupos de 30 (límite de Firestore) en vez de una por persona
+function leerFichas(ids) {
+    const nuevas = ids.filter(id => !fichasEnCamino.has(id));
+    for (let i = 0; i < nuevas.length; i += 30) {
+        const grupo = nuevas.slice(i, i + 30);
+        const lectura = window.db.collection('empleados')
+            .where(window.firebase.firestore.FieldPath.documentId(), 'in', grupo)
+            .get()
+            .then(snap => {
+                const halladas = new Map(snap.docs.map(d => [d.id, d.data()]));
+                grupo.forEach(id => {
+                    const f = halladas.get(id);
+                    cacheEmpleados.set(id, f ? { nombre: f.nombre, area: f.area, foto_url: f.foto_url } : null);
+                });
+            })
+            .catch(e => console.warn('[CATERING] No se pudieron leer las fichas:', e.message))
+            .finally(() => grupo.forEach(id => fichasEnCamino.delete(id)));
+        grupo.forEach(id => fichasEnCamino.set(id, lectura));
+    }
+    return Promise.all(ids.map(id => fichasEnCamino.get(id)));
+}
+
 // Arma la lista del día a partir de los listeners (mismo criterio que obtenerListaCatering)
 async function recalcularEnVivo() {
+    if (!registrosListos) return;
     const seq = ++secuenciaRecalculo;
     const seleccion = registrosHoy.filter(r => {
         const v = String(r.almuerzo || '').toUpperCase().trim();
         return v === 'SI' || v === 'SÍ';
     });
 
-    // Las fichas se leen una vez por sesión de la página
-    const faltan = [...new Set(seleccion.map(r => String(r.empleadoId)))].filter(id => !cacheEmpleados.has(id));
-    await Promise.all(faltan.map(async id => {
-        try {
-            const snap = await window.db.collection('empleados').doc(id).get();
-            cacheEmpleados.set(id, snap.exists ? snap.data() : null);
-        } catch (e) {
-            console.warn('[CATERING] No se pudo leer la ficha', id, e.message);
+    const pintar = () => {
+        const lista = [];
+        for (const r of seleccion) {
+            const emp = cacheEmpleados.get(String(r.empleadoId));
+            if (emp === null) continue;   // sin ficha
+            lista.push({
+                id: r.empleadoId,
+                nombre: (emp && emp.nombre) || r.nombre,
+                area: emp ? emp.area : '…',
+                foto_url: emp ? emp.foto_url : '',
+                hora_entrada: r.hora,
+                consumido: consumidosHoy.has(r.empleadoId)
+            });
         }
-    }));
-    if (seq !== secuenciaRecalculo) return; // llegó una actualización más nueva
+        empleados = lista;
+        actualizarStats();
+        filtrarLista();
+        actualizarHoraActualizacion();
+    };
 
-    const lista = [];
-    for (const r of seleccion) {
-        const emp = cacheEmpleados.get(String(r.empleadoId));
-        if (!emp) continue;
-        lista.push({
-            id: r.empleadoId,
-            nombre: emp.nombre,
-            area: emp.area,
-            foto_url: emp.foto_url,
-            hora_entrada: r.hora,
-            consumido: consumidosHoy.has(r.empleadoId)
-        });
-    }
-    empleados = lista;
-    actualizarStats();
-    filtrarLista();
-    actualizarHoraActualizacion();
+    // Primero con el nombre de la marcación; áreas y fotos llegan después
+    pintar();
+    const faltan = [...new Set(seleccion.map(r => String(r.empleadoId)))].filter(id => !cacheEmpleados.has(id));
+    if (!faltan.length) return;
+    await leerFichas(faltan);
+    guardarFichas();
+    if (seq === secuenciaRecalculo) pintar();
 }
 
 function iniciarRecargaAutomatica() {
@@ -525,7 +572,20 @@ function iniciarRecargaAutomatica() {
     }, 45000);
 }
 
+// Cambia entre las pestañas Menú y Almuerzos y recuerda la última usada
+function verPestana(nombre) {
+    const almuerzos = nombre === 'almuerzos';
+    $('panelMenu').classList.toggle('hidden', almuerzos);
+    $('panelAlmuerzos').classList.toggle('hidden', !almuerzos);
+    [['tabMenu', !almuerzos], ['tabAlmuerzos', almuerzos]].forEach(([id, activa]) => {
+        $(id).classList.toggle('activa', activa);
+        $(id).setAttribute('aria-selected', String(activa));
+    });
+    localStorage.setItem('catering_pestana', almuerzos ? 'almuerzos' : 'menu');
+}
+
 function restaurarPreferencias() {
+    if (localStorage.getItem('catering_pestana') === 'almuerzos') verPestana('almuerzos');
     const filtroGuardado = localStorage.getItem('catering_filtro');
     if (filtroGuardado && ['todos', 'pendientes', 'consumidos'].includes(filtroGuardado)) {
         filtroActual = filtroGuardado;
@@ -702,12 +762,18 @@ function renderMenu(data) {
         (tieneHoy ? `<div class="menu-linea">${textoMenuDia(mHoy)}</div>`
                   : `<div class="menu-vacio">Aún no se registró el menú de hoy</div>`);
 
-    $('menuSemana').innerHTML = `<table class="menu-tabla"><thead><tr><th>Día</th><th>Sopa</th><th>Plato fuerte</th><th>Bebida</th></tr></thead><tbody>` +
-        DIAS_MENU.map(d => {
+    // Una tarjeta por día; sábado y domingo solo si tienen menú
+    $('menuSemana').innerHTML = DIAS_MENU
+        .filter(d => !['sabado', 'domingo'].includes(d.key) || CAMPOS_MENU.some(c => menuActual[d.key][c.key]))
+        .map(d => {
             const m = menuActual[d.key];
-            const celda = c => m[c.key] ? escapeHtml(m[c.key]) : '<span style="color:#94a3b8">—</span>';
-            return `<tr class="${d.key === hoy ? 'hoy' : ''}"><td>${d.label}</td>${CAMPOS_MENU.map(c => `<td>${celda(c)}</td>`).join('')}</tr>`;
-        }).join('') + '</tbody></table>';
+            const platos = CAMPOS_MENU.filter(c => m[c.key])
+                .map(c => `<div class="dia-linea"><span>${c.label}</span><b>${escapeHtml(m[c.key])}</b></div>`).join('');
+            return `<article class="menu-dia${d.key === hoy ? ' hoy' : ''}">
+                <h3>${d.label}${d.key === hoy ? ' <em>Hoy</em>' : ''}</h3>
+                ${platos || '<div class="menu-vacio">Sin registrar</div>'}
+            </article>`;
+        }).join('');
 }
 
 // Escucha el menú en vivo; si falla, reintenta y muestra el último dato conocido
@@ -807,35 +873,48 @@ function mostrarErrorExterno(msg, esError = true) {
     el.classList.remove('hidden');
 }
 
+let canjeandoCodigo = false;
+
 async function pedirCodigoExterno() {
-    const tel = $('extTel').value.trim();
-    if (!tel) return mostrarErrorExterno('Escribe tu celular.');
+    const tel = $('extTel').value.replace(/[\s-]/g, '');
+    // Se revisa aquí para no esperar al servidor por un número mal escrito
+    if (!/^(\+?593|0)9\d{8}$/.test(tel)) return mostrarErrorExterno('Escribe tu celular, por ejemplo 09XXXXXXXX.');
     const btn = $('btnPedirCodigo');
     btn.disabled = true;
     btn.textContent = 'Enviando...';
+    // El servidor tarda unos segundos: el campo del código aparece ya
+    $('ext-codigo-box').classList.remove('hidden');
+    $('extCodigo').value = '';
+    $('extCodigo').focus();
+    mostrarErrorExterno('Enviando el código a tu WhatsApp…', false);
+    let enviado = false;
     try {
         const res = await window.FirebaseBackend._post({ accion: 'pedirCodigoExterno', telefono: tel });
         if (res && res.ok) {
-            $('ext-codigo-box').classList.remove('hidden');
+            enviado = true;
             mostrarErrorExterno(res.mensaje || 'Revisa tu WhatsApp.', false);
-            $('extCodigo').focus();
         } else {
             mostrarErrorExterno((res && res.error) || 'No se pudo enviar el código.');
         }
     } catch (e) {
         mostrarErrorExterno('Error de conexión. Intenta de nuevo.');
     } finally {
+        if (!enviado) $('ext-codigo-box').classList.add('hidden');
         btn.disabled = false;
-        btn.textContent = 'Enviar código por WhatsApp';
+        btn.textContent = enviado ? 'Reenviar código' : 'Enviar código por WhatsApp';
     }
 }
 
 async function canjearCodigoExterno() {
-    const tel = $('extTel').value.trim();
+    if (canjeandoCodigo) return;   // se llama al sexto dígito y también con el botón
+    const tel = $('extTel').value.replace(/[\s-]/g, '');
     const codigo = $('extCodigo').value.trim();
     if (!/^\d{6}$/.test(codigo)) return mostrarErrorExterno('El código tiene 6 dígitos.');
     const btn = $('btnEntrarExterno');
+    canjeandoCodigo = true;
     btn.disabled = true;
+    btn.textContent = 'Verificando...';
+    mostrarErrorExterno('Verificando el código…', false);
     try {
         const r = await window.FirebaseBackend._post({ accion: 'canjearCodigoExterno', telefono: tel, codigo: codigo });
         if (!r || !r.ok || !r.customToken) return mostrarErrorExterno((r && r.error) || 'Código incorrecto.');
@@ -849,7 +928,9 @@ async function canjearCodigoExterno() {
     } catch (e) {
         mostrarErrorExterno('Error de conexión. Intenta de nuevo.');
     } finally {
+        canjeandoCodigo = false;
         btn.disabled = false;
+        btn.textContent = 'Entrar';
     }
 }
 
@@ -857,6 +938,7 @@ async function canjearCodigoExterno() {
 async function salirCatering() {
     if (!confirm('¿Salir de Catering en este equipo?')) return;
     localStorage.removeItem('CATERING_EXTERNO');
+    localStorage.removeItem('catering_fichas');
     localStorage.removeItem('CATERING_SESSION');
     try {
         if (window.firebase && window.firebase.auth) await window.firebase.auth().signOut();

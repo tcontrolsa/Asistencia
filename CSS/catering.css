@@ -333,3 +333,23 @@
 .menu-editor-acciones button.primary { background: #b91c1c; color: #fff; }
 .menu-aviso { color: #b91c1c; font-size: 12.5px; margin-top: 6px; }
 .btn-link-ext { background: none; border: 0; color: #b91c1c; font-size: 13px; text-decoration: underline; margin-top: 12px; display: block; width: 100%; }
+
+/* Pestañas y paneles */
+.pestanas { display: flex; gap: 6px; padding: 10px 12px 0; background: #fff; border-bottom: 1px solid #e2e8f0; }
+.pestana { flex: 1; border: 0; background: none; padding: 12px 8px; font-weight: 700; font-size: 15px; color: #64748b; border-bottom: 3px solid transparent; }
+.pestana.activa { color: #b91c1c; border-bottom-color: #dc2626; }
+.pestana-num { display: inline-block; min-width: 22px; margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; }
+.panel { padding-top: 14px; }
+.panel .menu-card { margin: 0 14px; }
+.menu-card-hoy { border-left: 4px solid #dc2626; }
+.seccion-titulo { font-size: 13px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: .04em; margin: 18px 16px 8px; }
+.semana { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; padding: 0 14px; }
+.menu-dia { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px 14px; }
+.menu-dia.hoy { border-color: #dc2626; background: #fef2f2; }
+.menu-dia h3 { font-size: 14px; font-weight: 800; color: #0f172a; margin: 0 0 6px; display: flex; justify-content: space-between; }
+.menu-dia h3 em { font-style: normal; font-size: 11px; color: #fff; background: #dc2626; border-radius: 999px; padding: 2px 8px; }
+.dia-linea { margin-bottom: 4px; }
+.dia-linea span { display: block; font-size: 11px; color: #64748b; text-transform: uppercase; }
+.dia-linea b { font-size: 13.5px; font-weight: 600; color: #1e293b; }
+.panel > .btn-menu-editar, .panel > .menu-editor { display: block; margin: 14px 14px 16px; }
+#panelMenu { padding-bottom: 16px; }

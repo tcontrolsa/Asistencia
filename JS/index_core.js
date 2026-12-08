@@ -7156,6 +7156,76 @@ function verificarSupAdminAlmuerzo(emp) {
     }).catch(() => { window._supAdminAlm = undefined; });
 }
 
+// ===== Entrega del almuerzo: la marca el colaborador y Catering la ve en vivo (consumo_almuerzos) =====
+const ENTREGA_DESDE_MIN = 12 * 60;   // 12:00
+const ENTREGA_HASTA_MIN = 15 * 60;   // 15:00
+let entregaHoy = { clave: '', estado: 'cargando', hora: '' };
+let desuscribirEntrega = null;
+let timerEntrega = null;
+
+function escucharEntrega() {
+    const clave = `${empleado.id}_${window.FirebaseBackend._hoyStr()}`;
+    if (entregaHoy.clave === clave && desuscribirEntrega) return;
+    if (desuscribirEntrega) desuscribirEntrega();
+    entregaHoy = { clave: clave, estado: 'cargando', hora: '' };
+    desuscribirEntrega = window.db.collection('consumo_almuerzos').doc(clave).onSnapshot({ includeMetadataChanges: true }, doc => {
+        // "entregado" solo cuando el servidor confirmó; antes queda "guardando"
+        entregaHoy.estado = !doc.exists ? 'pendiente' : (doc.metadata.hasPendingWrites ? 'guardando' : 'entregado');
+        entregaHoy.hora = doc.exists ? String(doc.data().hora || '').slice(0, 5) : '';
+        pintarEntrega();
+    }, err => {
+        console.warn('No se pudo consultar la entrega del almuerzo:', err);
+        desuscribirEntrega = null;
+        entregaHoy.estado = 'error';
+        pintarEntrega();
+    });
+}
+
+function entregaInnerHtml() {
+    const nota = t => `<div style="font-size:12px; color:#64748b; font-weight:600;">${t}</div>`;
+    if (entregaHoy.estado === 'entregado') {
+        return `<div style="font-size:15px; font-weight:800; color:#15803d;"><i class="fas fa-check-circle"></i> Almuerzo entregado${entregaHoy.hora ? ' · ' + entregaHoy.hora : ''}</div>`;
+    }
+    if (entregaHoy.estado === 'guardando') return nota('<i class="fas fa-sync fa-spin"></i> Guardando… se confirmará al haber conexión.');
+    if (entregaHoy.estado === 'cargando') return nota('Consultando tu almuerzo…');
+    if (entregaHoy.estado === 'error') return nota('No se pudo consultar la entrega.') + '<button class="btn btn-sm btn-outline-secondary mt-2" onclick="renderAlmuerzoPage()">Reintentar</button>';
+
+    const ahora = new Date();
+    const min = ahora.getHours() * 60 + ahora.getMinutes();
+    if (min >= ENTREGA_HASTA_MIN) return nota('El registro de entrega de hoy cerró a las 15:00.');
+    const antes = min < ENTREGA_DESDE_MIN;
+    return `<button class="btn btn-success w-100" ${antes ? 'disabled' : 'onclick="window.marcarEntregaAlmuerzo()"'} style="font-size:15px; font-weight:800; padding:12px; border-radius:12px;">
+            <i class="fas fa-utensils"></i> Ya recibí mi almuerzo
+        </button>` + (antes ? '<div style="margin-top:6px;">' + nota('Se habilita desde las 12:00.') + '</div>' : '');
+}
+
+function pintarEntrega() {
+    const el = document.getElementById('entregaAlmuerzo');
+    if (el) el.innerHTML = entregaInnerHtml();
+}
+
+// Solo para quien eligió almorzar en planta (los mismos que ve Catering)
+function tarjetaEntregaHtml(almuerzo) {
+    if (!['SI', 'PLANTA'].includes(almuerzo) || !window.db || !window.FirebaseBackend || !empleado.id) return '';
+    escucharEntrega();
+    // Si la pantalla quedó abierta antes de las 12:00, el botón se habilita solo
+    clearTimeout(timerEntrega);
+    const ahora = new Date();
+    const faltan = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate(), 12, 0, 1) - ahora;
+    if (faltan > 0) timerEntrega = setTimeout(pintarEntrega, faltan);
+    return `<div class="glass-card text-center mb-3" id="entregaAlmuerzo" style="border-radius:16px; padding:14px; background:white; border:1px solid #e2e8f0;">${entregaInnerHtml()}</div>`;
+}
+
+window.marcarEntregaAlmuerzo = function () {
+    if (!confirm('¿Confirmas que ya recibiste tu almuerzo?')) return;
+    window.FirebaseBackend.marcarAlmuerzoConsumido({ empleadoId: String(empleado.id), nombre: empleado.nombre })
+        .then(() => mostrarToast('Entrega registrada. ¡Buen provecho!', 'success'))
+        .catch(e => {
+            console.error('Error al registrar la entrega del almuerzo:', e);
+            mostrarToast('No se pudo registrar la entrega. Intenta de nuevo.', 'error');
+        });
+};
+
 function renderAlmuerzoPage() {
     const mainContent = document.getElementById('mainContent');
     const esCumpleanosHoy = esCumpleanos(empleado.fechaNacimiento);
@@ -7520,6 +7590,7 @@ function renderAlmuerzoPage() {
                 <!-- Pestaña Hoy: tu estado, acciones y el menú de hoy -->
                 <div data-pest="hoy">
                 ${cardEstadoAlmuerzoHTML}
+                ${tarjetaEntregaHtml(almuerzo)}
                 ${accionesAlmuerzoHTML}
                 </div>
 
