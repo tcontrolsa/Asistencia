@@ -5634,7 +5634,7 @@ function renderHistoryPage() {
                 
                 <!-- Pestaña Historial -->
                 <div class="glass-card" data-pest="historial">
-                    <h5 class="fw-bold mb-3" style="font-size: clamp(14px, 4.5vw, 16px);"><i class="fas fa-history"></i> Historial completo</h5>
+                    <h5 class="fw-bold mb-3" style="font-size: clamp(14px, 4.5vw, 16px);"><i class="fas fa-history"></i> Mis marcaciones</h5>
                     <div id="historialAgrupado"></div>
                 </div>
             </div>
@@ -6342,304 +6342,197 @@ function tieneMarcaApp(regs) {
     return regs.some(r => ['ENTRADA', 'SALIDA'].includes(String(getVal(r, 'tipo', 3) || r[3]).toUpperCase()));
 }
 
+// ---------------------------------------------------------------- Historial (Mi resumen)
+// Una fila por día que se lee sola: horas con su nombre, total trabajado y etiquetas solo cuando hay algo que contar.
+const HIST_TIPOS = {
+    VACACIONES: 'Vacaciones', VACACION: 'Vacaciones', PERMISO_PERSONAL: 'Permiso personal', PERMISO_MEDICO: 'Permiso médico',
+    CALAMIDAD: 'Calamidad doméstica', PERMISO: 'Permiso', FALTA_JUSTIFICADA: 'Falta justificada', FALTA: 'Falta',
+    FALTA_INJUSTIFICADA: 'Falta injustificada', INASISTENCIA: 'Falta', TRABAJO_DE_CAMPO: 'Trabajo en campo', CAMPO: 'Trabajo en campo'
+};
+const HIST_MOTIVOS = {
+    permiso_medico: 'Permiso médico', permiso_personal: 'Permiso personal', salida_justificada: 'Otro motivo',
+    entrada_justificada: 'Entrada justificada', salida_campo: 'Salida a campo', regreso_campo: 'Regreso de campo',
+    cumpleanos: 'Cumpleaños', salida_pasante: 'Salida de pasante'
+};
+const histTipo = r => String(getVal(r, 'tipo', 3) || r.tipo || r[3] || '').toUpperCase();
+const histFechaLocal = f => new Date(String(f).slice(0, 10) + 'T12:00:00');
+const histIso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const histDur = m => { const h = Math.floor(m / 60), r = Math.round(m % 60); return h ? (r ? `${h} h ${r} min` : `${h} h`) : `${r} min`; };
+const histPlural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+function histHora(r) {
+    if (!r) return '';
+    const m = obtenerMinutos(getVal(r, 'hora', 5) || getVal(r, 'timestamp', 2) || r.hora || r.timestamp || r[5] || r[2]);
+    return m === null ? '' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
+}
+function histMotivo(v) {
+    const t = String(v || '').trim();
+    if (!t) return '';
+    if (HIST_MOTIVOS[t.toLowerCase()]) return HIST_MOTIVOS[t.toLowerCase()];
+    if (!/^[A-Za-z]+(_[A-Za-z]+)+$/.test(t)) return t;
+    const s = t.replace(/_/g, ' ').toLowerCase();
+    return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// Todo lo que se muestra de un día
+function resumenDiaHistorial(fecha, regs) {
+    const f = histFechaLocal(fecha);
+    const festivo = f.getDay() === 0 || f.getDay() === 6 || esFeriado(String(fecha).slice(0, 10));
+    const esHoy = String(fecha).slice(0, 10) === histIso(new Date());
+    const neto = netoDiaApp(fecha, regs);
+    const marca = tieneMarcaApp(regs) || neto.periodos.length > 0;
+    const ausencia = regs.map(histTipo).find(t => HIST_TIPOS[t]);
+    const entrada = regs.find(r => histTipo(r) === 'ENTRADA');
+    const horaEntrada = entrada ? (getVal(entrada, 'hora', 5) || getVal(entrada, 'timestamp', 2) || entrada.hora || entrada.timestamp || entrada[5] || entrada[2]) : '';
+    const atraso = entrada && !festivo ? calcularMinutosAtraso(horaEntrada, fecha) : 0;
+    const tolerado = entrada && !festivo && !atraso ? minutosToleradosApp(horaEntrada, fecha) : 0;
+    const tramos = neto.periodos.map(p => ({ e: histHora(p.entrada), s: histHora(p.salida) }));
+    const sinSalida = tramos.some(t => t.e && !t.s);
+    const sinEntrada = tramos.some(t => !t.e && t.s);
+
+    const etiquetas = [], notas = [];
+    const poner = (lista, texto, clase) => { if (texto && !lista.some(x => x.texto === texto)) lista.push({ texto, clase }); };
+    if (atraso) poner(etiquetas, `Atraso ${histDur(atraso)}`, 'mal');
+    if (tolerado) poner(etiquetas, `${histDur(tolerado)} dentro de la tolerancia`, 'bien');
+    if (sinSalida && !esHoy) poner(etiquetas, 'Sin salida marcada', 'ojo');
+    if (sinEntrada) poner(etiquetas, 'Sin entrada marcada', 'ojo');
+    if (regs.some(r => String(getVal(r, 'tipo_salida', 18) || r[18] || '').includes('SALIDA_TEMPRANA'))) poner(etiquetas, 'Salida anticipada', 'ojo');
+
+    const conMinutos = {};
+    regs.forEach(r => {
+        [['permiso_personal_mins', 22, 'PERMISO_PERSONAL', 'Permiso personal'], ['permiso_medico_mins', 23, 'PERMISO_MEDICO', 'Permiso médico'],
+        ['tiempo_justificado_mins', 24, 'JUSTIFICADO', 'Tiempo justificado']].forEach(([campo, col, tipo, nombre]) => {
+            const m = Number(getVal(r, campo, col) || r[col] || 0);
+            if (m > 0) conMinutos[tipo] = { nombre, m: (conMinutos[tipo] ? conMinutos[tipo].m : 0) + m };
+        });
+    });
+    Object.values(conMinutos).forEach(x => poner(etiquetas, `${x.nombre} ${histDur(x.m)}`, 'info'));
+    // El permiso del día, una sola vez (si ya salió con sus minutos o es el título del día, no se repite)
+    if (marca && ausencia && !conMinutos[ausencia]) poner(etiquetas, HIST_TIPOS[ausencia], 'info');
+    if (regs.some(r => ['SALIDA_CAMPO', 'RETORNO_CAMPO'].includes(histTipo(r)) || String(getVal(r, 'modo', 10) || r[10] || '') === 'CAMPO')) poner(etiquetas, 'En campo', 'info');
+
+    const almuerzo = regs.map(r => String(getVal(r, 'almuerzo', 4) || r.almuerzo || '').toUpperCase()).find(v => v);
+    if (marca && ['SI', 'PLANTA', 'EXTRA'].includes(almuerzo)) poner(etiquetas, 'Almorzó en planta', 'gris');
+    else if (marca && ['NO', 'FUERA'].includes(almuerzo)) poner(etiquetas, 'Almorzó fuera', 'gris');
+
+    regs.forEach(r => {
+        const tarde = histMotivo(getVal(r, 'razon_entrada_tardia', 16) || r[16]);
+        const salida = histMotivo(getVal(r, 'razon_salida', 14) || r[14]);
+        const permiso = histMotivo(getVal(r, 'razon_permiso', 19) || r[19]);
+        const ausente = histMotivo(getVal(r, 'razon_ausencia', 21) || r[21]);
+        const yaDicho = t => !t || etiquetas.some(x => x.texto === t) || t === HIST_TIPOS[ausencia] || t === 'Vacación';
+        if (!yaDicho(tarde)) poner(notas, `${atraso ? 'Motivo del atraso' : 'Motivo de la entrada'}: ${tarde}`);
+        if (!yaDicho(salida)) poner(notas, `Motivo de la salida: ${salida}`);
+        [permiso, ausente].forEach(t => { if (!yaDicho(t) && t !== salida && t !== tarde) poner(notas, `Motivo: ${t}`); });
+    });
+
+    let estado = 'bien';
+    if (!marca) estado = ausencia === 'VACACIONES' || ausencia === 'VACACION' ? 'vac' : 'ojo';
+    else if (atraso) estado = 'mal';
+    else if ((sinSalida && !esHoy) || sinEntrada) estado = 'ojo';
+
+    const titulo = marca ? '' : (HIST_TIPOS[ausencia] || (regs.some(r => histTipo(r) === 'SOLO_ALMUERZO') ? 'Solo registro de almuerzo' : 'Sin marcación'));
+    const total = neto.tramos.length ? histDur(neto.neto) : (marca && esHoy ? 'En curso' : '');
+    return { f, esHoy, marca, tramos, total, titulo, estado, etiquetas, notas, atraso, trabajado: esDiaTrabajadoApp(regs),
+        neto: neto.neto, esAusencia: !marca && !!ausencia };
+}
+
+function histDiaHtml(d) {
+    const horas = d.tramos.map(t => `<span class="hs-tramo"><span><small>Entrada</small>${t.e || '—'}</span><i class="fas fa-arrow-right" aria-hidden="true"></i><span><small>Salida</small>${t.s || (d.esHoy ? 'pendiente' : '—')}</span></span>`).join('');
+    return `<li class="hs-dia hs-${d.estado}">
+        <div class="hs-fecha"><b>${d.f.getDate()}</b><span>${d.esHoy ? 'Hoy' : d.f.toLocaleDateString('es-EC', { weekday: 'short' }).replace('.', '')}</span></div>
+        <div class="hs-cuerpo">
+            <div class="hs-linea">${d.marca ? `<div class="hs-horas">${horas || '<span class="hs-titulo">Trabajo en campo</span>'}</div>` : `<span class="hs-titulo">${escapeHtml(d.titulo)}</span>`}
+                ${d.total ? `<strong class="hs-total">${d.total}</strong>` : ''}</div>
+            ${d.etiquetas.length ? `<div class="hs-etiquetas">${d.etiquetas.map(x => `<span class="hs-et hs-et-${x.clase}">${escapeHtml(x.texto)}</span>`).join('')}</div>` : ''}
+            ${d.notas.map(n => `<p class="hs-nota">${escapeHtml(n.texto)}</p>`).join('')}
+        </div></li>`;
+}
+
+// Semana de lunes a domingo
+function histLunes(f) {
+    const d = new Date(f);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return d;
+}
+function histNombreSemana(clave) {
+    const ini = histFechaLocal(clave), fin = new Date(ini);
+    fin.setDate(fin.getDate() + 6);
+    const mes = d => d.toLocaleDateString('es-EC', { month: 'long' });
+    const rango = ini.getMonth() === fin.getMonth() ? `${ini.getDate()} al ${fin.getDate()} de ${mes(fin)}` : `${ini.getDate()} de ${mes(ini)} al ${fin.getDate()} de ${mes(fin)}`;
+    const esta = histLunes(new Date(histIso(new Date()) + 'T12:00:00'));
+    const anterior = new Date(esta);
+    anterior.setDate(anterior.getDate() - 7);
+    if (clave === histIso(esta)) return { titulo: 'Esta semana', rango };
+    if (clave === histIso(anterior)) return { titulo: 'Semana pasada', rango };
+    return { titulo: rango, rango: '' };
+}
+
 function actualizarHistorialAgrupado() {
     const container = document.getElementById('historialAgrupado');
     if (!container) return;
 
     if (cargandoRegistros) {
-        container.innerHTML = (typeof tcEsq === 'function') ? tcEsq('lista', 5) : `
-                    <div class="text-center py-4">
-                        <div class="spinner-border text-primary spinner-border-sm" role="status" style="width: 24px; height: 24px; border-width: 2.5px;"></div>
-                        <p class="text-muted mt-2" style="font-size: 13px; font-weight: 500;">Cargando historial de marcaciones...</p>
-                    </div>
-                `;
+        container.innerHTML = (typeof tcEsq === 'function') ? tcEsq('lista', 5) : '<p class="hs-vacio">Cargando historial de marcaciones…</p>';
         return;
     }
 
-    const tieneVacaciones = vacacionesCompletas && vacacionesCompletas.length > 0;
-    const tieneRegs = registrosCompletos && registrosCompletos.length > 0;
-    if (!tieneRegs && !tieneVacaciones) {
-        container.innerHTML = '<p class="text-muted text-center py-3" style="font-size: clamp(12px, 3.8vw, 14px);">No hay registros disponibles</p>';
-        return;
-    }
-
-    // Helper interno para obtener detalles de permisos
-    function obtenerDetallesPermiso(r) {
-        const persMins = Number(getVal(r, 'permiso_personal_mins', 22) || r[22] || 0);
-        const medMins = Number(getVal(r, 'permiso_medico_mins', 23) || r[23] || 0);
-        const justMins = Number(getVal(r, 'tiempo_justificado_mins', 24) || r[24] || 0);
-        const razonPerm = getVal(r, 'razon_permiso', 19) || r[19] || '';
-        let parts = [];
-        if (persMins > 0) parts.push(`🔑 Permiso Personal: ${persMins} min`);
-        if (medMins > 0) parts.push(`🩺 Permiso Médico: ${medMins} min`);
-        if (justMins > 0) parts.push(`✅ Tiempo Justificado: ${justMins} min`);
-        if (razonPerm) {
-            if (parts.length > 0) parts.push(`(${razonPerm})`);
-            else parts.push(`🔑 Permiso: ${razonPerm}`);
-        }
-        return parts.join(' ');
-    }
-
-    // Agrupar por semana
-    const registrosPorSemana = {};
-    const todosLosRegs = [...registrosCompletos];
-
+    const todos = [...(registrosCompletos || [])];
     // Inyectar vacaciones cargadas en segundo plano
-    if (vacacionesCompletas && vacacionesCompletas.length > 0) {
-        vacacionesCompletas.forEach(v => {
-            const vNorm = normalizarFechaYYYYMMDD(v.fecha || v.fecha_inicio || v[0] || v);
-            if (!vNorm) return;
-            const yaExiste = todosLosRegs.some(r => {
-                const rFechaNorm = normalizarFechaYYYYMMDD(getVal(r, 'fecha', 0) || r[0]);
-                const rTipo = String(getVal(r, 'tipo', 3) || r[3] || '').toUpperCase();
-                return rFechaNorm === vNorm && (rTipo === 'VACACIONES' || rTipo === 'VACACION');
-            });
-            if (!yaExiste) {
-                todosLosRegs.push({
-                    id: `${empleado.id}_VACACIONES_${vNorm}_000000`,
-                    empleadoId: empleado.id,
-                    tipo: 'VACACIONES',
-                    fecha: vNorm,
-                    razon_ausencia: 'Vacación',
-                    justificado: 'SI'
-                });
-            }
-        });
-    }
-
-    todosLosRegs.forEach(reg => {
-        const fecha = getVal(reg, 'fecha', 0) || reg[0];
+    (vacacionesCompletas || []).forEach(v => {
+        const fecha = normalizarFechaYYYYMMDD(v.fecha || v.fecha_inicio || v[0] || v);
         if (!fecha) return;
+        if (todos.some(r => normalizarFechaYYYYMMDD(getVal(r, 'fecha', 0) || r[0]) === fecha && ['VACACIONES', 'VACACION'].includes(histTipo(r)))) return;
+        todos.push({ empleadoId: empleado.id, tipo: 'VACACIONES', fecha, razon_ausencia: 'Vacación' });
+    });
+    if (!todos.length) {
+        container.innerHTML = '<p class="hs-vacio">No hay registros disponibles</p>';
+        return;
+    }
 
-        const d = new Date(fecha);
-        // Corrige la zona horaria para parseos de YYYY-MM-DD cerrados (evitando que ayer = hoy)
-        if (typeof fecha === 'string' && fecha.length <= 10) {
-            d.setMinutes(d.getMinutes() + d.getTimezoneOffset());
-        }
-        const inicio = new Date(d);
-        inicio.setDate(d.getDate() - d.getDay()); // Domingo
-        const semanaKey = `${inicio.getFullYear()}-${String(inicio.getMonth() + 1).padStart(2, '0')}-${String(inicio.getDate()).padStart(2, '0')}`;
-
-        if (!registrosPorSemana[semanaKey]) {
-            registrosPorSemana[semanaKey] = { registros: {}, stats: { dias: 0, atrasos: 0, horas: 0, permisos: 0, justificaciones: 0 } };
-        }
-
-        if (!registrosPorSemana[semanaKey].registros[fecha]) {
-            registrosPorSemana[semanaKey].registros[fecha] = [];
-        }
-        registrosPorSemana[semanaKey].registros[fecha].push(reg);
+    const porDia = {};
+    todos.forEach(r => {
+        const cruda = getVal(r, 'fecha', 0) || r[0];
+        const fecha = cruda && (normalizarFechaYYYYMMDD(cruda) || String(cruda).slice(0, 10));
+        if (fecha) (porDia[fecha] = porDia[fecha] || []).push(r);
+    });
+    const semanas = {};
+    Object.keys(porDia).forEach(fecha => {
+        const clave = histIso(histLunes(histFechaLocal(fecha)));
+        (semanas[clave] = semanas[clave] || []).push(fecha);
     });
 
-    // Calcular estadísticas por semana
-    Object.entries(registrosPorSemana).forEach(([semana, data]) => {
-        Object.entries(data.registros).forEach(([fecha, regs]) => {
-            const diaRegs = regs || [];
-            const entrada = diaRegs.find(r => { const t = getVal(r, 'tipo', 3) || r[3]; return t === 'ENTRADA' || t === 'SOLO_ALMUERZO'; });
-            const salida = diaRegs.find(r => (getVal(r, 'tipo', 3) || r[3]) === 'SALIDA');
-
-            if (esDiaTrabajadoApp(diaRegs)) data.stats.dias++;
-            // Se cuenta por la hora de entrada (con tolerancia), no por si escribió un motivo
-            if (entrada && calcularMinutosAtraso(getVal(entrada, 'hora', 5) || getVal(entrada, 'timestamp', 2) || entrada[5] || entrada[2], fecha) > 0) data.stats.atrasos++;
-
-            // Separar Permisos de Justificaciones Pasadas
-            const hasPermiso = diaRegs.some(r => !!obtenerDetallesPermiso(r));
-            if (hasPermiso) data.stats.permisos++;
-
-            const hasFalta = diaRegs.some(r => {
-                const t = String(getVal(r, 'tipo', 3) || r[3]).toUpperCase();
-                return TIPOS_AUSENCIA_DIA.includes(t) || ['FALTA', 'FALTA_INJUSTIFICADA', 'INASISTENCIA'].includes(t);
-            });
-            if (hasFalta && !tieneMarcaApp(diaRegs)) data.stats.justificaciones++;   // ausencia: día sin marcación
-
-            data.stats.horas += netoDiaApp(fecha, diaRegs).neto / 60;
-        });
-    });
-
-    // Calcular periodo fiscal (26 al 25) para filtrar
-    const hoy = new Date();
-    const dia = hoy.getDate();
-    let inicioPeriodo;
-    if (dia >= 26) {
-        inicioPeriodo = new Date(hoy.getFullYear(), hoy.getMonth(), 26);
-    } else {
-        inicioPeriodo = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 26);
+    // Se muestra el período elegido arriba (26 al 25), para que sus totales cuadren con la pestaña «Período».
+    // «Ver períodos anteriores» (solo desde el actual) muestra todo lo descargado.
+    const periodo = periodoFiscal(periodoResumenOffset);
+    const verTodo = periodoResumenOffset === 0 && window.descargarPeriodosAnterioresAccionado;
+    if (!verTodo) {
+        const ini = histIso(periodo.inicio), fin = histIso(periodo.fin);
+        Object.keys(semanas).forEach(c => { semanas[c] = semanas[c].filter(f => f >= ini && f <= fin); });
     }
-    function formatearFechaLocal(d) {
-        let y = d.getFullYear();
-        let m = String(d.getMonth() + 1).padStart(2, '0');
-        let day = String(d.getDate()).padStart(2, '0');
-        return `${y}-${m}-${day}`;
+    const claves = Object.keys(semanas).filter(c => semanas[c].length).sort().reverse();
+
+    let html = claves.map((clave, i) => {
+        const dias = semanas[clave].sort().reverse().map(f => resumenDiaHistorial(f, porDia[f]));
+        const trabajados = dias.filter(d => d.trabajado).length;
+        const minutos = dias.reduce((t, d) => t + d.neto, 0);
+        const atrasos = dias.filter(d => d.atraso).length;
+        const ausencias = dias.filter(d => d.esAusencia).length;
+        const n = histNombreSemana(clave);
+        return `<section class="hs-semana${i === 0 ? ' abierta' : ''}">
+            <button type="button" class="hs-cab" onclick="toggleSemana(this)" aria-expanded="${i === 0}">
+                <span class="hs-cab-txt"><b>${n.titulo}</b>${n.rango ? `<small>${n.rango}</small>` : ''}
+                    <span class="hs-cab-res">${histPlural(trabajados, 'día trabajado', 'días trabajados')}${minutos ? ` · ${histDur(minutos)}` : ''}</span>
+                    ${atrasos || ausencias ? `<span class="hs-etiquetas">${atrasos ? `<span class="hs-et hs-et-mal">${histPlural(atrasos, 'atraso', 'atrasos')}</span>` : ''}${ausencias ? `<span class="hs-et hs-et-ojo">${histPlural(ausencias, 'día de ausencia', 'días de ausencia')}</span>` : ''}</span>` : ''}
+                </span>
+                <i class="fas fa-chevron-down" aria-hidden="true"></i>
+            </button>
+            <ul class="hs-dias">${dias.map(histDiaHtml).join('')}</ul>
+        </section>`;
+    }).join('') || '<p class="hs-vacio">Todavía no hay registros en este período.</p>';
+
+    if (periodoResumenOffset === 0 && !window.descargarPeriodosAnterioresAccionado) {
+        html += `<div id="btnDescargarAnterioresContainer"><button type="button" id="btnDescargarAnteriores" class="hs-mas" onclick="descargarPeriodosAnteriores()"><i class="fas fa-download"></i> Ver períodos anteriores</button></div>`;
     }
-    const iniStr = formatearFechaLocal(inicioPeriodo);
-
-    const semanasOrdenadas = Object.keys(registrosPorSemana).sort((a, b) => new Date(b) - new Date(a));
-
-    // Filtrar semanas anteriores si no se ha accionado la descarga manual
-    let semanasAMostrar = semanasOrdenadas;
-    if (!window.descargarPeriodosAnterioresAccionado) {
-        semanasAMostrar = semanasOrdenadas.filter(semanaKey => {
-            const semanaData = registrosPorSemana[semanaKey];
-            const fechasEnSemana = Object.keys(semanaData.registros);
-            return fechasEnSemana.some(f => f >= iniStr);
-        });
-    }
-
-    let html = `<div style="display: flex; flex-direction: column; gap: 12px;">`;
-
-    semanasAMostrar.forEach(semanaKey => {
-        const semanaData = registrosPorSemana[semanaKey];
-        const fechasEnSemana = Object.keys(semanaData.registros).sort((a, b) => new Date(b) - new Date(a));
-
-        let semanaLabel = 'Semana sin fecha';
-        try {
-            const inicioDia = new Date(semanaKey);
-            inicioDia.setMinutes(inicioDia.getMinutes() + inicioDia.getTimezoneOffset());
-            const finDia = new Date(inicioDia);
-            finDia.setDate(finDia.getDate() + 6);
-
-            if (!isNaN(inicioDia.getTime()) && !isNaN(finDia.getTime())) {
-                semanaLabel = `${inicioDia.toLocaleDateString('es-EC', { day: '2-digit', month: '2-digit' })} al ${finDia.toLocaleDateString('es-EC', { day: '2-digit', month: '2-digit' })}`;
-            }
-        } catch (e) {
-            console.error('Error parsing week date:', semanaKey, e);
-        }
-
-        // Build dias HTML outside template string
-        let diasHTML = '';
-        fechasEnSemana.forEach(fecha => {
-            const diaRegs = semanaData.registros[fecha];
-            const entrada = diaRegs.find(r => { const t = getVal(r, 'tipo', 3) || r[3]; return t === 'ENTRADA' || t === 'SOLO_ALMUERZO'; });
-            const salida = diaRegs.find(r => (getVal(r, 'tipo', 3) || r[3]) === 'SALIDA');
-
-            // Calcular atraso automáticamente si hay entrada
-            let minutosAtrasoDelDia = 0, minutosToleradosDelDia = 0;
-            if (entrada) {
-                const horaEntrada = getVal(entrada, 'hora', 5) || getVal(entrada, 'timestamp', 2) || entrada.hora || entrada.timestamp || entrada[5] || entrada[2];
-                minutosAtrasoDelDia = calcularMinutosAtraso(horaEntrada, fecha);
-                minutosToleradosDelDia = minutosToleradosApp(horaEntrada, fecha);
-            }
-
-            const hasAtraso = minutosAtrasoDelDia > 0;
-            const hasPermiso = diaRegs.some(r => !!obtenerDetallesPermiso(r));
-            const hasSalidaTemprana = diaRegs.some(r => {
-                const val = getVal(r, 'tipo_salida', 18) || r[18];
-                return val && val.toString().includes('SALIDA_TEMPRANA');
-            });
-
-            const dia = netoDiaApp(fecha, diaRegs);
-            const duracion = dia.tramos.length ? `${Math.floor(dia.neto / 60)}h ${dia.neto % 60}m` : '--';
-
-            const esFaltaJustificada = !tieneMarcaApp(diaRegs) && diaRegs.some(r => {
-                const t = String(getVal(r, 'tipo', 3) || r[3]).toUpperCase();
-                return t !== 'ENTRADA' && t !== 'SALIDA' && t !== 'ESTADO' && t !== 'SOLO_ALMUERZO';
-            });
-            const esVacacion = diaRegs.some(r => {
-                const t = String(getVal(r, 'tipo', 3) || r[3]).toUpperCase();
-                return t === 'VACACIONES' || t === 'VACACION';
-            });
-            const statusIcon = esVacacion ? '🏖️' : (esFaltaJustificada ? '📁' : (entrada && salida ? '✅' : entrada ? '⚠️' : '❌'));
-            let fechaFormato = 'Fecha inválida';
-            try {
-                const fechaObj = new Date(fecha);
-                if (typeof fecha === 'string' && fecha.length <= 10) {
-                    fechaObj.setMinutes(fechaObj.getMinutes() + fechaObj.getTimezoneOffset());
-                }
-                if (!isNaN(fechaObj.getTime())) {
-                    fechaFormato = fechaObj.toLocaleDateString('es-EC', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase();
-                }
-            } catch (e) { }
-
-            const entradaHora = esFaltaJustificada ? 'JUSTIFICADO' : (entrada ? formatearHora(getVal(entrada, 'hora', 5) || getVal(entrada, 'timestamp', 2) || entrada.hora || entrada.timestamp || entrada[5] || entrada[2]) : '--:--');
-            const salidaHora = esFaltaJustificada ? 'N/A' : (salida ? formatearHora(getVal(salida, 'hora', 5) || getVal(salida, 'timestamp', 2) || salida.hora || salida.timestamp || salida[5] || salida[2]) : '--:--');
-            const almuerzoVal = entrada ? (getVal(entrada, 'almuerzo', 4) || entrada[4]) : '';
-            const almuerzoIcon = (almuerzoVal === 'SI' || almuerzoVal === 'PLANTA') ? '🏢' : (almuerzoVal === 'NO' || almuerzoVal === 'FUERA') ? '🏠' : '-';
-
-            const detallesRazones = diaRegs.map(reg => {
-                const razonAtraso = getVal(reg, 'razon_entrada_tardia', 16) || reg[16];
-                const razonSalida = getVal(reg, 'razon_salida', 14) || reg[14];
-                const razonAusencia = getVal(reg, 'razon_ausencia', 21) || reg[21];
-                const tipoReg = String(getVal(reg, 'tipo', 3) || reg[3] || '').toUpperCase();
-
-                if (tipoReg === 'VACACIONES' || tipoReg === 'VACACION') {
-                    return '<div style="padding: 6px 10px; background: rgba(33,150,243,0.1); border-left: 3px solid #2196f3; border-radius: 4px; font-size: clamp(9px, 2.8vw, 11px); color: #1565c0; margin-bottom: 4px;"><strong>🏖️ Vacación:</strong> Tomada</div>';
-                }
-
-                if (tipoReg !== 'ENTRADA' && tipoReg !== 'SALIDA' && tipoReg !== 'ESTADO' && tipoReg !== 'SOLO_ALMUERZO') {
-                    return '<div style="padding: 6px 10px; background: rgba(255,152,0,0.1); border-left: 3px solid #ff9800; border-radius: 4px; font-size: clamp(9px, 2.8vw, 11px); color: #e65100; margin-bottom: 4px;"><strong>📌 Justificación:</strong> ' + (razonAusencia || { PERMISO_PERSONAL: 'Permiso personal', PERMISO_MEDICO: 'Permiso médico', CALAMIDAD: 'Calamidad doméstica',
-                        PERMISO: 'Permiso', FALTA_JUSTIFICADA: 'Falta justificada', TRABAJO_DE_CAMPO: 'Trabajo en campo', CAMPO: 'Trabajo en campo',
-                        SALIDA_CAMPO: 'Salida a campo', RETORNO_CAMPO: 'Retorno de campo' }[tipoReg] || 'Falta') + '</div>';
-                }
-
-                let htmlInfo = '';
-                if (razonAtraso) {
-                    const minutosTexto = minutosAtrasoDelDia > 0 ? ` <strong style="color: #d32f2f;">+${minutosAtrasoDelDia}m</strong>` : '';
-                    htmlInfo += '<div style="padding: 6px 10px; background: rgba(244,67,54,0.1); border-left: 3px solid #f44336; border-radius: 4px; font-size: clamp(9px, 2.8vw, 11px); color: #c62828; margin-bottom: 4px;"><strong>🔴 Atraso:</strong> ' + razonAtraso + minutosTexto + '</div>';
-                }
-                if (razonSalida) {
-                    htmlInfo += '<div style="padding: 6px 10px; background: rgba(255,152,0,0.05); border-left: 3px solid #e91e63; border-radius: 4px; font-size: clamp(9px, 2.8vw, 11px); color: #ad1457; margin-bottom: 4px;"><strong>⏱️ Salida temp:</strong> ' + razonSalida + '</div>';
-                }
-
-                const permDetails = obtenerDetallesPermiso(reg);
-                if (permDetails) {
-                    htmlInfo += '<div style="padding: 6px 10px; background: rgba(76,175,80,0.1); border-left: 3px solid #4caf50; border-radius: 4px; font-size: clamp(9px, 2.8vw, 11px); color: #2e7d32; margin-bottom: 4px;">' + permDetails + '</div>';
-                }
-                return htmlInfo;
-            }).filter(x => x).join('');
-
-            diasHTML += `
-                    <div class="dia-item" style="padding: clamp(12px, 3.5vw, 14px); border-bottom: 1px solid #f0f0f0; background: ${hasAtraso || hasSalidaTemprana ? 'rgba(255,193,7,0.05)' : 'white'};">
-                        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px;">
-                            <div style="flex: 1;">
-                                <div style="font-weight: 600; font-size: clamp(12px, 3.5vw, 14px); display: flex; align-items: center; gap: 6px;">
-                                    ${statusIcon} ${fechaFormato}
-                                </div>
-                                <div style="font-size: clamp(10px, 3vw, 12px); color: #666; margin-top: 4px;">
-                                    ⏰ ${entradaHora} → ${salidaHora} <span style="font-weight: 600; color: #333;">${duracion}</span>
-                                </div>
-                            </div>
-                            <div style="text-align: right; font-size: clamp(9px, 2.8vw, 11px);">
-                                ${almuerzoIcon}
-                            </div>
-                        </div>
-                        ${hasAtraso && !diaRegs.some(r => getVal(r, 'razon_entrada_tardia', 16) || r[16]) ? `<div style="margin-top: 8px; padding: 6px 10px; background: rgba(244,67,54,0.1); border-left: 3px solid #f44336; border-radius: 4px; font-size: clamp(9px, 2.8vw, 11px); color: #c62828;"><strong>🔴 Atraso:</strong> +${minutosAtrasoDelDia} min</div>` : ''}
-                        ${minutosToleradosDelDia > 0 ? `<div style="margin-top: 8px; padding: 6px 10px; background: #f0fdf4; border-left: 3px solid #22c55e; border-radius: 4px; font-size: clamp(9px, 2.8vw, 11px); color: #166534;"><strong>⏱️ Dentro de la tolerancia:</strong> +${minutosToleradosDelDia} min, no cuenta como atraso</div>` : ''}
-                        ${detallesRazones ? `<div style="margin-top: 8px; display: flex; flex-direction: column; gap: 4px;">${detallesRazones}</div>` : ''}
-                    </div>
-                `;
-        });
-
-        html += `
-                <div class="semana-container" style="border-radius: clamp(12px, 4vw, 16px); border: 1px solid #e0e0e0; overflow: hidden;">
-                    <div class="semana-header" onclick="toggleSemana(this)" style="padding: clamp(12px, 3.5vw, 14px); background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: 600;">
-                        <div>
-                            <div style="font-size: clamp(12px, 3.5vw, 14px);">📅 ${semanaLabel}</div>
-                            <div style="font-size: clamp(10px, 3vw, 12px); opacity: 0.9; margin-top: 4px;">
-                                ${semanaData.stats.dias} día${semanaData.stats.dias === 1 ? '' : 's'} • ${semanaData.stats.atrasos} atraso${semanaData.stats.atrasos === 1 ? '' : 's'} • ${semanaData.stats.justificaciones} ausencia${semanaData.stats.justificaciones === 1 ? '' : 's'} • ${semanaData.stats.horas.toFixed(1)}h
-                            </div>
-                        </div>
-                        <i class="fas fa-chevron-down" style="transition: transform 0.3s;"></i>
-                    </div>
-                    
-                    <div class="semana-content" style="padding: 0; display: none;">
-                        ${diasHTML}
-                    </div>
-                </div>
-            `;
-    });
-
-    html += `</div>`;
-
-    // Si no se han descargado periodos anteriores, mostrar el botón
-    if (!window.descargarPeriodosAnterioresAccionado) {
-        html += `
-                <div class="text-center mt-3" id="btnDescargarAnterioresContainer">
-                    <button id="btnDescargarAnteriores" class="btn btn-outline-primary btn-sm w-100" onclick="descargarPeriodosAnteriores()" style="font-weight: 700; border-radius: 12px; padding: 12px; border: 2px solid var(--primary); background: transparent; color: var(--primary); cursor: pointer; transition: all 0.2s;">
-                        <i class="fas fa-download"></i> Descargar periodos anteriores
-                    </button>
-                </div>
-                `;
-    }
-
     container.innerHTML = html;
 }
 
@@ -6656,23 +6549,14 @@ window.descargarPeriodosAnteriores = async function () {
     } catch (error) {
         mostrarToast('Error al descargar historial: ' + error.message, 'error');
         if (btn) {
-            btn.innerHTML = `<i class="fas fa-download"></i> Descargar periodos anteriores`;
+            btn.innerHTML = `<i class="fas fa-download"></i> Ver períodos anteriores`;
             btn.disabled = false;
         }
     }
 };
 
 function toggleSemana(element) {
-    const content = element.nextElementSibling;
-    const icon = element.querySelector('i');
-
-    if (content.style.display === 'none') {
-        content.style.display = 'block';
-        icon.style.transform = 'rotate(180deg)';
-    } else {
-        content.style.display = 'none';
-        icon.style.transform = 'rotate(0deg)';
-    }
+    element.setAttribute('aria-expanded', element.parentElement.classList.toggle('abierta'));
 }
 
 function calcularDuracion(entrada, salida) {
