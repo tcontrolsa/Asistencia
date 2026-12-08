@@ -2711,7 +2711,8 @@ function esEntradaTardia() {
     const ahoraMinutos = ahora.getHours() * 60 + ahora.getMinutes();
     // El límite de la empresa (07:45) se corre igual que el horario propio: entrando a las 07:45 el límite pasa a 08:00
     const limiteMinutos = horaLimite * 60 + minutoLimite + (horarioPropioApp().entrada - 450);
-    return ahoraMinutos > limiteMinutos;
+    // Nunca se pide el motivo a quien todavía está dentro de la tolerancia
+    return ahoraMinutos > Math.max(limiteMinutos, horarioPropioApp().entrada + window.ReglasJornada.toleranciaDe());
 }
 
 function mostrarModalTipoSalida() {
@@ -4771,7 +4772,7 @@ function renderHomePage() {
             if (e) {
                 diasConEntrada++;
                 const horaEntrada = getVal(e, 'timestamp', 2) || getVal(e, 'hora', 5) || e[2] || e[5];
-                if (calcularMinutosAtraso(horaEntrada) > 0) atrasos++;
+                if (calcularMinutosAtraso(horaEntrada, getVal(e, 'fecha', 0) || e[0]) > 0) atrasos++;
             }
         });
         if (diasConEntrada === 0) return { tipo: 'sin-registro', icono: '📋', texto: 'SIN REGISTROS' };
@@ -5597,6 +5598,10 @@ function renderHistoryPage() {
                                         <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600;">Días con Atraso</span>
                                         <span style="font-size: clamp(15px, 4.5vw, 18px); color: #1f2937; font-weight: 850;">${stats.atrasos}</span>
                                     </div>
+                                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                                        <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600;">Tolerancia de entrada</span>
+                                        <span style="font-size: clamp(12px, 3.4vw, 14px); color: #166534; font-weight: 800; text-align: right;">${textoToleranciaApp(periodoResumenOffset)}</span>
+                                    </div>
                                     <div style="display: flex; justify-content: space-between; align-items: center;">
                                         <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600;">Demoras Acumuladas</span>
                                         <span style="font-size: clamp(13px, 3.8vw, 15px); color: #4b5563; font-weight: 800;">+${stats.minutosAtrasoTotal} min</span>
@@ -5833,6 +5838,24 @@ function parseDateSafe(ts) {
     return null;
 }
 
+// Sábado, domingo y feriado no tienen atraso
+function esDiaSinAtraso(fecha) {
+    const f = window.ReglasJornada.normalizarFechaStr(fecha);
+    return !!f && (window.ReglasJornada.esFeriadoODomingo(f) || new Date(f + 'T12:00:00').getDay() === 6);
+}
+
+// Minutos que la tolerancia perdonó ese día (0 si llegó a tiempo, si ya es atraso o si no aplica)
+function minutosToleradosApp(horaEntrada, fecha) {
+    if (!horaEntrada || esDiaSinAtraso(fecha)) return 0;
+    if (typeof esEmpleadoPasante === 'function' && esEmpleadoPasante(empleado)) return 0;
+    return window.ReglasJornada.minutosEnTolerancia(obtenerMinutos(horaEntrada), horarioPropioApp(fecha).entrada, fecha);
+}
+
+function textoToleranciaApp(offset = 0) {
+    if (typeof esEmpleadoPasante === 'function' && esEmpleadoPasante(empleado)) return 'Horario flexible';
+    return window.ReglasJornada.textoTolerancia(horarioPropioApp().entrada, periodoFiscal(offset).fin);
+}
+
 // Calcular minutos de atraso respecto a HORA_INICIO_ESPERADA (desde configuración)
 function calcularMinutosAtraso(horaEntrada, fechaEntrada) {
     try {
@@ -5847,9 +5870,9 @@ function calcularMinutosAtraso(horaEntrada, fechaEntrada) {
         const hp = horarioPropioApp(fechaEntrada);
         if (hp.especial) horaEsperada = hp.entrada;   // horario propio de la ficha
 
-        // Tolerancia de 5 minutos
+        if (fechaEntrada && esDiaSinAtraso(fechaEntrada)) return 0;
         const diferencia = mEntrada - horaEsperada;
-        return diferencia > 5 ? diferencia : 0;
+        return diferencia > window.ReglasJornada.toleranciaDe(fechaEntrada) ? diferencia : 0;
     } catch (e) {
         return 0;
     }
@@ -6430,7 +6453,8 @@ function actualizarHistorialAgrupado() {
             const salida = diaRegs.find(r => (getVal(r, 'tipo', 3) || r[3]) === 'SALIDA');
 
             if (entrada || salida) data.stats.dias++;
-            if (diaRegs.some(r => getVal(r, 'razon_entrada_tardia', 16) || r[16]) && !(typeof esEmpleadoPasante === 'function' && esEmpleadoPasante(empleado))) data.stats.atrasos++;
+            // Se cuenta por la hora de entrada (con tolerancia), no por si escribió un motivo
+            if (entrada && calcularMinutosAtraso(getVal(entrada, 'hora', 5) || getVal(entrada, 'timestamp', 2) || entrada[5] || entrada[2], fecha) > 0) data.stats.atrasos++;
 
             // Separar Permisos de Justificaciones Pasadas
             const hasPermiso = diaRegs.some(r => !!obtenerDetallesPermiso(r));
@@ -6517,10 +6541,11 @@ function actualizarHistorialAgrupado() {
             const salida = diaRegs.find(r => (getVal(r, 'tipo', 3) || r[3]) === 'SALIDA');
 
             // Calcular atraso automáticamente si hay entrada
-            let minutosAtrasoDelDia = 0;
+            let minutosAtrasoDelDia = 0, minutosToleradosDelDia = 0;
             if (entrada) {
                 const horaEntrada = getVal(entrada, 'hora', 5) || getVal(entrada, 'timestamp', 2) || entrada.hora || entrada.timestamp || entrada[5] || entrada[2];
                 minutosAtrasoDelDia = calcularMinutosAtraso(horaEntrada, fecha);
+                minutosToleradosDelDia = minutosToleradosApp(horaEntrada, fecha);
             }
 
             const hasAtraso = minutosAtrasoDelDia > 0;
@@ -6623,6 +6648,8 @@ function actualizarHistorialAgrupado() {
                                 ${almuerzoIcon}
                             </div>
                         </div>
+                        ${hasAtraso && !diaRegs.some(r => getVal(r, 'razon_entrada_tardia', 16) || r[16]) ? `<div style="margin-top: 8px; padding: 6px 10px; background: rgba(244,67,54,0.1); border-left: 3px solid #f44336; border-radius: 4px; font-size: clamp(9px, 2.8vw, 11px); color: #c62828;"><strong>🔴 Atraso:</strong> +${minutosAtrasoDelDia} min</div>` : ''}
+                        ${minutosToleradosDelDia > 0 ? `<div style="margin-top: 8px; padding: 6px 10px; background: #f0fdf4; border-left: 3px solid #22c55e; border-radius: 4px; font-size: clamp(9px, 2.8vw, 11px); color: #166534;"><strong>⏱️ Dentro de la tolerancia:</strong> +${minutosToleradosDelDia} min, no cuenta como atraso</div>` : ''}
                         ${detallesRazones ? `<div style="margin-top: 8px; display: flex; flex-direction: column; gap: 4px;">${detallesRazones}</div>` : ''}
                     </div>
                 `;

@@ -324,10 +324,20 @@
   }
   // fecha 'AAAA-MM-DD' (sin fecha: hoy)
   function toleranciaDe(fecha) {
-    const f = String(fecha || '').slice(0, 10) || hoyLocal();
+    const f = normalizarFechaStr(fecha) || hoyLocal();
     let min = TOLERANCIA_BASE_MIN;
     CAMBIOS_TOLERANCIA.forEach(c => { if (f >= c.desde) min = c.min; });
     return min;
+  }
+  // Minutos después de la hora de entrada que la tolerancia perdona (0 si llegó a tiempo o si ya es atraso)
+  function minutosEnTolerancia(mE, ref, fecha) {
+    return mE !== null && mE > ref && mE <= ref + toleranciaDe(fecha) ? mE - ref : 0;
+  }
+  // «10 min · hasta las 07:40» para mostrar en los detalles; `fin` es el final del período que se está viendo
+  function textoTolerancia(ref, fin) {
+    const hoy = hoyLocal(), f = normalizarFechaStr(fin);
+    const min = toleranciaDe(f && f < hoy ? f : hoy);
+    return `${min} min · hasta las ${minAHM(ref + min)}`;
   }
   // Salida que el sistema puso a la hora de un permiso no aprobado (autocompletar_salidas.gs): el tiempo ya se
   // descuenta como faltante, no se suma además la penalización por no marcar
@@ -742,7 +752,7 @@
   }
 
   window.ReglasJornada = {
-    HORA_ENTRADA_REF, registrarTolerancia, toleranciaDe, HORA_SALIDA_REF, BOLSA_MIN, PENALIZACION_SIN_SALIDA_MIN, DESCANSOS_DESDE, DESCANSOS_LV,
+    HORA_ENTRADA_REF, registrarTolerancia, toleranciaDe, minutosEnTolerancia, textoTolerancia, HORA_SALIDA_REF, BOLSA_MIN, PENALIZACION_SIN_SALIDA_MIN, DESCANSOS_DESDE, DESCANSOS_LV,
     obtenerMinutos, normalizarFechaStr, esFeriadoODomingo, obtenerDiasHabiles, periodoDe, esEmpleadoPasante,
     obtenerFechaInicioEfectivaEmpleado, ajusteDescansoDia, almorzoEnPlanta, almuerzoFinSemana, descansoDia,
     calcularNetWorkedOrdinario, esSalidaSinRegistrar, contarRegistrosInconclusos, recortarPeriodos, esCumpleanosEmpleadoEnFecha,

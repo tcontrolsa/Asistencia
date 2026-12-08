@@ -2551,7 +2551,7 @@ function cargarAnalisisTardanzas() {
       sE += mins; nE++;
       const esFestivoR = esFeriadoODomingo(r.fecha) || (new Date(r.fecha + 'T12:00:00').getDay() === 6);
       const refEnt = esFestivoR ? 420 : refEntradaDe(e, r.fecha);
-      if (!esFestivoR && mins - refEnt > 5) { t++; m += mins - refEnt; }
+      if (!esFestivoR && mins - refEnt > window.ReglasJornada.toleranciaDe(r.fecha)) { t++; m += mins - refEnt; }
     });
     salidas.forEach(r => {
       let mins = obtenerMinutos(r.hora);
@@ -5566,6 +5566,9 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
     puntualidadVal = dias ? Math.max(0, Math.round((1 - tardT / dias) * 100)) : 100;
     puntualidadColor = puntualidadVal >= 90 ? 'var(--green)' : puntualidadVal >= 70 ? 'var(--amber)' : 'var(--red)';
   }
+  const textoToleranciaDet = () => (typeof esEmpleadoPasante === 'function' && esEmpleadoPasante(e))
+    ? 'Horario flexible'
+    : window.ReglasJornada.textoTolerancia(refEntradaDe(e, getLocalHoyStr()), R_FIN);
   const diasTrabHtml = () => `${dias} <span style="font-size:10px; color:#94a3b8; font-weight:500;">(${entT}e/${salT}s)</span>`;
   const chipPuntualHtml = () => tardT > 0
     ? `<span id="detChipPuntual" class="emp-chip chip-warning" title="${tardT} tardanzas"><i class="fas fa-clock"></i> ${tardT} tardanzas</span>`
@@ -5907,12 +5910,13 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
       }
 
       let primerReg = regsDia.find(r => r.tipo === 'ENTRADA' || r.tipo === 'RETORNO_CAMPO' || r.tipo === 'ENTRADA_CAMPO');
-      let atrasoMins = 0;
+      let atrasoMins = 0, toleradoMins = 0;
       const esPasanteDet = (typeof esEmpleadoPasante === 'function') && esEmpleadoPasante(e);
       if (primerReg && !esPasanteDet && !esFestivo) { // sábado, domingo y feriado: sin atraso
         let mE = obtenerMinutos(primerReg.timestamp || primerReg.hora);
         let refEntrada = esFestivo ? 420 : refEntradaDe(e, f);
         if (mE !== null && mE > refEntrada + window.ReglasJornada.toleranciaDe(f)) atrasoMins = mE - refEntrada;
+        toleradoMins = window.ReglasJornada.minutosEnTolerancia(mE, refEntrada, f);
       }
 
       let razonesBadges = [];
@@ -6521,6 +6525,9 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
       if (atrasoMins > 0) {
         badgesNovedades.push(`<span class="badge-tiempo badge-atraso" title="Atraso al ingreso: ${minutosAHHMMSS(atrasoMins)}"><i class="fas fa-clock" style="font-size:9px;"></i> Atraso: ${minutosAHHMMSS(atrasoMins)}</span>`);
       }
+      if (toleradoMins > 0) {
+        badgesNovedades.push(`<span class="badge-tiempo" style="background:#f0fdf4; color:#166534; border:1px solid #bbf7d0;" title="Entró ${toleradoMins} min después de su hora, dentro de la tolerancia: no cuenta como atraso ni faltante"><i class="fas fa-stopwatch" style="font-size:9px;"></i> En tolerancia: +${toleradoMins} min</span>`);
+      }
       if (minsSalidaTemprana > 0) {
         badgesNovedades.push(`<span class="badge-tiempo badge-salida-temp" title="Salida anticipada: ${minutosAHHMMSS(minsSalidaTemprana)}"><i class="fas fa-door-open" style="font-size:9px;"></i> Ant: ${minutosAHHMMSS(minsSalidaTemprana)}</span>`);
       }
@@ -6661,6 +6668,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
     calcularTarjetas();
     const ponerTarjeta = (idEl, html) => { const el = document.getElementById(idEl); if (el) el.innerHTML = html; return el; };
     ponerTarjeta('kpiDetDias', diasTrabHtml());
+    ponerTarjeta('kpiDetTolerancia', textoToleranciaDet());
     const elPunt = ponerTarjeta('kpiDetPuntualidad', `${puntualidadVal}%`);
     if (elPunt) elPunt.style.color = puntualidadColor;
     ponerTarjeta('kpiDetPromEnt', minsToHHMM(pE));
@@ -6858,6 +6866,10 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
             <div class="kpi-stat-item">
               <span class="kpi-stat-label">Atrasos Acum.</span>
               <div class="kpi-stat-val-hero" id="kpiDetAtrasos" style="color:${totAtrasos > 0 ? '#dc2626' : '#0f172a'};">${minutosAHHMMSS(totAtrasos)}</div>
+            </div>
+            <div class="kpi-subrow-split">
+              <span class="kpi-stat-label" style="margin:0;" title="Margen de entrada que no cuenta como atraso ni faltante (Opciones adicionales)">Tolerancia:</span>
+              <span id="kpiDetTolerancia" style="font-size:12px; font-weight:800; color:#334155;">${textoToleranciaDet()}</span>
             </div>
             <div class="kpi-subrow-split">
               <span class="kpi-stat-label" style="margin:0;" title="Igual al total de la columna T. Descontar (atrasos y faltantes después de permisos y de la bolsa de 4 h)">T. a Descontar:</span>
