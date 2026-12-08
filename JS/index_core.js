@@ -1457,7 +1457,7 @@ function verificarDistanciaEmpresa(silencioso = false) {
     if (currentMode === 'CAMPO') {
         // modoAutomatico solo da CAMPO con permiso vigente y GPS que confirma que está fuera
         if (!esCampoAutorizado()) {
-            if (!silencioso) mostrarToast('No tienes un permiso de campo vigente. Solicítalo desde el inicio de la app.', 'error');
+            if (!silencioso) mostrarToast('No tienes un permiso de campo vigente. Se activa solo cuando constas en la cuadrilla de un proyecto; si falta, pide a TTHH que te agregue.', 'error');
             return false;
         }
         window._estaFueraArea = true;
@@ -2101,7 +2101,7 @@ function mostrarModalRazonSalida() {
                         
                         <div class="razon-item" onclick="mostrarJustificacionSalida('salida_justificada', 'Salida Justificada')">
                             <div class="razon-icon">✅</div>
-                            <div class="razon-label">Salida Justificada</div>
+                            <div class="razon-label">Otro motivo</div>
                         </div>
                         
                         ${((typeof esEmpleadoPasante === 'function' && esEmpleadoPasante(empleado)) || (empleado.cargo || '').toLowerCase() === 'pasante') ? `
@@ -2129,7 +2129,7 @@ function mostrarJustificacionSalida(razon, label) {
                 <div class="glass-card">
                     <div style="text-align: center; margin-bottom: 20px;">
                         <i class="fas fa-clipboard-check" style="font-size: 40px; color: #0284c7; margin-bottom: 12px;"></i>
-                        <h3 style="font-size: clamp(18px, 5vw, 22px); color: #0f172a; margin: 0; font-weight: 700;">Salida Justificada</h3>
+                        <h3 style="font-size: clamp(18px, 5vw, 22px); color: #0f172a; margin: 0; font-weight: 700;">Otro motivo de salida</h3>
                         <p style="color: #64748b; font-size: clamp(13px, 3.5vw, 15px); margin-top: 10px; line-height: 1.4;">¿Por qué sales? Se registra como permiso personal y lo aprueba tu jefe inmediato.</p>
                     </div>
                     
@@ -2705,14 +2705,18 @@ async function iniciarRegistro(tipo) {
     }
 }
 
-function esEntradaTardia() {
-    const ahora = new Date();
+// Minuto del día desde el que se pide el motivo del atraso (horario propio y tolerancia incluidos)
+function minutoLimiteEntrada() {
     const [horaLimite, minutoLimite] = HORA_ENTRADA_LIMITE.split(':').map(Number);
-    const ahoraMinutos = ahora.getHours() * 60 + ahora.getMinutes();
     // El límite de la empresa (07:45) se corre igual que el horario propio: entrando a las 07:45 el límite pasa a 08:00
     const limiteMinutos = horaLimite * 60 + minutoLimite + (horarioPropioApp().entrada - 450);
     // Nunca se pide el motivo a quien todavía está dentro de la tolerancia
-    return ahoraMinutos > Math.max(limiteMinutos, horarioPropioApp().entrada + window.ReglasJornada.toleranciaDe());
+    return Math.max(limiteMinutos, horarioPropioApp().entrada + window.ReglasJornada.toleranciaDe());
+}
+
+function esEntradaTardia() {
+    const ahora = new Date();
+    return ahora.getHours() * 60 + ahora.getMinutes() > minutoLimiteEntrada();
 }
 
 function mostrarModalTipoSalida() {
@@ -2923,7 +2927,7 @@ function mostrarModalRazonEntrada() {
                     <div style="text-align: center; margin-bottom: 20px;">
                         <i class="fas fa-clock" style="font-size: 48px; color: #dc2626; margin-bottom: 12px;"></i>
                         <h3 style="font-size: clamp(22px, 6vw, 28px); color: #0f172a; margin: 0; font-weight: 700;">Registra tu entrada</h3>
-                        <p style="color: #64748b; font-size: clamp(15px, 4.2vw, 18px); margin-top: 10px; line-height: 1.4;">Selecciona el motivo de tu entrada después de las ${HORA_ENTRADA_LIMITE}</p>
+                        <p style="color: #64748b; font-size: clamp(15px, 4.2vw, 18px); margin-top: 10px; line-height: 1.4;">Selecciona el motivo de tu entrada después de las ${String(Math.floor(minutoLimiteEntrada() / 60)).padStart(2, '0')}:${String(minutoLimiteEntrada() % 60).padStart(2, '0')}</p>
                     </div>
                     
                     <div class="modal-razones">
@@ -7972,7 +7976,7 @@ window.abrirModalSolicitudInvitado = function (tipo) {
 
                     <div style="font-size: 10px; color: #64748b; background: #f8fafc; padding: 6px 8px; border-radius: 6px; border: 1px solid #e2e8f0; display: flex; align-items: center; gap: 5px;">
                         <i class="fas fa-file-invoice text-primary"></i>
-                        <span>Se registrará en la hoja <strong>ALMUERZOS_EXTRA</strong> con trazabilidad a tu usuario.</span>
+                        <span>La solicitud queda registrada a tu nombre.</span>
                     </div>
 
                     <div style="display: flex; gap: 8px; margin-top: 6px;">
@@ -8335,7 +8339,7 @@ window.cancelarSolicitudInvitado = async function (id, tipo) {
         }
     }
 
-    if (!confirm("¿Seguro que deseas cancelar esta solicitud de invitado? Se retirará de la hoja ALMUERZOS_EXTRA y se notificará a los Sup. Admin.")) return;
+    if (!confirm("¿Seguro que deseas cancelar esta solicitud de invitado? Se avisará a los supervisores administrativos.")) return;
 
     showLoading(true);
     try {
@@ -8350,9 +8354,10 @@ window.cancelarSolicitudInvitado = async function (id, tipo) {
         });
         if (res && res.ok) {
             if (res.alertaSheets) {
-                mostrarToast("Cancelada en Firestore. Aviso: " + (res.errorSheets || "Actualización de Apps Script requerida"), "warning");
+                console.warn("Cancelación de almuerzo extra sin copiar a la hoja:", res.errorSheets);
+                mostrarToast("Solicitud cancelada, pero falta actualizar el listado de almuerzos. Avisa a Sistemas.", "warning");
             } else {
-                mostrarToast("Solicitud cancelada y retirada de ALMUERZOS_EXTRA", "info");
+                mostrarToast("Solicitud cancelada", "info");
             }
             window._misSolicitudesInvitadosHoy = undefined;
 
