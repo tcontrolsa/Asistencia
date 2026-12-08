@@ -75,8 +75,6 @@ let empleado = {
 // Variables para selección del menú
 let lugarSeleccionado = null;
 
-let razonEntradaTardia = null;
-let detalleRazonEntrada = null;
 
 let razonSalidaTemprana = null;
 let detalleRazonSalida = null;
@@ -2176,14 +2174,9 @@ window.procesarRazonSalidaJustificada = function () {
 };
 
 // ---------------------------------------------------------------- Permisos al marcar (fase 5)
-// Qué solicitud genera esta marcación: salida por permiso personal/médico o salida justificada (regrese o no) y
-// entrada tardía por permiso personal/médico. null si la marcación no es un permiso.
+// Qué solicitud genera esta marcación: salida por permiso personal/médico o salida justificada (regrese o no).
+// null si la marcación no es un permiso.
 function permisoDeMarcacion(tipoReg) {
-    if (tipoReg === 'ENTRADA') {
-        const r = detalleRazonEntrada && detalleRazonEntrada.razon;
-        if (r !== 'permiso_medico' && r !== 'permiso_personal') return null;
-        return { tipo: r === 'permiso_medico' ? 'PERMISO_MEDICO' : 'PERMISO_PERSONAL', origen: 'ENTRADA_TARDIA', regresa: false, motivo: '' };
-    }
     if (tipoReg !== 'SALIDA') return null;
     const ts = String(empleado.tipo_salida || '');
     const rs = (detalleRazonSalida && detalleRazonSalida.razon) || '';
@@ -2209,7 +2202,7 @@ const _hhmmAhora = () => { const d = new Date(); return `${String(d.getHours()).
 function tramoPermisoMarcacion(info, hora) {
     const hp = horarioPropioApp();
     const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-    return info.origen === 'ENTRADA_TARDIA' ? { desde: hm(hp.entrada), hasta: hora } : { desde: hora, hasta: hm(hp.salida) };
+    return { desde: hora, hasta: hm(hp.salida) };
 }
 
 // Permiso personal que no cabe en la bolsa de 4 h: el colaborador acepta el cargo antes de guardar la marcación.
@@ -2347,7 +2340,7 @@ async function procederConRegistro() {
         }
     }
 
-    // Permisos (fase 5): la salida o la entrada tardía por permiso crea una solicitud. Si es permiso personal y
+    // Permisos (fase 5): la salida por permiso crea una solicitud. Si es permiso personal y
     // supera la bolsa de 4 h, el colaborador acepta el cargo antes de guardar la marcación.
     const permisoMarc = permisoDeMarcacion(empleado.tipoRegistro);
     if (permisoMarc) {
@@ -2385,8 +2378,8 @@ async function procederConRegistro() {
         jugo: empleado.jugo || '',
         razon_salida: detalleRazonSalida?.razon || '',
         quien_justifica: detalleRazonSalida?.quien_justifica || '',
-        razon_entrada_tardia: detalleRazonEntrada?.razon || '',
-        quien_justifica_entrada: detalleRazonEntrada?.quien_justifica || '',
+        razon_entrada_tardia: '',   // al marcar no se pide motivo de atraso: se justifica con un permiso
+        quien_justifica_entrada: '',
         tipo_salida: empleado.tipo_salida || '',
         modo: currentMode,
         origen_app: 'COLABORADOR',
@@ -2512,8 +2505,6 @@ async function procederConRegistro() {
     // Limpiar variables de razón de salida, entrada y permisos
     razonSalidaTemprana = null;
     detalleRazonSalida = null;
-    razonEntradaTardia = null;
-    detalleRazonEntrada = null;
     esPermisoIntermedio = false;
     razonPermiso = null;
 
@@ -2703,20 +2694,6 @@ async function iniciarRegistro(tipo) {
         empleado.tipoRegistro = 'RETORNO_CAMPO';
         registrar();
     }
-}
-
-// Minuto del día desde el que se pide el motivo del atraso (horario propio y tolerancia incluidos)
-function minutoLimiteEntrada() {
-    const [horaLimite, minutoLimite] = HORA_ENTRADA_LIMITE.split(':').map(Number);
-    // El límite de la empresa (07:45) se corre igual que el horario propio: entrando a las 07:45 el límite pasa a 08:00
-    const limiteMinutos = horaLimite * 60 + minutoLimite + (horarioPropioApp().entrada - 450);
-    // Nunca se pide el motivo a quien todavía está dentro de la tolerancia
-    return Math.max(limiteMinutos, horarioPropioApp().entrada + window.ReglasJornada.toleranciaDe());
-}
-
-function esEntradaTardia() {
-    const ahora = new Date();
-    return ahora.getHours() * 60 + ahora.getMinutes() > minutoLimiteEntrada();
 }
 
 function mostrarModalTipoSalida() {
@@ -2916,140 +2893,6 @@ window.seleccionarRazonPermisoConSalidaTemprana = function (razon, label) {
 };
 
 window.cancelarPermiso = function () {
-    renderHomePage();
-}
-
-function mostrarModalRazonEntrada() {
-    const mainContent = document.getElementById('mainContent');
-    mainContent.innerHTML = `
-            <div class="page">
-                <div class="glass-card">
-                    <div style="text-align: center; margin-bottom: 20px;">
-                        <i class="fas fa-clock" style="font-size: 48px; color: #dc2626; margin-bottom: 12px;"></i>
-                        <h3 style="font-size: clamp(22px, 6vw, 28px); color: #0f172a; margin: 0; font-weight: 700;">Registra tu entrada</h3>
-                        <p style="color: #64748b; font-size: clamp(15px, 4.2vw, 18px); margin-top: 10px; line-height: 1.4;">Selecciona el motivo de tu entrada después de las ${String(Math.floor(minutoLimiteEntrada() / 60)).padStart(2, '0')}:${String(minutoLimiteEntrada() % 60).padStart(2, '0')}</p>
-                    </div>
-                    
-                    <div class="modal-razones">
-                        <div class="razon-item" onclick="procesarRazonEntrada('permiso_medico', 'Permiso médico')">
-                            <div class="razon-icon">🏥</div>
-                            <div class="razon-label">Permiso médico</div>
-                        </div>
-                        
-                        <div class="razon-item" onclick="procesarRazonEntrada('permiso_personal', 'Permiso personal')">
-                            <div class="razon-icon">📋</div>
-                            <div class="razon-label">Permiso personal</div>
-                        </div>
-                        
-                        <div class="razon-item" onclick="mostrarJustificacionEntrada('entrada_justificada', 'Entrada Justificada')">
-                            <div class="razon-icon">✅</div>
-                            <div class="razon-label">Entrada Justificada</div>
-                        </div>
-                        
-                        <div class="razon-item" onclick="procesarRazonEntrada('regreso_campo', 'Regreso de Campo')">
-                            <div class="razon-icon">🏢</div>
-                            <div class="razon-label">Regreso de Campo</div>
-                        </div>
-                    </div>
-                    
-                    <div class="d-grid gap-2" style="margin-top: 18px;">
-                        <button class="btn btn-outline-secondary" onclick="cancelarRazonEntrada()" style="font-size: clamp(16px, 4.2vw, 18px);">
-                            <i class="fas fa-times"></i> Cancelar
-                        </button>
-                    </div>
-                </div>
-            </div>
-        `;
-    ajustarLayout();
-}
-
-function mostrarJustificacionEntrada(razon, label) {
-    const mainContent = document.getElementById('mainContent');
-    mainContent.innerHTML = `
-            <div class="page">
-                <div class="glass-card">
-                    <div style="text-align: center; margin-bottom: 20px;">
-                        <i class="fas fa-clipboard-check" style="font-size: 48px; color: #0284c7; margin-bottom: 12px;"></i>
-                        <h3 style="font-size: clamp(22px, 6vw, 28px); color: #0f172a; margin: 0; font-weight: 700;">Entrada Justificada</h3>
-                        <p style="color: #64748b; font-size: clamp(15px, 4.2vw, 18px); margin-top: 10px; line-height: 1.4;">¿Quién autoriza esta entrada?</p>
-                    </div>
-                    
-                    <div style="background: #eff6ff; border-left: 4px solid #0284c7; padding: 14px 16px; border-radius: 10px; margin-bottom: 18px;">
-                        <input type="text" id="quienJustificaEntrada" placeholder="Nombre de la persona o jefe" 
-                               style="width: 100%; padding: 14px 16px; border: 2px solid #bfdbfe; border-radius: 10px; font-size: clamp(16px, 4.5vw, 18px); color: #1e293b; background: white;"
-                               onkeypress="if(event.key==='Enter') procesarRazonEntradaJustificada()">
-                    </div>
-                    
-                    <div class="d-grid gap-2">
-                        <button class="btn btn-primary btn-lg" onclick="procesarRazonEntradaJustificada()" style="font-size: clamp(16px, 4.2vw, 18px);">
-                            <i class="fas fa-check-circle"></i> Confirmar
-                        </button>
-                        <button class="btn btn-outline-secondary" onclick="mostrarModalRazonEntrada()" style="font-size: clamp(16px, 4.2vw, 18px);">
-                            <i class="fas fa-arrow-left"></i> Atrás
-                        </button>
-                    </div>
-                </div>
-            </div>
-        `;
-    document.getElementById('quienJustificaEntrada').focus();
-    ajustarLayout();
-}
-
-window.procesarRazonEntradaJustificada = function () {
-    const nombre = document.getElementById('quienJustificaEntrada')?.value.trim();
-    if (!nombre) {
-        mostrarToast('Ingresa el nombre de quién autoriza', 'error');
-        return;
-    }
-
-    razonEntradaTardia = 'entrada_justificada';
-    detalleRazonEntrada = {
-        razon: 'entrada_justificada',
-        quien_justifica: nombre
-    };
-
-    if (currentMode === 'TELETRABAJO' || currentMode === 'CAMPO') {
-        empleado.almuerzo = 'NO';
-        registrar();
-        return;
-    }
-
-    // Verificar si la hora de almuerzo ya pasó
-    if (horaLimiteAlmuerzoPasada()) {
-        empleado.almuerzo = 'NO';
-        mostrarToast(`⚠️ Fuera del horario de almuerzo. Se registra almuerzo fuera de planta.`, 'error');
-        setTimeout(() => registrar(), 2000);
-    } else {
-        mostrarLunchSelector();
-    }
-};
-
-window.procesarRazonEntrada = function (razon, label) {
-    razonEntradaTardia = razon;
-    detalleRazonEntrada = {
-        razon: razon,
-        quien_justifica: ''
-    };
-
-    if (currentMode === 'TELETRABAJO' || currentMode === 'CAMPO') {
-        empleado.almuerzo = 'NO';
-        registrar();
-        return;
-    }
-
-    // Verificar si la hora de almuerzo ya pasó
-    if (horaLimiteAlmuerzoPasada()) {
-        empleado.almuerzo = 'NO';
-        mostrarToast(`⚠️ Fuera del horario de almuerzo. Se registra almuerzo fuera de planta.`, 'error');
-        setTimeout(() => registrar(), 2000);
-    } else {
-        mostrarLunchSelector();
-    }
-};
-
-window.cancelarRazonEntrada = function () {
-    razonEntradaTardia = null;
-    detalleRazonEntrada = null;
     renderHomePage();
 }
 
