@@ -5355,9 +5355,12 @@ function renderHistoryPage() {
         puntualidadIcono = '👍';
     } else {
         puntualidadTitulo = 'Puntualidad por Mejorar';
-        puntualidadDesc = `Tienes un ${puntualidadPct}% de puntualidad (${stats.atrasos} atrasos en ${stats.diasTrabajados} días). ¡Llega más temprano!`;
+        puntualidadDesc = `Tienes un ${puntualidadPct}% de puntualidad (${histPlural(stats.atrasos, 'atraso', 'atrasos')} en ${stats.diasTrabajados} días). ¡Llega más temprano!`;
         puntualidadIcono = '⚠️';
     }
+
+    const reglaLogro = reglaAtrasoApp(periodoResumenOffset);
+    if (reglaLogro && reglaLogro.min) puntualidadDesc += ` Hasta las ${reglaLogro.limite} no cuenta como atraso (${reglaLogro.min} min de tolerancia).`;
 
     logro(puntualidadIcono, puntualidadTitulo, puntualidadDesc, puntualidadPct >= 90 ? 'verde' : puntualidadPct >= 75 ? 'azul' : 'rojo',
         esPasanteEmpLogro || !stats.diasTrabajados ? null : { pct: puntualidadPct, texto: `${puntualidadPct} % de días a tiempo` });
@@ -5448,7 +5451,9 @@ function renderHistoryPage() {
                                 <div><dt>Días con atraso</dt><dd>${stats.atrasos}</dd></div>
                                 <div><dt>Demoras acumuladas</dt><dd>${stats.minutosAtrasoTotal} min</dd></div>
                                 <div><dt>Salidas anticipadas</dt><dd>${stats.salidas_tempranas}</dd></div>
-                                <div><dt>Tolerancia de entrada</dt><dd>${textoToleranciaApp(periodoResumenOffset)}</dd></div>
+                                ${reglaAtrasoApp(periodoResumenOffset)
+            ? `<div><dt>Días salvados por la tolerancia</dt><dd>${diasEnToleranciaApp(periodoResumenOffset)}</dd></div>`
+            : `<div><dt>Tolerancia de entrada</dt><dd>${textoToleranciaApp(periodoResumenOffset)}</dd></div>`}
                             </dl>
                         </section>
                         <section class="rs-grupo rs-indigo">
@@ -5462,6 +5467,8 @@ function renderHistoryPage() {
                         </section>
                     </div>
 
+                    ${reglaAtrasoHtml(periodoResumenOffset)}
+
                     <!-- Horario, receso y almuerzo (cómo se calculan las horas) -->
                     <details class="info-jornada" style="margin: -4px 0 14px; border: 1px solid #e2e8f0; border-radius: 12px; background: rgba(248, 250, 252, 0.85); padding: 10px 12px;">
                         <summary style="cursor: pointer; font-weight: 750; font-size: 13px; color: #334155; list-style: none; display: flex; align-items: center; gap: 8px;">
@@ -5470,6 +5477,7 @@ function renderHistoryPage() {
                         </summary>
                         <div style="font-size: 12.5px; color: #475569; line-height: 1.55; margin-top: 8px;">
                             <div><b>Lunes a viernes:</b> ${(() => { const h = horarioPropioApp(); const f = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; return f(h.entrada) + ' a ' + f(h.salida) + (h.especial ? ' (horario especial)' : ''); })()} (8 horas de trabajo).</div>
+                            ${reglaAtrasoApp() ? `<div><b>Tolerancia de entrada:</b> ${textoToleranciaApp()}.</div>` : ''}
                             <div><b>Receso:</b> 10:00 a 10:15 (15 min).</div>
                             <div><b>Almuerzo:</b> 30 min · primer turno 12:30 a 13:00 o segundo turno 13:00 a 13:30.</div>
                             <div style="margin-top: 6px;">Receso y almuerzo (45 min) <b>no se cuentan como horas trabajadas</b>, pero solo se descuentan si estabas en la empresa a esa hora: si sales antes del almuerzo, no se te descuenta el almuerzo; si sales antes de las 10:00, tampoco el receso.</div>
@@ -5686,6 +5694,49 @@ function minutosToleradosApp(horaEntrada, fecha) {
 function textoToleranciaApp(offset = 0) {
     if (typeof esEmpleadoPasante === 'function' && esEmpleadoPasante(empleado)) return 'Horario flexible';
     return window.ReglasJornada.textoTolerancia(horarioPropioApp().entrada, periodoFiscal(offset).fin);
+}
+
+// Regla de atraso del período que se está viendo: hora de entrada, tolerancia y última hora sin atraso
+// (null para pasantes: horario flexible). `limite` usa la tolerancia vigente al cierre del período.
+function reglaAtrasoApp(offset = 0) {
+    if (typeof esEmpleadoPasante === 'function' && esEmpleadoPasante(empleado)) return null;
+    const fin = histIso(periodoFiscal(offset).fin), hoy = histIso(new Date());
+    const entrada = horarioPropioApp().entrada;
+    const min = window.ReglasJornada.toleranciaDe(fin < hoy ? fin : hoy);
+    const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    return { min, hm, entradaMin: entrada, entrada: hm(entrada), limite: hm(entrada + min), aVacaciones: fin >= '2026-11-26' };
+}
+
+// Días del período en que se marcó después de la hora de entrada pero dentro de la tolerancia
+function diasEnToleranciaApp(offset = 0) {
+    const p = periodoFiscal(offset), ini = histIso(p.inicio), fin = histIso(p.fin), vistos = {};
+    (registrosCompletos || []).forEach(r => {
+        if (String(getVal(r, 'tipo', 3) || r[3] || '').toUpperCase() !== 'ENTRADA') return;
+        const cruda = getVal(r, 'fecha', 0) || r[0];
+        const fecha = cruda && (normalizarFechaYYYYMMDD(cruda) || String(cruda).slice(0, 10));
+        if (!fecha || fecha < ini || fecha > fin || fecha in vistos) return;
+        vistos[fecha] = minutosToleradosApp(getVal(r, 'hora', 5) || getVal(r, 'timestamp', 2) || r.hora || r.timestamp || r[5] || r[2], fecha) > 0;
+    });
+    return Object.values(vistos).filter(Boolean).length;
+}
+
+// Tarjeta «Cómo se cuenta un atraso» de la pestaña Período
+function reglaAtrasoHtml(offset = 0) {
+    const g = reglaAtrasoApp(offset);
+    if (!g) return '';
+    const ejemplo = g.hm(g.entradaMin + g.min + 5);
+    const zona = (clase, icono, hora, texto) => `<li class="rs-zona rs-${clase}"><i class="fas ${icono}" aria-hidden="true"></i><b>${hora}</b><span>${texto}</span></li>`;
+    return `<section class="rs-regla">
+        <h6><i class="fas fa-circle-info" aria-hidden="true"></i> Cómo se cuenta un atraso</h6>
+        <ul>
+            ${zona('verde', 'fa-check', `Hasta las ${g.entrada}`, 'A tiempo')}
+            ${g.min ? zona('ambar', 'fa-hourglass-half', `${g.hm(g.entradaMin + 1)} a ${g.limite}`, `Tolerancia de ${g.min} min: no es atraso`) : ''}
+            ${zona('rojo', 'fa-clock', `Desde las ${g.hm(g.entradaMin + g.min + 1)}`, 'Atraso')}
+        </ul>
+        ${g.min ? `<p>La tolerancia no se resta: pasadas las ${g.limite}, el atraso se cuenta <b>desde las ${g.entrada}</b>. Si marcas a las ${ejemplo}, son ${g.min + 5} min de atraso.</p>` : ''}
+        <p>Un atraso sin justificar se descuenta de tu <b>bolsa de 4 horas</b> del período${g.aVacaciones ? '; lo que la bolsa no cubra va a vacaciones (8 h = 1 día) y, sin saldo, al rol' : ''}.</p>
+        <p>Sábados, domingos y feriados no cuentan atrasos.</p>
+    </section>`;
 }
 
 // Calcular minutos de atraso respecto a HORA_INICIO_ESPERADA (desde configuración)
@@ -6389,11 +6440,13 @@ function actualizarHistorialAgrupado() {
     const filtro = HIST_FILTROS.find(x => x.id === histFiltro) || HIST_FILTROS[0];
     const filtrando = filtro.id !== 'todos';
 
+    const regla = reglaAtrasoApp(periodoResumenOffset);
     let html = !todosDias.length ? '' : `<div class="hs-resumen">
             <div class="hs-total-periodo"><i class="fas fa-stopwatch" aria-hidden="true"></i>
                 <div><b>${histDur(todosDias.reduce((t, d) => t + d.neto, 0))}</b><span>trabajadas ${verTodo ? 'en total' : 'en el período'}</span></div></div>
             <div class="hs-filtros">${HIST_FILTROS.map(x => `<button type="button" class="hs-filtro hs-f-${x.id}" onclick="histFiltrar('${x.id}')" aria-pressed="${x.id === filtro.id}">
                 <i class="fas ${x.icono}" aria-hidden="true"></i><b>${todosDias.filter(x.cuenta).length}</b><span>${x.texto}</span></button>`).join('')}</div>
+            ${regla ? `<p class="hs-regla"><i class="fas fa-circle-info" aria-hidden="true"></i> Es atraso marcar después de las <b>${regla.limite}</b>${regla.min ? ` (entrada ${regla.entrada} + ${regla.min} min de tolerancia). Se cuenta desde las ${regla.entrada}.` : '.'}</p>` : ''}
         </div>`;
 
     html += porSemana.map(({ clave, dias }, i) => {
