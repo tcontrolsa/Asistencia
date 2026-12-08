@@ -436,7 +436,7 @@
       if (r.estado === 'INACTIVO' || r.estado === 'NO_VALIDA') {
         borrar(st.emp.id); st.cred = null;
         salirPresentacion(st);
-        return renderActivar(st, 'Tu credencial fue desactivada por RR. HH. Si es un error, vuelve a activarla con tu contraseña.');
+        return renderActivar(st, 'Tu credencial fue desactivada por TTHH. Si es un error, vuelve a activarla con tu contraseña.');
       }
       if (r.estado === 'QR_VENCIDO') {
         st.aviso = 'La hora de tu teléfono no coincide con la del servidor y el QR no será aceptado. Activa "Fecha y hora automáticas" en los ajustes del teléfono.';

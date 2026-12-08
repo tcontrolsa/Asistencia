@@ -4023,7 +4023,7 @@ function renderAuthScreen() {
                         <button class="btn btn-primary btn-lg w-100" id="btnAuthContinuar" onclick="authContinuarId()" style="border-radius: 12px; font-weight: 700;">
                             Continuar <i class="fas fa-arrow-right ms-1"></i>
                         </button>
-                        <p class="text-muted text-center mt-3 mb-0" style="font-size: 11.5px;">¿No sabes tu ID? Pregúntale a tu supervisor o a RR.HH.</p>
+                        <p class="text-muted text-center mt-3 mb-0" style="font-size: 11.5px;">¿No sabes tu ID? Pregúntale a tu supervisor o a TTHH.</p>
                         <a href="./registro.html" class="btn btn-outline-secondary w-100 mt-3" style="border-radius: 12px; font-weight: 700; font-size: 13.5px;">
                             <i class="fas fa-user-plus me-1"></i> ¿Eres nuevo? Regístrate
                         </a>
@@ -4074,7 +4074,7 @@ function renderAuthScreen() {
                     <div id="authPasoRecuperar" class="hidden">
                         <h4 class="h6 fw-bold mb-1" style="color:#0f172a;"><i class="fas fa-key me-1 text-primary"></i> Recuperar contraseña</h4>
                         <div id="recPaso1">
-                            <p class="small text-muted mb-3">Te enviaremos un código de 6 dígitos al WhatsApp registrado por RR.HH. para que crees una contraseña nueva.</p>
+                            <p class="small text-muted mb-3">Te enviaremos un código de 6 dígitos al WhatsApp registrado por TTHH para que crees una contraseña nueva.</p>
                             <button class="btn btn-primary btn-lg w-100" id="btnRecEnviar" onclick="authEnviarCodigo()" style="border-radius: 12px; font-weight: 700;">
                                 <i class="fab fa-whatsapp me-1"></i> Enviarme el código
                             </button>
@@ -4233,7 +4233,7 @@ window.authEnviarCodigo = async function () {
         const res = await window.FirebaseBackend._post({ accion: 'recuperarCodigo', empleadoId: _authEmpleado.id }, 3);
         if (!res || !res.ok) {
             const err = (res && res.error) || 'No se pudo enviar el código.';
-            authRecMensaje(/API Key|no reconocida/i.test(err) ? 'La recuperación aún no está habilitada en el servidor. Pide ayuda a RR.HH.' : err, 'error');
+            authRecMensaje(/API Key|no reconocida/i.test(err) ? 'La recuperación aún no está habilitada en el servidor. Pide ayuda a TTHH.' : err, 'error');
             if (btn) btn.disabled = false;
             return;
         }
@@ -6337,6 +6337,11 @@ function generarInsigniasHTMLCompacto(stats) {
     return html;
 }
 
+// ¿El día tiene una entrada o salida real?
+function tieneMarcaApp(regs) {
+    return regs.some(r => ['ENTRADA', 'SALIDA'].includes(String(getVal(r, 'tipo', 3) || r[3]).toUpperCase()));
+}
+
 function actualizarHistorialAgrupado() {
     const container = document.getElementById('historialAgrupado');
     if (!container) return;
@@ -6442,9 +6447,9 @@ function actualizarHistorialAgrupado() {
 
             const hasFalta = diaRegs.some(r => {
                 const t = String(getVal(r, 'tipo', 3) || r[3]).toUpperCase();
-                return t !== 'ENTRADA' && t !== 'SALIDA' && t !== 'ESTADO' && t !== 'SOLO_ALMUERZO';
+                return TIPOS_AUSENCIA_DIA.includes(t) || ['FALTA', 'FALTA_INJUSTIFICADA', 'INASISTENCIA'].includes(t);
             });
-            if (hasFalta) data.stats.justificaciones++;
+            if (hasFalta && !tieneMarcaApp(diaRegs)) data.stats.justificaciones++;   // ausencia: día sin marcación
 
             data.stats.horas += netoDiaApp(fecha, diaRegs).neto / 60;
         });
@@ -6524,7 +6529,7 @@ function actualizarHistorialAgrupado() {
             const dia = netoDiaApp(fecha, diaRegs);
             const duracion = dia.tramos.length ? `${Math.floor(dia.neto / 60)}h ${dia.neto % 60}m` : '--';
 
-            const esFaltaJustificada = diaRegs.some(r => {
+            const esFaltaJustificada = !tieneMarcaApp(diaRegs) && diaRegs.some(r => {
                 const t = String(getVal(r, 'tipo', 3) || r[3]).toUpperCase();
                 return t !== 'ENTRADA' && t !== 'SALIDA' && t !== 'ESTADO' && t !== 'SOLO_ALMUERZO';
             });
@@ -6560,7 +6565,9 @@ function actualizarHistorialAgrupado() {
                 }
 
                 if (tipoReg !== 'ENTRADA' && tipoReg !== 'SALIDA' && tipoReg !== 'ESTADO' && tipoReg !== 'SOLO_ALMUERZO') {
-                    return '<div style="padding: 6px 10px; background: rgba(255,152,0,0.1); border-left: 3px solid #ff9800; border-radius: 4px; font-size: clamp(9px, 2.8vw, 11px); color: #e65100; margin-bottom: 4px;"><strong>📌 Justificación:</strong> ' + (razonAusencia || 'Falta') + '</div>';
+                    return '<div style="padding: 6px 10px; background: rgba(255,152,0,0.1); border-left: 3px solid #ff9800; border-radius: 4px; font-size: clamp(9px, 2.8vw, 11px); color: #e65100; margin-bottom: 4px;"><strong>📌 Justificación:</strong> ' + (razonAusencia || { PERMISO_PERSONAL: 'Permiso personal', PERMISO_MEDICO: 'Permiso médico', CALAMIDAD: 'Calamidad doméstica',
+                        PERMISO: 'Permiso', FALTA_JUSTIFICADA: 'Falta justificada', TRABAJO_DE_CAMPO: 'Trabajo en campo', CAMPO: 'Trabajo en campo',
+                        SALIDA_CAMPO: 'Salida a campo', RETORNO_CAMPO: 'Retorno de campo' }[tipoReg] || 'Falta') + '</div>';
                 }
 
                 let htmlInfo = '';
@@ -6607,7 +6614,7 @@ function actualizarHistorialAgrupado() {
                         <div>
                             <div style="font-size: clamp(12px, 3.5vw, 14px);">📅 ${semanaLabel}</div>
                             <div style="font-size: clamp(10px, 3vw, 12px); opacity: 0.9; margin-top: 4px;">
-                                ${semanaData.stats.dias} días • ${semanaData.stats.atrasos} atrasos • ${semanaData.stats.justificaciones} justif. • ${semanaData.stats.horas.toFixed(1)}h
+                                ${semanaData.stats.dias} día${semanaData.stats.dias === 1 ? '' : 's'} • ${semanaData.stats.atrasos} atraso${semanaData.stats.atrasos === 1 ? '' : 's'} • ${semanaData.stats.justificaciones} ausencia${semanaData.stats.justificaciones === 1 ? '' : 's'} • ${semanaData.stats.horas.toFixed(1)}h
                             </div>
                         </div>
                         <i class="fas fa-chevron-down" style="transition: transform 0.3s;"></i>

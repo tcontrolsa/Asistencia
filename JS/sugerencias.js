@@ -93,7 +93,7 @@
       <div class="sg-app">
         <div class="sg-hero">
           <h2><i class="fas fa-comments"></i> Comentarios e ideas</h2>
-          <p>Tu opinión mejora la app. Léelo todo el equipo de sistemas y te respondemos aquí mismo.</p>
+          <p>Tu opinión mejora la app. El equipo de Sistemas lo lee todo y te responde aquí mismo.</p>
         </div>
         ${window.TcPestanas ? window.TcPestanas.barra('sugerencias', [
           { id: 'nueva', texto: 'Nueva idea', icono: 'fa-lightbulb' },

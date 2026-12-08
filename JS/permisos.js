@@ -301,7 +301,7 @@
    * Devuelve { bolsa_min, vacaciones_min, rol_min, bolsa_por_dia, vacaciones_por_dia, rol_por_dia, saldos, capacidad_vac_min }
    */
   async function planBolsa(emp, { modalidad, fechas, desde, minutos }, excluirId = '') {
-    if (!window.ReglasJornada) throw new Error('Falta el cálculo de la bolsa (reglas_jornada.js)');
+    if (!window.ReglasJornada) throw new Error('No cargó el cálculo de la bolsa; cierra y vuelve a abrir la app');
     const RJ = window.ReglasJornada;
     const hoy = hoyStr();
     const necesidad = {};
@@ -382,7 +382,7 @@
    */
   async function resumenTiempo(empId) {
     const RJ = window.ReglasJornada;
-    if (!RJ) throw new Error('Falta el cálculo de la bolsa (reglas_jornada.js)');
+    if (!RJ) throw new Error('No cargó el cálculo de la bolsa; cierra y vuelve a abrir la app');
     const emp = (await leerEmpleado(empId)) || { id: String(empId) };
     const hoy = hoyStr();
     const FB = window.FirebaseBackend;
