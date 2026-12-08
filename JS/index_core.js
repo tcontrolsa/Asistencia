@@ -4755,33 +4755,6 @@ function renderHomePage() {
     const esEstadoCampo = tipoEstadoHoy === 'TRABAJO_DE_CAMPO' || tipoEstadoHoy === 'CAMPO';
     const campoConPermiso = esEstadoCampo && esCampoAutorizado();
 
-    // Detectar puntualidad del empleado según registros del mes
-    function calcularInsigniaPersonal() {
-        if (!registrosCompletos || registrosCompletos.length === 0) return null;
-        if (typeof esEmpleadoPasante === 'function' && esEmpleadoPasante(empleado)) {
-            return { tipo: 'puntual', icono: '🎓', texto: 'HORARIO FLEXIBLE' };
-        }
-        let atrasos = 0, diasConEntrada = 0;
-        const grupos = {};
-        registrosCompletos.forEach(reg => {
-            const fecha = getVal(reg, 'fecha', 0) || reg[0];
-            if (fecha) { if (!grupos[fecha]) grupos[fecha] = []; grupos[fecha].push(reg); }
-        });
-        Object.values(grupos).forEach(regs => {
-            const e = regs.find(r => (getVal(r, 'tipo', 3) || r[3]) === 'ENTRADA');
-            if (e) {
-                diasConEntrada++;
-                const horaEntrada = getVal(e, 'timestamp', 2) || getVal(e, 'hora', 5) || e[2] || e[5];
-                if (calcularMinutosAtraso(horaEntrada, getVal(e, 'fecha', 0) || e[0]) > 0) atrasos++;
-            }
-        });
-        if (diasConEntrada === 0) return { tipo: 'sin-registro', icono: '📋', texto: 'SIN REGISTROS' };
-        const porcentaje = (atrasos / diasConEntrada) * 100;
-        if (porcentaje === 0) return { tipo: 'puntual', icono: '⭐', texto: 'ASISTENCIA PERFECTA' };
-        if (porcentaje <= 5) return { tipo: 'puntual', icono: '🏅', texto: 'MUY PUNTUAL' };
-        if (porcentaje >= 40) return { tipo: 'atrasado', icono: '🔴', texto: 'ATRASOS FRECUENTES' };
-        return null; // Solo muestra para el mejor o peor de los casos
-    }
 
     // Retorna el emoji del área de trabajo
     function iconoDeArea(area) {
@@ -4845,9 +4818,9 @@ function renderHomePage() {
                         </div>
                         <div style="flex: 1;">
                             <h6 class="fw-bold mb-1" style="color: #991b1b; font-size: 14px; margin: 0 0 4px 0; font-family: inherit;">Falta Foto de Perfil</h6>
-                            <p style="color: #7f1d1d; font-size: 11.5px; margin: 0 0 10px 0; line-height: 1.4; font-weight: 500;">Para validar su identidad corporativa, es obligatorio subir una foto de perfil clara.</p>
+                            <p style="color: #7f1d1d; font-size: 11.5px; margin: 0 0 10px 0; line-height: 1.4; font-weight: 500;">Para validar tu identidad corporativa es obligatorio subir una foto de perfil clara.</p>
                             <div style="font-size: 10.5px; color: #7f1d1d; background: rgba(239, 68, 68, 0.04); border-radius: 8px; padding: 8px 10px; border-left: 3px solid #ef4444; font-weight: 600; line-height: 1.4;">
-                                💡 <strong>Cómo quitar este aviso:</strong> Haga clic en el botón de cámara azul <i class="fas fa-camera" style="color: var(--primary);"></i> sobre su foto de credencial abajo, seleccione su foto y se actualizará automáticamente.
+                                💡 <strong>Cómo quitar este aviso:</strong> abre la pestaña <strong>Mi credencial</strong>, toca el botón de cámara azul <i class="fas fa-camera"></i> sobre tu foto y elige la imagen.
                             </div>
                         </div>
                     </div>
@@ -5635,7 +5608,7 @@ function renderHistoryPage() {
                                         <span style="font-size: clamp(14px, 4.2vw, 16px); color: #eab308; font-weight: 850;">${stats.minutosTiempoJustificado > 0 ? formatMins(stats.minutosTiempoJustificado) : '—'}</span>
                                     </div>
                                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600;">Vacaciones Tomadas</span>
+                                        <span style="font-size: clamp(11px, 3vw, 12px); color: #64748b; font-weight: 600;">Días de vacaciones en el período</span>
                                         <span style="font-size: clamp(14px, 4.2vw, 16px); color: #0284c7; font-weight: 850;">${stats.vacacionesEnPeriodo > 0 ? stats.vacacionesEnPeriodo + ' día(s)' : '—'}</span>
                                     </div>
                                 </div>
@@ -5894,6 +5867,53 @@ window.cambiarPeriodoResumen = function (offset) {
     renderHistoryPage();
 };
 
+// Día trabajado: con marcación o trabajo en campo. Vacaciones, permisos y faltas justificadas no cuentan
+// (mismo criterio que el panel). Lo usan «Período», «Logros» e «Historial» de Mi resumen.
+const TIPOS_DIA_TRABAJADO = ['ENTRADA', 'SALIDA', 'RETORNO_CAMPO', 'SALIDA_CAMPO', 'TRABAJO_DE_CAMPO', 'CAMPO'];
+function esDiaTrabajadoApp(regs) {
+    return (regs || []).some(r => TIPOS_DIA_TRABAJADO.includes(String(getVal(r, 'tipo', 3) || r.tipo || r[3] || '').toUpperCase()));
+}
+
+// Horas netas de un día: tramos entrada–salida (con reingresos y campo) menos receso y almuerzo.
+// Único cálculo para «Período» y «Historial», para que las dos pestañas den la misma cifra.
+function netoDiaApp(fechaKey, registrosDia) {
+    const dow = new Date(fechaKey + 'T12:00:00').getDay();
+    const esFestivo = dow === 0 || dow === 6 || esFeriado(fechaKey);
+    const orden = [...registrosDia].sort((a, b) => {
+        const tsA = getVal(a, 'timestamp', 2) || a.timestamp || a[2];
+        const tsB = getVal(b, 'timestamp', 2) || b.timestamp || b[2];
+        if (tsA && tsB) return String(tsA).localeCompare(String(tsB));
+        return String(getVal(a, 'hora', 5) || a.hora || a[5]).localeCompare(String(getVal(b, 'hora', 5) || b.hora || b[5]));
+    });
+    const periodos = [];
+    let pendiente = null;
+    orden.forEach(r => {
+        const tipo = String(getVal(r, 'tipo', 3) || r.tipo || r[3]).toUpperCase();
+        if (tipo === 'ENTRADA' || tipo === 'RETORNO_CAMPO') pendiente = r;
+        else if (tipo === 'SALIDA' || tipo === 'SALIDA_CAMPO') {
+            periodos.push({ entrada: pendiente, salida: r });
+            pendiente = null;
+        }
+    });
+    if (pendiente) periodos.push({ entrada: pendiente, salida: null });
+
+    const minutosDe = r => obtenerMinutos(getVal(r, 'hora', 5) || getVal(r, 'timestamp', 2) || r.hora || r.timestamp || r[5]);
+    const tramos = [];
+    let neto = 0;
+    periodos.forEach(p => {
+        if (!p.entrada || !p.salida) return;
+        const mE = minutosDe(p.entrada), mS = minutosDe(p.salida);
+        if (mE === null || mS === null || mS <= mE) return;
+        neto += mS - mE;
+        tramos.push([mE, mS]);
+    });
+    const almorzoPlanta = registrosDia.some(r => ['SI', 'PLANTA', 'EXTRA'].includes(String(getVal(r, 'almuerzo', 4) || r.almuerzo || '').trim().toUpperCase()));
+    const descanso = descansoDiaApp(fechaKey, tramos, empleado && empleado.id, esFestivo, neto > 240 ? 45 : 0, almorzoPlanta);
+    if (descanso !== null) neto -= descanso;   // receso y almuerzo según estuvo presente (mismas reglas que el panel)
+    else if (neto > 240) neto -= 45;           // sábado, domingo, feriado y días anteriores al 26/09/2026
+    return { periodos, tramos, neto: Math.max(0, neto), almorzoPlanta };
+}
+
 function calcularEstadisticas(offset = 0) {
     // Obtener periodo fiscal (26 al 25): el actual o, con offset -1, el anterior
     const { inicio: inicioPeriodo, fin: finPeriodo } = periodoFiscal(offset);
@@ -5970,7 +5990,7 @@ function calcularEstadisticas(offset = 0) {
     });
 
     // Días trabajados (contar días únicos)
-    const diasTrabajados = Object.keys(grupos).length;
+    const diasTrabajados = Object.values(grupos).filter(esDiaTrabajadoApp).length;
 
     let totalExtras50 = 0;
     let totalExtras100 = 0;
@@ -6037,51 +6057,7 @@ function calcularEstadisticas(offset = 0) {
         }
 
         // Procesar periodos del día para horas de trabajo
-        let periodosDia = [];
-        let entradaPendiente = null;
-
-        let sortedRegs = [...registrosDia].sort((a, b) => {
-            const tsA = getVal(a, 'timestamp', 2) || a.timestamp || a[2];
-            const tsB = getVal(b, 'timestamp', 2) || b.timestamp || b[2];
-            if (tsA && tsB) return String(tsA).localeCompare(String(tsB));
-            const timeA = getVal(a, 'hora', 5) || a.hora || a[5];
-            const timeB = getVal(b, 'hora', 5) || b.hora || b[5];
-            return String(timeA).localeCompare(String(timeB));
-        });
-
-        sortedRegs.forEach(r => {
-            const tipo = String(getVal(r, 'tipo', 3) || r.tipo || r[3]).toUpperCase();
-            if (tipo === 'ENTRADA' || tipo === 'RETORNO_CAMPO') {
-                entradaPendiente = r;
-            } else if (tipo === 'SALIDA' || tipo === 'SALIDA_CAMPO') {
-                if (entradaPendiente) {
-                    periodosDia.push({ entrada: entradaPendiente, salida: r });
-                    entradaPendiente = null;
-                } else {
-                    periodosDia.push({ entrada: null, salida: r });
-                }
-            }
-        });
-        if (entradaPendiente) periodosDia.push({ entrada: entradaPendiente, salida: null });
-
-        let minutosTrabajadosHoy = 0;
-        const tramosDia = [];
-        periodosDia.forEach(p => {
-            if (!p.entrada || !p.salida) return;
-            let valE = getVal(p.entrada, 'hora', 5) || getVal(p.entrada, 'timestamp', 2) || p.entrada.hora || p.entrada.timestamp || p.entrada[5];
-            let valS = getVal(p.salida, 'hora', 5) || getVal(p.salida, 'timestamp', 2) || p.salida.hora || p.salida.timestamp || p.salida[5];
-            let mE = obtenerMinutos(valE);
-            let mS = obtenerMinutos(valS);
-            if (mE === null || mS === null || mS <= mE) return;
-            minutosTrabajadosHoy += (mS - mE);
-            tramosDia.push([mE, mS]);
-        });
-
-        let netWorked = minutosTrabajadosHoy;
-        const almorzoPlanta = registrosDia.some(r => ['SI', 'PLANTA', 'EXTRA'].includes(String(getVal(r, 'almuerzo', 4) || r.almuerzo || '').trim().toUpperCase()));
-        const dscDia = descansoDiaApp(fechaKey, tramosDia, empleado && empleado.id, esFestivo, netWorked > 240 ? 45 : 0, almorzoPlanta);
-        if (dscDia !== null) netWorked -= dscDia;   // receso y almuerzo según estuvo presente (mismas reglas que el panel)
-        else if (netWorked > 240) netWorked -= 45; // Restar almuerzo (sábado, domingo, feriado y días anteriores al 26/09/2026)
+        const { periodos: periodosDia, neto: netWorked, almorzoPlanta } = netoDiaApp(fechaKey, registrosDia);
 
         // Autorización de horas extras (mismas reglas que el panel de supervisor):
         // automática solo con la propiedad extras_auto de la ficha (por defecto TALLER y BODEGA) y trabajo de campo; el resto, solo si un supervisor
@@ -6452,7 +6428,7 @@ function actualizarHistorialAgrupado() {
             const entrada = diaRegs.find(r => { const t = getVal(r, 'tipo', 3) || r[3]; return t === 'ENTRADA' || t === 'SOLO_ALMUERZO'; });
             const salida = diaRegs.find(r => (getVal(r, 'tipo', 3) || r[3]) === 'SALIDA');
 
-            if (entrada || salida) data.stats.dias++;
+            if (esDiaTrabajadoApp(diaRegs)) data.stats.dias++;
             // Se cuenta por la hora de entrada (con tolerancia), no por si escribió un motivo
             if (entrada && calcularMinutosAtraso(getVal(entrada, 'hora', 5) || getVal(entrada, 'timestamp', 2) || entrada[5] || entrada[2], fecha) > 0) data.stats.atrasos++;
 
@@ -6466,21 +6442,7 @@ function actualizarHistorialAgrupado() {
             });
             if (hasFalta) data.stats.justificaciones++;
 
-            if (entrada && salida) {
-                try {
-                    const valE = getVal(entrada, 'hora', 5) || getVal(entrada, 'timestamp', 2) || entrada.hora || entrada.timestamp || entrada[5] || entrada[2];
-                    const valS = getVal(salida, 'hora', 5) || getVal(salida, 'timestamp', 2) || salida.hora || salida.timestamp || salida[5] || salida[2];
-
-                    const mE = obtenerMinutos(valE);
-                    const mS = obtenerMinutos(valS);
-
-                    if (mE !== null && mS !== null && mS > mE) {
-                        let minsBrutos = mS - mE;
-                        let minsNetos = Math.max(0, minsBrutos - 45);
-                        data.stats.horas += (minsNetos / 60);
-                    }
-                } catch (e) { }
-            }
+            data.stats.horas += netoDiaApp(fecha, diaRegs).neto / 60;
         });
     });
 
@@ -6555,28 +6517,8 @@ function actualizarHistorialAgrupado() {
                 return val && val.toString().includes('SALIDA_TEMPRANA');
             });
 
-            let duracion = '--';
-            if (entrada && salida) {
-                try {
-                    const valE = getVal(entrada, 'hora', 5) || getVal(entrada, 'timestamp', 2) || entrada.hora || entrada.timestamp || entrada[5] || entrada[2];
-                    const valS = getVal(salida, 'hora', 5) || getVal(salida, 'timestamp', 2) || salida.hora || salida.timestamp || salida[5] || salida[2];
-
-                    const mE = obtenerMinutos(valE);
-                    const mS = obtenerMinutos(valS);
-
-                    if (mE !== null && mS !== null && mS > mE) {
-                        let minsBrutos = mS - mE;
-                        let minsNetos = Math.max(0, minsBrutos - 45); // Restar 45 min almuerzo
-                        if (minsNetos > 0) {
-                            const h = Math.floor(minsNetos / 60);
-                            const m = minsNetos % 60;
-                            duracion = `${h}h ${m}m`;
-                        } else {
-                            duracion = '0h 0m';
-                        }
-                    }
-                } catch (e) { }
-            }
+            const dia = netoDiaApp(fecha, diaRegs);
+            const duracion = dia.tramos.length ? `${Math.floor(dia.neto / 60)}h ${dia.neto % 60}m` : '--';
 
             const esFaltaJustificada = diaRegs.some(r => {
                 const t = String(getVal(r, 'tipo', 3) || r[3]).toUpperCase();
@@ -6806,7 +6748,7 @@ async function renderProfilePage() {
                 ` : `
                 <div class="glass-card mt-3" data-pest="datos" style="padding: 20px 18px; border-radius: 20px; background: linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(240,249,255,0.85) 100%); box-shadow: 0 8px 30px rgba(0,0,0,0.04); border: 1px solid rgba(186,230,253,0.7); display: flex; align-items: center; justify-content: space-between; position: relative; overflow: hidden;">
                     <div style="text-align: left;">
-                        <h5 class="fw-bold mb-1" style="font-size: 14.5px; color: #0369a1; display: flex; align-items: center; gap: 8px; letter-spacing: -0.2px;"><i class="fas fa-umbrella-beach"></i> Vacaciones Disponibles</h5>
+                        <h5 class="fw-bold mb-1" style="font-size: 14.5px; color: #0369a1; display: flex; align-items: center; gap: 8px; letter-spacing: -0.2px;"><i class="fas fa-umbrella-beach"></i> Saldo de vacaciones</h5>
                         <p id="lbl-vacaciones-tomadas" style="font-size: 11.5px; color: #0284c7; margin: 0;">Total tomadas: <span class="spinner-border text-primary" role="status" style="width:10px; height:10px; border-width:1.5px; display:inline-block; vertical-align: middle;"></span></p>
                     </div>
                     <div id="badge-vacaciones-disponibles" style="background: #0284c7; color: white; width: 45px; height: 45px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; box-shadow: 0 4px 10px rgba(2,132,199,0.3);">
@@ -6981,9 +6923,9 @@ async function renderProfilePage() {
             } else if (infoVac && infoVac.restantes !== undefined && infoVac.restantes !== null) {
                 totalVacacionesDisponibles = infoVac.restantes;
             } else {
-                const limiteVacaciones = parseFloat(empleado.vacaciones_totales || empleado.vacaciones_disponibles || (infoVac && infoVac.adjudicadas)) || 15;
-                const vTomadasNum = parseFloat(vacacionesTomadas) || 0;
-                totalVacacionesDisponibles = Math.max(0, limiteVacaciones - vTomadasNum);
+                // Sin total asignado no se inventa uno: queda «--», igual que en Permisos
+                const limiteVacaciones = parseFloat(empleado.vacaciones_totales || empleado.vacaciones_disponibles || (infoVac && infoVac.adjudicadas));
+                if (limiteVacaciones) totalVacacionesDisponibles = Math.max(0, limiteVacaciones - (parseFloat(vacacionesTomadas) || 0));
             }
         }
 

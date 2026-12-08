@@ -196,7 +196,7 @@
     const cedula = st.verCedula ? String(e.cedula || '') : enmascarar(e.cedula);
     const avisos = [
       st.aviso ? `<div class="cc-aviso" role="alert"><i class="fas fa-triangle-exclamation"></i> ${esc(st.aviso)}</div>` : '',
-      !fotoSrc ? '<div class="cc-aviso"><i class="fas fa-camera"></i> Tu credencial no tiene foto. Súbela desde la pestaña Credencial; sin foto el cliente no puede identificarte.</div>' : ''
+      !fotoSrc ? '<div class="cc-aviso"><i class="fas fa-camera"></i> Tu credencial no tiene foto. Súbela en Inicio → Mi credencial; sin foto el cliente no puede identificarte.</div>' : ''
     ].join('');
     const puedePantallaCompleta = document.fullscreenEnabled && !document.fullscreenElement;
     // Pantalla de presentación: la credencial cubre la app (barra inferior, campana) y lo demás va en la hoja "Más"
