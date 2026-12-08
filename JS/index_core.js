@@ -5993,7 +5993,7 @@ function calcularEstadisticas(offset = 0) {
             if (mEntrada !== null) {
                 const refEntrada = esFestivo ? 420 : horarioPropioApp(fechaKey).entrada;
                 const esPasanteLocal = (typeof esEmpleadoPasante === 'function') && esEmpleadoPasante(empleado);
-                if (mEntrada > refEntrada + 5 && !esPasanteLocal && !esFestivo) { // fin de semana y feriado: sin atraso
+                if (mEntrada > refEntrada + window.ReglasJornada.toleranciaDe(fechaKey) && !esPasanteLocal && !esFestivo) { // fin de semana y feriado: sin atraso
                     atrasos++;
                     minutosAtrasoTotal += (mEntrada - refEntrada);
                 }

@@ -74,6 +74,7 @@ function cargosJornada_(aplicar) {
     var saldos = vac.kpiVacacionesIndividual || {};
     var sols = cjSolicitudes_();
     window._ajustesDescanso = cjAjustesDescanso_();
+    RJ.registrarTolerancia(cjTolerancia_());
     var hojaHoras = vacAsegurarHojaHoras_();
     var filasHoras = hojaHoras.getLastRow() > 1 ? hojaHoras.getRange(2, 1, hojaHoras.getLastRow() - 1, 6).getValues() : [];
     var anioVac = vacAnioActual_();
@@ -193,6 +194,16 @@ function cjSolicitudes_() {
     token = d.nextPageToken || '';
   } while (token);
   return out;
+}
+
+// Tolerancia de atraso configurada en el panel. Si no se puede leer se detiene el cálculo: seguir con otro valor
+// descontaría de más o de menos.
+function cjTolerancia_() {
+  var res = fetchFirestore_(notifBaseFirestore_() + '/configuracion/tolerancia_atraso?key=' + EVAL_API_KEY_FIREBASE, { muteHttpExceptions: true });
+  if (res.getResponseCode() === 404) return [];
+  if (res.getResponseCode() !== 200) throw new Error('No se pudo leer la tolerancia de atraso (' + res.getResponseCode() + ')');
+  var d = valorAvisoAlm_({ mapValue: { fields: JSON.parse(res.getContentText()).fields || {} } }) || {};
+  return d.cambios || [];
 }
 
 function cjAjustesDescanso_() {

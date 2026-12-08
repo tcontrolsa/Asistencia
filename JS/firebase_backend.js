@@ -2300,7 +2300,35 @@ window.FirebaseBackend = {
     // Ajuste por día del descuento de receso y almuerzo (Gestionar jornada): un solo documento
     // configuracion/ajustes_descanso con dias["ID_YYYY-MM-DD"] = { d: 'SI' | 'NO', por, en }. 'AUTO' lo quita.
     // Vive aparte de las marcaciones para que no dependa del archivado (Firestore → Sheets → Postgres).
+    // Tolerancia de atraso para todos: configuracion/tolerancia_atraso { cambios: [{desde, min, por, en}] }
+    async cargarToleranciaAtraso() {
+        try {
+            const snap = await db.collection('configuracion').doc('tolerancia_atraso').get();
+            window._cambiosTolerancia = (snap.exists && snap.data().cambios) || [];
+            if (window.ReglasJornada) window.ReglasJornada.registrarTolerancia(window._cambiosTolerancia);
+        } catch (e) {
+            console.warn('No se pudo leer la tolerancia de atraso:', e.message || e);
+        }
+        return window._cambiosTolerancia || [];
+    },
+
+    // Rige desde `desde`: reemplaza lo configurado a partir de esa fecha y conserva lo anterior
+    async guardarToleranciaAtraso({ min, desde, supervisor }) {
+        const ref = db.collection('configuracion').doc('tolerancia_atraso');
+        let cambios = [];
+        await db.runTransaction(async tx => {
+            const snap = await tx.get(ref);
+            cambios = ((snap.exists && snap.data().cambios) || []).filter(c => c && c.desde < desde);
+            cambios.push({ desde, min: Number(min), por: String(supervisor || ''), en: new Date().toISOString() });
+            tx.set(ref, { cambios });
+        });
+        window._cambiosTolerancia = cambios;
+        if (window.ReglasJornada) window.ReglasJornada.registrarTolerancia(cambios);
+        return { ok: true, cambios };
+    },
+
     async cargarAjustesDescanso() {
+        await this.cargarToleranciaAtraso();
         try {
             const snap = await db.collection('configuracion').doc('ajustes_descanso').get();
             window._ajustesDescanso = (snap.exists && snap.data().dias) || {};

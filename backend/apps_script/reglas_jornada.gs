@@ -26,7 +26,6 @@ var window = (typeof window !== 'undefined') ? window : globalThis;
   'use strict';
 
   const HORA_ENTRADA_REF = 450;           // 07:30
-  const TOLERANCIA_ENTRADA_MIN = 5;       // hasta 07:35 no es atraso ni faltante
   const HORA_SALIDA_REF = 975;            // 16:15
   const BOLSA_MIN = 240;                  // 4 horas por período
   const PENALIZACION_SIN_SALIDA_MIN = 15;
@@ -297,7 +296,7 @@ var window = (typeof window !== 'undefined') ? window : globalThis;
         let mE = obtenerMinutos(p.entrada.hora || p.entrada.timestamp);
         let mS = obtenerMinutos(p.salida.hora || p.salida.timestamp);
         if (mE === null || mS === null || mS <= mE) return;
-        if (primerTramo && mE > hor.entrada && mE <= hor.entrada + TOLERANCIA_ENTRADA_MIN) mE = hor.entrada;
+        if (primerTramo && mE > hor.entrada && mE <= hor.entrada + toleranciaDe(fecha)) mE = hor.entrada;
         primerTramo = false;
         if (ultimoSalidaMins !== null && mE > ultimoSalidaMins) {
           if (!hasLunchGap && ultimoSalidaMins >= 690 && ultimoSalidaMins <= 870 && mE - ultimoSalidaMins >= 30) hasLunchGap = true;
@@ -314,6 +313,28 @@ var window = (typeof window !== 'undefined') ? window : globalThis;
     return Math.max(0, ordNeto);
   }
 
+  // ---------------------------------------------------------------- tolerancia de atraso (igual para todos)
+  // Hasta «entrada + tolerancia» no es atraso ni faltante; pasado ese margen el atraso se cuenta desde la hora de
+  // entrada. Cada cambio rige desde su fecha (configuracion/tolerancia_atraso), así los períodos cerrados no se
+  // recalculan. Antes del 26/11/2026 eran 5 min; desde entonces 10 (decisión 2026-12-08).
+  const TOLERANCIA_BASE_MIN = 5;
+  const TOLERANCIA_INICIAL = { desde: '2026-11-26', min: 10 };
+  let CAMBIOS_TOLERANCIA = [TOLERANCIA_INICIAL];
+  function registrarTolerancia(cambios) {
+    const validos = (Array.isArray(cambios) ? cambios : [])
+      .map(c => ({ desde: String((c && c.desde) || '').slice(0, 10), min: Number(c && c.min) }))
+      .filter(c => /^\d{4}-\d{2}-\d{2}$/.test(c.desde) && c.min >= 0 && c.min <= 60);
+    const porFecha = { [TOLERANCIA_INICIAL.desde]: TOLERANCIA_INICIAL.min };
+    validos.forEach(c => { porFecha[c.desde] = Math.round(c.min); });
+    CAMBIOS_TOLERANCIA = Object.keys(porFecha).sort().map(d => ({ desde: d, min: porFecha[d] }));
+  }
+  // fecha 'AAAA-MM-DD' (sin fecha: hoy)
+  function toleranciaDe(fecha) {
+    const f = String(fecha || '').slice(0, 10) || hoyLocal();
+    let min = TOLERANCIA_BASE_MIN;
+    CAMBIOS_TOLERANCIA.forEach(c => { if (f >= c.desde) min = c.min; });
+    return min;
+  }
   // Salida que el sistema puso a la hora de un permiso no aprobado (autocompletar_salidas.gs): el tiempo ya se
   // descuenta como faltante, no se suma además la penalización por no marcar
   function esSalidaPorPermisoNoAprobado(r) {
@@ -586,7 +607,7 @@ var window = (typeof window !== 'undefined') ? window : globalThis;
       if (primerReg && !esPasanteDet && !esFestivo) {
         const mE = obtenerMinutos(primerReg.timestamp || primerReg.hora);
         const refEntrada = esFestivo ? 420 : horarioDe(e, f).entrada;
-        if (mE !== null && mE > refEntrada + 5) atrasoMins = mE - refEntrada;
+        if (mE !== null && mE > refEntrada + toleranciaDe(f)) atrasoMins = mE - refEntrada;
       }
 
       const ultSalReg = [...regsDia].reverse().find(r => String(r.tipo || r.tipo_salida || '').toUpperCase().includes('SALIDA'));
@@ -727,7 +748,7 @@ var window = (typeof window !== 'undefined') ? window : globalThis;
   }
 
   window.ReglasJornada = {
-    HORA_ENTRADA_REF, TOLERANCIA_ENTRADA_MIN, HORA_SALIDA_REF, BOLSA_MIN, PENALIZACION_SIN_SALIDA_MIN, DESCANSOS_DESDE, DESCANSOS_LV,
+    HORA_ENTRADA_REF, registrarTolerancia, toleranciaDe, HORA_SALIDA_REF, BOLSA_MIN, PENALIZACION_SIN_SALIDA_MIN, DESCANSOS_DESDE, DESCANSOS_LV,
     obtenerMinutos, normalizarFechaStr, esFeriadoODomingo, obtenerDiasHabiles, periodoDe, esEmpleadoPasante,
     obtenerFechaInicioEfectivaEmpleado, ajusteDescansoDia, almorzoEnPlanta, almuerzoFinSemana, descansoDia,
     calcularNetWorkedOrdinario, esSalidaSinRegistrar, contarRegistrosInconclusos, recortarPeriodos, esCumpleanosEmpleadoEnFecha,

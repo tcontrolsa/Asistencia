@@ -22,7 +22,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth-compat.js"></script>
-  <script src="./JS/firebase_backend.js?v=20261203_c1"></script>
+  <script src="./JS/firebase_backend.js?v=20261208_tol"></script>
   <script src="./JS/carga_global.js?v=20261202_c2"></script>
   <script src="./JS/sesion_firebase.js?v=20261112_s2"></script>
   <script>window.USE_FIREBASE = true;</script>
@@ -2849,6 +2849,9 @@
             <p style="font-size:12px; color:var(--g500); margin:0;">Herramientas avanzadas de depuración de registros y optimización de base de datos.</p>
           </div>
 
+          <!-- Tolerancia de atraso (JS/supervisor/supervisor_tolerancia.js) -->
+          <div id="cajaToleranciaAtraso" class="opc-action-tile" style="display:block; margin-bottom:16px;"></div>
+
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:20px;">
             <!-- Tile 1: Registro Manual -->
             <div class="opc-action-tile" onclick="window.mostrarModalManual()" style="cursor:pointer;">
@@ -5404,15 +5407,15 @@
 
   <script src="./JS/openwa_service.js?v=20261203_s1"></script>
   <script src="./JS/tcontrol_core.js?v=20261201_h1"></script>
-  <script src="./JS/reglas_jornada.js?v=20261208_asum"></script>
-  <script src="./JS/supervisor_core.js?v=20261208_fer"></script>
+  <script src="./JS/reglas_jornada.js?v=20261208_tol"></script>
+  <script src="./JS/supervisor_core.js?v=20261208_tol"></script>
   <script src="./JS/supervisor/supervisor_extras.js?v=20261126_hor1"></script>
   <script src="./JS/supervisor/supervisor_cultura.js?v=20261202_c2"></script>
   <script src="./JS/supervisor/supervisor_whatsapp.js?v=20261202_c2"></script>
   <script src="./JS/supervisor/supervisor_aviso_almuerzos.js?v=20261202_c2"></script>
   <script src="./JS/supervisor/supervisor_push.js?v=20261202_c2"></script>
   <script src="./JS/supervisor/supervisor_accesos.js?v=20261127_acc1"></script>
-  <script src="./JS/supervisor/supervisor_mapa.js?v=20261203_c1"></script>
+  <script src="./JS/supervisor/supervisor_mapa.js?v=20261208_tol"></script>
   <script src="./JS/supervisor/supervisor_invitados.js?v=20260925_03"></script>
   <script src="./JS/supervisor/supervisor_emergencias.js?v=20261029_03"></script>
   <script src="./JS/evaluacion_desempeno.js?v=20261203_p2"></script>
@@ -5425,9 +5428,10 @@
   <script src="./JS/supervisor/supervisor_directorio.js?v=20261202_aud"></script>
   <script src="./JS/supervisor/supervisor_registro.js?v=20261202_c2"></script>
   <script src="./JS/supervisor/supervisor_horarios.js?v=20261126_hor1"></script>
+  <script src="./JS/supervisor/supervisor_tolerancia.js?v=20261208_tol"></script>
   <script src="./JS/supervisor/supervisor_auditoria.js?v=20261202_aud"></script>
   <script src="./JS/supervisor/supervisor_frecuentes.js?v=20261202_c2"></script>
-  <script src="./JS/supervisor/supervisor_reportes_custom.js?v=20261202_c2"></script>
+  <script src="./JS/supervisor/supervisor_reportes_custom.js?v=20261208_tol"></script>
 
   <script>
     // Lógica para colapsar barra lateral y recordar su estado + menú de hamburguesa en móvil

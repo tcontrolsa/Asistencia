@@ -3,7 +3,6 @@
 // ============================================================
 const API_URL = 'https://script.google.com/macros/s/AKfycbxgmtQXWi-qDYyjT8kG6jsIEWZPbXXcHtLMaYqTlx2Allv7qkb9oe6ZGYt6lP6lCPZb/exec';
 const HORA_ENTRADA_REF = 450; // 7:30
-const TOLERANCIA_ENTRADA_MIN = 5; // hasta 07:35 no cuenta como atraso ni como faltante
 const HORA_SALIDA_REF = 975;  // 16:15
 // Horario propio de cada persona (excepciones guardadas en la ficha: ReglasJornada.horarioDe, JS/reglas_jornada.js).
 // e: ficha o ID; fecha AAAA-MM-DD. Sin excepción devuelven el horario general (07:30 / 16:15).
@@ -696,8 +695,8 @@ function calcularNetWorkedOrdinario(periodosDia, esFestivo, fecha, empId) {
       let mE = obtenerMinutos(p.entrada.hora || p.entrada.timestamp);
       let mS = obtenerMinutos(p.salida.hora || p.salida.timestamp);
       if (mE === null || mS === null || mS <= mE) return;
-      // Tolerancia de entrada (pedido 2026-10-27): llegar hasta 5 min tarde no es atraso ni faltante
-      if (primerTramo && mE > refEnt && mE <= refEnt + TOLERANCIA_ENTRADA_MIN) mE = refEnt;
+      // Tolerancia de entrada (pedido 2026-10-27): llegar dentro de la tolerancia configurada no es atraso ni faltante
+      if (primerTramo && mE > refEnt && mE <= refEnt + window.ReglasJornada.toleranciaDe(fecha)) mE = refEnt;
       primerTramo = false;
 
       if (ultimoSalidaMins !== null && mE > ultimoSalidaMins) {
@@ -1842,7 +1841,7 @@ function cargarDashboard() {
     if (entr) {
       hoyP++;
       let m = obtenerMinutos(entr.hora);
-      if (m !== null && !esFestivoHoy && m > refEntradaDe(e, hoy) + 5 && !esPas) hoyT++;   // sábado, domingo y feriado: sin atraso
+      if (m !== null && !esFestivoHoy && m > refEntradaDe(e, hoy) + window.ReglasJornada.toleranciaDe(hoy) && !esPas) hoyT++;   // sábado, domingo y feriado: sin atraso
       if (sal) hoySalieron++;
     } else {
       hoyA++;
@@ -1872,7 +1871,7 @@ function cargarDashboard() {
         let m = obtenerMinutos(r.hora);
         const esFestivoR = esFeriadoODomingo(r.fecha) || (new Date(r.fecha + 'T12:00:00').getDay() === 6);
         const refEntradaR = esFestivoR ? 420 : refEntradaDe(e, r.fecha);
-        if (m !== null && !esFestivoR && m > refEntradaR + 5) tard++;
+        if (m !== null && !esFestivoR && m > refEntradaR + window.ReglasJornada.toleranciaDe(r.fecha)) tard++;
       });
 
       const resAlm = calcularAlmuerzosPeriodo(e, periodo.inicio, hoy_);
@@ -2136,7 +2135,7 @@ function cargarDashboard() {
           nE++;
           const esFestivoF = esFeriadoODomingo(fecha) || new Date(fecha + 'T12:00:00').getDay() === 6;
           const refEntF = refEntradaDe(e, fecha);
-          if (m > refEntF + 5 && !esPasanteEmp && !esFestivoF) {
+          if (m > refEntF + window.ReglasJornada.toleranciaDe(fecha) && !esPasanteEmp && !esFestivoF) {
             tardE++;
             let diffMin = m - refEntF;
             minutosTardE += diffMin;
@@ -3086,7 +3085,7 @@ function cargarAsistencia() {
     if (!e.entradaHoy) return false;
     if (typeof esEmpleadoPasante === 'function' && esEmpleadoPasante(e)) return false;
     let m = obtenerMinutos(e.horaEntradaMs);
-    return m !== null && !esFestivoHoy && m > refEntradaDe(e, hoy) + 5;   // sábado, domingo y feriado: sin atraso
+    return m !== null && !esFestivoHoy && m > refEntradaDe(e, hoy) + window.ReglasJornada.toleranciaDe(hoy);   // sábado, domingo y feriado: sin atraso
   }).length;
   let salieron = empCache.filter(e => {
     if (e.salidaHoy) return true;
@@ -3221,7 +3220,7 @@ function cargarAsistencia() {
     let horaV = e.horaEntradaMs || eReg?.hora || eReg?.timestamp;
     let mEnt = e.entradaHoy ? obtenerMinutos(horaV) : null;
     const refEntradaE = esFestivoHoy ? 420 : refEntradaDe(e, hoy), refSalidaE = esFestivoHoy ? JORNADA_FIN_SEMANA.salida : refSalidaDe(e, hoy);
-    let tard = !esPasante && !esFestivoHoy && (mEnt !== null && mEnt > refEntradaE + 5);
+    let tard = !esPasante && !esFestivoHoy && (mEnt !== null && mEnt > refEntradaE + window.ReglasJornada.toleranciaDe(hoy));
 
     let eHtml = '';
     if (e.entradaHoy) {
@@ -4353,7 +4352,7 @@ function cargarReportes() {
       if (primerReg && !esPasanteEmp && !esFestivo) {
         let mE = obtenerMinutos(primerReg.hora || primerReg.timestamp);
         let refEntrada = esFestivo ? 420 : refEntradaDe(e, fecha);
-        if (mE !== null && mE > refEntrada + 5) {
+        if (mE !== null && mE > refEntrada + window.ReglasJornada.toleranciaDe(fecha)) {
           atrasoMinsHoy = mE - refEntrada;
         }
       }
@@ -5556,7 +5555,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
         sE += m;
         cE++;
         const esFestivo = esFeriadoODomingo(r.fecha) || (new Date(r.fecha + 'T12:00:00').getDay() === 6);
-        if (!esFestivo && m > refEntradaDe(e, r.fecha) + 5) tardT++;
+        if (!esFestivo && m > refEntradaDe(e, r.fecha) + window.ReglasJornada.toleranciaDe(r.fecha)) tardT++;
       } else if (r.tipo === 'SALIDA' || r.tipo === 'SALIDA_CAMPO') { // las ausencias (hora 00:00) no cuentan en el promedio
         sS += m;
         cS++;
@@ -5913,7 +5912,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
       if (primerReg && !esPasanteDet && !esFestivo) { // sábado, domingo y feriado: sin atraso
         let mE = obtenerMinutos(primerReg.timestamp || primerReg.hora);
         let refEntrada = esFestivo ? 420 : refEntradaDe(e, f);
-        if (mE !== null && mE > refEntrada + 5) atrasoMins = mE - refEntrada;
+        if (mE !== null && mE > refEntrada + window.ReglasJornada.toleranciaDe(f)) atrasoMins = mE - refEntrada;
       }
 
       let razonesBadges = [];
@@ -6931,7 +6930,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
         <details class="ayuda-descontar" style="margin:0 0 10px; font-size:12px; color:#475569;">
           <summary style="cursor:pointer; font-weight:700; color:#2563eb; display:inline-flex; align-items:center; gap:6px;"><i class="fas fa-question-circle"></i> ¿Cómo se calcula «T. Descontar»?</summary>
           <div style="margin-top:8px; padding:10px 14px; background:#fff; border:1px solid #e2e8f0; border-radius:10px; line-height:1.55;">
-            <div>1. <b>Faltante del día</b> = 8 horas de jornada − horas trabajadas de 07:30 a 16:15 (sin receso ni almuerzo). Entrar hasta las <b>07:35</b> no cuenta (tolerancia).</div>
+            <div>1. <b>Faltante del día</b> = 8 horas de jornada − horas trabajadas de 07:30 a 16:15 (sin receso ni almuerzo). Entrar hasta las <b>${window.ReglasJornada.minAHM(window.ReglasJornada.HORA_ENTRADA_REF + window.ReglasJornada.toleranciaDe())}</b> no cuenta (tolerancia).</div>
             <div>2. Al faltante se le restan los <b>permisos</b>: médico, personal y tiempo justificado. Lo que queda es <b>tiempo sin justificar</b>.</div>
             <div>3. Se suman <b>15 min</b> por cada día sin registrar la salida.</div>
             <div>4. <b>El permiso personal sí se descuenta</b> (el médico y el tiempo justificado no). Descuento del día = permiso personal + tiempo sin justificar (o el atraso, si es mayor).</div>
@@ -14109,7 +14108,7 @@ window.abrirModalGestionJornada = function (empleadoId, fecha) {
   if (primerReg && !esFestivo) { // sábado, domingo y feriado: sin atraso
     let mE = obtenerMinutos(primerReg.hora || primerReg.timestamp);
     let refEntrada = esFestivo ? 420 : refEntradaDe(emp, fechaEfectiva); // 07:00 o 07:30 (o el horario propio)
-    if (mE !== null && mE > refEntrada + 5) atrasoMins = mE - refEntrada;
+    if (mE !== null && mE > refEntrada + window.ReglasJornada.toleranciaDe(fechaEfectiva)) atrasoMins = mE - refEntrada;
   }
 
   // Faltante de jornada ordinaria (8h = 480 min)
@@ -14468,7 +14467,7 @@ window.recalcularTiemposModalJornada = function () {
       ordDur = Math.max(0, ordDur);
       const falt = esFestivo ? 0 : Math.max(0, 480 - ordDur);
 
-      let atraso = (!esFestivo && mE > refEntrada + 5) ? (mE - refEntrada) : 0;   // sábado, domingo y feriado: sin atraso
+      let atraso = (!esFestivo && mE > refEntrada + window.ReglasJornada.toleranciaDe(ctx?.fecha)) ? (mE - refEntrada) : 0;   // sábado, domingo y feriado: sin atraso
       if (!esFestivo && atraso > falt) {
         atraso = falt;
       }
