@@ -1180,7 +1180,7 @@
       const txtDocs = {
         PENDIENTE: `Entrega los documentos antes del ${esc(horaIso(s.docs_vence))}. Sin ellos TTHH puede descontarlo del rol.`,
         ENTREGADO: 'Documento entregado · TTHH lo está revisando.',
-        VALIDADO: 'Documentos validados por TTHH.',
+        VALIDADO: s.docs_fisico ? 'Documentos presentados y validados por TTHH.' : 'Documentos validados por TTHH.',
         RECHAZADO: `Documento rechazado${s.docs_motivo_rechazo ? ': «' + esc(s.docs_motivo_rechazo) + '»' : ''}. Sube otro antes del ${esc(horaIso(s.docs_vence))}.`,
         VENCIDO: 'Venció el plazo de 72 horas · TTHH decidirá si se descuenta del rol.',
         DESCONTADO: 'Sin documentos: se descontó del rol.'
@@ -1443,7 +1443,7 @@
         <div class="pm-dcuerpo">${cfg.aviso ? `<div class="pm-alerta"><i class="fas fa-exclamation-triangle"></i> ${esc(cfg.aviso)}</div>` : ''}<label class="pm-etq" for="pmRechMotivo">${esc(cfg.etiqueta || 'Motivo (lo verá el colaborador)')}</label>
           <textarea id="pmRechMotivo" class="pm-campo" rows="3" maxlength="400" placeholder="${esc(cfg.ejemplo || 'Ej: esa semana hay entrega de proyecto')}"></textarea></div>
         <div class="pm-dpie"><button type="button" class="pm-btn pm-btn-sec" data-pm="no">Volver</button>
-          <button type="button" class="pm-btn pm-btn-rojo" data-pm="si" disabled><i class="fas ${cfg.boton === 'Eliminar' ? 'fa-trash' : 'fa-times'}"></i> ${esc(cfg.boton || 'No aprobar')}</button></div></div>`;
+          <button type="button" class="pm-btn ${cfg.clase || 'pm-btn-rojo'}" data-pm="si" disabled><i class="fas ${cfg.icono || (cfg.boton === 'Eliminar' ? 'fa-trash' : 'fa-times')}"></i> ${esc(cfg.boton || 'No aprobar')}</button></div></div>`;
       document.body.appendChild(modal);
       const ta = modal.querySelector('#pmRechMotivo'), si = modal.querySelector('[data-pm="si"]');
       ta.addEventListener('input', () => { si.disabled = !ta.value.trim(); });
@@ -1738,11 +1738,13 @@
     });
   }
 
-  // TTHH: VALIDAR / RECHAZAR (documento entregado), DESCONTAR / PRORROGA (plazo vencido)
+  // TTHH: VALIDAR / RECHAZAR (documento entregado), DESCONTAR / PRORROGA (plazo vencido),
+  // PRESENTADO (lo recibió en físico o por otro medio: valida sin archivo en la app)
   async function revisarDocumentos(id, accion, quien, extra = {}) {
-    const permitido = { VALIDAR: ['ENTREGADO'], RECHAZAR: ['ENTREGADO'], DESCONTAR: ['VENCIDO'], PRORROGA: ['VENCIDO'] }[accion];
+    const permitido = { VALIDAR: ['ENTREGADO'], RECHAZAR: ['ENTREGADO'], DESCONTAR: ['VENCIDO'], PRORROGA: ['VENCIDO'], PRESENTADO: ['PENDIENTE', 'RECHAZADO', 'VENCIDO'] }[accion];
     if (!permitido) return { error: 'Acción no válida' };
     if (!(await esTTHH(quien.id)) && !extra.admin) return { error: 'Solo TTHH revisa documentos' };
+    if (accion === 'PRESENTADO' && !String(extra.nota || '').trim()) return { error: 'Escribe qué documento se recibió' };
     const ref = db().collection(COL).doc(id);
     let sol = null;
     try {
@@ -1755,6 +1757,7 @@
         const ahora = ahoraIso();
         const upd = { docs_revisado_por: quien.nombre || String(quien.id), docs_revisado_por_id: String(quien.id), docs_revisado_en: ahora };
         if (accion === 'VALIDAR') upd.docs_estado = 'VALIDADO';
+        if (accion === 'PRESENTADO') { upd.docs_estado = 'VALIDADO'; upd.docs_fisico = true; upd.docs_nota = String(extra.nota).trim().slice(0, 300); }
         if (accion === 'RECHAZAR') { upd.docs_estado = 'RECHAZADO'; upd.docs_motivo_rechazo = String(extra.motivo || '').trim().slice(0, 300); }
         if (accion === 'DESCONTAR') upd.docs_estado = 'DESCONTADO';
         if (accion === 'PRORROGA') {
@@ -1778,6 +1781,7 @@
     const per = periodoTxt(s);
     const textos = {
       VALIDAR: ['permiso_aprobado', 'Documentos validados', `${T.label} ${per} · TTHH validó tus documentos.`, `✅ TTHH validó los documentos de tu *${T.label.toLowerCase()}* ${per}. No necesitas hacer nada más.`],
+      PRESENTADO: ['permiso_aprobado', 'Documentos recibidos', `${T.label} ${per} · TTHH recibió y validó tus documentos.`, `✅ TTHH recibió y validó los documentos de tu *${T.label.toLowerCase()}* ${per}. No necesitas subirlos a la app.`],
       RECHAZAR: ['permiso_rechazado', 'Documento rechazado', `${T.label} ${per} · revisa el motivo y sube otro antes del ${horaIso(s.docs_vence)}.`, `❌ TTHH no aceptó el documento de tu *${T.label.toLowerCase()}* ${per}.\n\nRevisa el motivo en la app (Permisos) y sube otro antes del ${horaIso(s.docs_vence)}.`],
       DESCONTAR: ['permiso_rechazado', 'Descuento al rol', `${T.label} ${per} · sin documentos, se descuenta del rol.`, `ℹ️ Como no se entregaron los documentos de tu *${T.label.toLowerCase()}* ${per}, TTHH confirmó que se descontará del rol.`],
       PRORROGA: ['permiso_solicitud', 'Nuevo plazo para tus documentos', `${T.label} ${per} · entrégalos antes del ${horaIso(s.docs_vence)}.`, `⏰ TTHH te dio un nuevo plazo para entregar los documentos de tu *${T.label.toLowerCase()}* ${per}: hasta el ${horaIso(s.docs_vence)}.\n\nSúbelos en la app TCONTROL → *Permisos*.`]
@@ -1808,11 +1812,17 @@
         <span class="pm-doc-txt"><strong>${nombreDoc(d, i)}</strong>${meta ? `<small>${esc(meta)}</small>` : ''}</span>
         <i class="fas fa-eye pm-doc-ver"></i></button>`;
     }).join('')}</div>` : '';
+    // La nota puede mencionar datos de salud: solo la ven TTHH y el propio colaborador
+    const fisico = s.docs_fisico && est === 'VALIDADO' && (op.revisar || esDueno)
+      ? `<div class="pm-sub"><i class="fas fa-folder-open"></i> Recibido sin archivo en la app · ${esc(nombreCorto(s.docs_revisado_por))} · ${esc(horaIso(s.docs_revisado_en))}<br>«${esc(s.docs_nota || '')}»</div>` : '';
     const b = [];
     if ((esDueno && DOCS_SUBIR.includes(est)) || (op.revisar && (DOCS_SUBIR.includes(est) || est === 'VENCIDO'))) {
       b.push(`<button type="button" class="pm-btn pm-btn-pri pm-btn-chico" data-doc-subir="${esc(s.id)}"><i class="fas fa-upload"></i> ${docs.length ? 'Subir otro documento' : 'Subir documento'}</button>`);
     }
     if (op.revisar && !esDueno) {
+      if (DOCS_SUBIR.includes(est) || est === 'VENCIDO') {
+        b.push(`<button type="button" class="pm-btn pm-btn-verde pm-btn-chico" data-doc-accion="PRESENTADO" data-id="${esc(s.id)}"><i class="fas fa-clipboard-check"></i> Documentos presentados</button>`);
+      }
       if (est === 'ENTREGADO') {
         b.push(`<button type="button" class="pm-btn pm-btn-rojo pm-btn-chico" data-doc-accion="RECHAZAR" data-id="${esc(s.id)}"><i class="fas fa-times"></i> Rechazar documento</button>`);
         b.push(`<button type="button" class="pm-btn pm-btn-verde pm-btn-chico" data-doc-accion="VALIDAR" data-id="${esc(s.id)}"><i class="fas fa-check"></i> Validar</button>`);
@@ -1821,7 +1831,7 @@
         b.push(`<button type="button" class="pm-btn pm-btn-rojo pm-btn-chico" data-doc-accion="DESCONTAR" data-id="${esc(s.id)}"><i class="fas fa-file-invoice-dollar"></i> Confirmar descuento</button>`);
       }
     }
-    return lista + (b.length ? `<div class="pm-acciones">${b.join('')}</div>` : '');
+    return lista + fisico + (b.length ? `<div class="pm-acciones">${b.join('')}</div>` : '');
   }
 
   // Prórroga: 24, 48 o 72 h desde ahora
@@ -1868,7 +1878,10 @@
     }
     const accion = acc.dataset.docAccion;
     const extra = { admin };
-    if (accion === 'RECHAZAR') {
+    if (accion === 'PRESENTADO') {
+      extra.nota = await pedirMotivoRechazo(s, { titulo: 'Documentos presentados', etiqueta: '¿Qué documento se recibió y cómo? (lo verán TTHH y el colaborador)', ejemplo: 'Ej: certificado médico original, entregado en físico', boton: 'Validar documentos', clase: 'pm-btn-verde', icono: 'fa-check' });
+      if (!extra.nota) return true;
+    } else if (accion === 'RECHAZAR') {
       extra.motivo = await pedirMotivoRechazo(s, { titulo: 'Rechazar documento', etiqueta: 'Motivo (lo verá el colaborador)', ejemplo: 'Ej: la foto no se lee; falta la firma del médico', boton: 'Rechazar documento' });
       if (!extra.motivo) return true;
     } else if (accion === 'PRORROGA') {
@@ -1880,7 +1893,7 @@
     acc.disabled = true;
     const r = await revisarDocumentos(s.id, accion, yo, extra);
     if (r.error) { toast(r.error, 'error'); acc.disabled = false; return true; }
-    toast({ VALIDAR: 'Documentos validados', RECHAZAR: 'Documento rechazado; se avisó al colaborador', DESCONTAR: 'Descuento confirmado; se avisó al colaborador', PRORROGA: 'Prórroga dada; se avisó al colaborador' }[accion], 'success');
+    toast({ VALIDAR: 'Documentos validados', RECHAZAR: 'Documento rechazado; se avisó al colaborador', DESCONTAR: 'Descuento confirmado; se avisó al colaborador', PRORROGA: 'Prórroga dada; se avisó al colaborador', PRESENTADO: 'Documentos validados; se avisó al colaborador' }[accion], 'success');
     return true;
   }
 
