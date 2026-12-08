@@ -10,6 +10,15 @@ let timeoutAutoRefresh = null;
 let isRefreshing = false;
 let procesandoIds = new Set();
 let currentScripts = new Set(); // Para limpiar scripts antiguos
+// Tiempo real: listeners de Firestore sobre los registros y consumos de hoy
+let tiempoRealActivo = false;
+let desuscribirTiempoReal = [];
+let fechaTiempoReal = null;
+let timerReintentoTiempoReal = null;
+let registrosHoy = [];
+let consumidosHoy = new Set();
+let secuenciaRecalculo = 0;
+const cacheEmpleados = new Map();
 
 // ============================================================
 //  UTILIDADES
@@ -81,7 +90,7 @@ function actualizarHoraActualizacion() {
     });
     const lastUpdate = $('lastUpdate');
     if (lastUpdate) {
-        lastUpdate.innerHTML = `<i class="bi bi-clock"></i> Última actualización: ${horaStr}`;
+        lastUpdate.innerHTML = `<i class="bi bi-clock"></i> ${tiempoRealActivo ? 'En vivo · ' : ''}Última actualización: ${horaStr}`;
     }
 }
 
@@ -399,7 +408,7 @@ async function registrarConsumo(id, nombre) {
         } else {
             console.log(`✅ Consumo registrado: ${nombre}`);
             // Recargar datos después de 1 segundo
-            setTimeout(() => cargarDatos(), 1000);
+            if (!tiempoRealActivo) setTimeout(() => cargarDatos(), 1000);
         }
     } catch (err) {
         empleados[empleadoIndex].consumido = estadoAnterior;
@@ -414,14 +423,105 @@ async function registrarConsumo(id, nombre) {
 // ============================================================
 //  RECARGA AUTOMÁTICA
 // ============================================================
+// ============================================================
+//  TIEMPO REAL (listeners de Firestore)
+// ============================================================
+// La lista se actualiza sola cuando cambia un registro de hoy o se marca un consumo,
+// sin esperar al sondeo. Si el listener falla (sin sesión, sin red), vuelve a la
+// recarga por lista y reintenta la conexión cada 5 s.
+function hoyCatering() {
+    return window.FirebaseBackend ? window.FirebaseBackend._hoyStr() : null;
+}
+
+function detenerTiempoReal() {
+    clearTimeout(timerReintentoTiempoReal);
+    desuscribirTiempoReal.forEach(f => { try { f(); } catch (e) { /* ya cerrado */ } });
+    desuscribirTiempoReal = [];
+    tiempoRealActivo = false;
+}
+
+function iniciarTiempoReal() {
+    if (!window.db || !window.FirebaseBackend) return false;
+    detenerTiempoReal();
+    const hoyStr = hoyCatering();
+    fechaTiempoReal = hoyStr;
+    tiempoRealActivo = true;
+
+    const fallo = (err) => {
+        if (!tiempoRealActivo) return; // el primer error ya cortó ambos listeners
+        console.warn('[CATERING] Tiempo real no disponible, reintento en 5 s:', err && err.message ? err.message : err);
+        detenerTiempoReal();
+        cargarDatos();
+        timerReintentoTiempoReal = setTimeout(asegurarTiempoReal, 5000);
+    };
+
+    desuscribirTiempoReal.push(window.db.collection('registros')
+        .where('fecha', '==', hoyStr)
+        .where('tipo', 'in', ['ENTRADA', 'SOLO_ALMUERZO'])
+        .onSnapshot(snap => {
+            registrosHoy = snap.docs.map(d => d.data());
+            recalcularEnVivo();
+        }, fallo));
+
+    desuscribirTiempoReal.push(window.db.collection('consumo_almuerzos')
+        .where('fecha', '==', hoyStr)
+        .onSnapshot(snap => {
+            consumidosHoy = new Set(snap.docs.map(d => d.data().empleadoId));
+            recalcularEnVivo();
+        }, fallo));
+    return true;
+}
+
+// Conecta el tiempo real si no está activo o si cambió el día
+function asegurarTiempoReal() {
+    if (tiempoRealActivo && fechaTiempoReal === hoyCatering()) return;
+    if (!iniciarTiempoReal()) cargarDatos();
+}
+
+// Arma la lista del día a partir de los listeners (mismo criterio que obtenerListaCatering)
+async function recalcularEnVivo() {
+    const seq = ++secuenciaRecalculo;
+    const seleccion = registrosHoy.filter(r => {
+        const v = String(r.almuerzo || '').toUpperCase().trim();
+        return v === 'SI' || v === 'SÍ';
+    });
+
+    // Las fichas se leen una vez por sesión de la página
+    const faltan = [...new Set(seleccion.map(r => String(r.empleadoId)))].filter(id => !cacheEmpleados.has(id));
+    await Promise.all(faltan.map(async id => {
+        try {
+            const snap = await window.db.collection('empleados').doc(id).get();
+            cacheEmpleados.set(id, snap.exists ? snap.data() : null);
+        } catch (e) {
+            console.warn('[CATERING] No se pudo leer la ficha', id, e.message);
+        }
+    }));
+    if (seq !== secuenciaRecalculo) return; // llegó una actualización más nueva
+
+    const lista = [];
+    for (const r of seleccion) {
+        const emp = cacheEmpleados.get(String(r.empleadoId));
+        if (!emp) continue;
+        lista.push({
+            id: r.empleadoId,
+            nombre: emp.nombre,
+            area: emp.area,
+            foto_url: emp.foto_url,
+            hora_entrada: r.hora,
+            consumido: consumidosHoy.has(r.empleadoId)
+        });
+    }
+    empleados = lista;
+    actualizarStats();
+    filtrarLista();
+    actualizarHoraActualizacion();
+}
+
 function iniciarRecargaAutomatica() {
     if (timeoutAutoRefresh) clearInterval(timeoutAutoRefresh);
-    // Recargar cada 45 segundos
+    // Respaldo cada 45 segundos: reconecta el tiempo real si se cayó o cambió el día
     timeoutAutoRefresh = setInterval(() => {
-        if (document.visibilityState === 'visible' && !isRefreshing) {
-            console.log('🔄 Recarga automática');
-            cargarDatos();
-        }
+        if (document.visibilityState === 'visible') asegurarTiempoReal();
     }, 45000);
 }
 
@@ -480,7 +580,8 @@ async function intentarLoginCatering() {
                 const sessionData = { id: res.empleado.id, token: deviceToken, timestamp: new Date().getTime() };
                 localStorage.setItem('CATERING_SESSION', JSON.stringify(sessionData));
                 $('login-catering').classList.add('hidden');
-                cargarDatos();
+                asegurarTiempoReal();
+                revisarPermisoMenu();
             } else {
                 mostrarError('Rango insuficiente.');
             }
@@ -511,10 +612,11 @@ function generarDeviceToken() {
 }
 
 function verificarEstadoSesion() {
-    const session = localStorage.getItem('CATERING_SESSION') || localStorage.getItem('SUPERVISOR_SESSION');
+    const session = localStorage.getItem('CATERING_SESSION') || localStorage.getItem('SUPERVISOR_SESSION') || localStorage.getItem('CATERING_EXTERNO');
     if (session) {
         $('login-catering').classList.add('hidden');
-        cargarDatos();
+        asegurarTiempoReal();
+        revisarPermisoMenu();
     } else {
         $('login-catering').classList.remove('hidden');
     }
@@ -523,6 +625,7 @@ function verificarEstadoSesion() {
 document.addEventListener('DOMContentLoaded', () => {
     console.log('🚀 App de Catering v2.0 iniciada');
     restaurarPreferencias();
+    iniciarMenuEnVivo();
     verificarEstadoSesion();
     iniciarRecargaAutomatica();
     setTimeout(verificarActualizacionRemotaCatering, 3000);
@@ -530,11 +633,236 @@ document.addEventListener('DOMContentLoaded', () => {
     
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
-            console.log('👁️ App visible - recargando');
-            cargarDatos();
+            console.log('👁️ App visible - revisando tiempo real');
+            asegurarTiempoReal();
         }
     });
 });
+
+// ============================================================
+//  MENÚ DE LA SEMANA (informativo; el rol catering lo registra)
+// ============================================================
+// Mismo documento que usa la app y el panel: configuracion/menu_semanal (días lunes…domingo).
+const DIAS_MENU = [
+    { key: 'lunes', label: 'Lunes' }, { key: 'martes', label: 'Martes' },
+    { key: 'miercoles', label: 'Miércoles' }, { key: 'jueves', label: 'Jueves' },
+    { key: 'viernes', label: 'Viernes' }, { key: 'sabado', label: 'Sábado' },
+    { key: 'domingo', label: 'Domingo' }
+];
+const CAMPOS_MENU = [
+    { key: 'sopa', label: 'Sopa' }, { key: 'plato', label: 'Plato fuerte' }, { key: 'jugo', label: 'Bebida' }
+];
+const ROLES_EDITAN_MENU = ['catering', 'master', 'admin', 'supervisor'];
+let menuActual = null;
+let desuscribirMenu = null;
+let timerMenu = null;
+
+function menuVacio() {
+    const m = {};
+    DIAS_MENU.forEach(d => { m[d.key] = { sopa: '', plato: '', jugo: '' }; });
+    return m;
+}
+
+function normalizarMenu(data) {
+    const m = menuVacio();
+    if (data && typeof data === 'object') {
+        DIAS_MENU.forEach(d => {
+            const x = data[d.key] || {};
+            m[d.key] = { sopa: safeString(x.sopa), plato: safeString(x.plato), jugo: safeString(x.jugo) };
+        });
+    }
+    return m;
+}
+
+function diaKeyHoy() {
+    return ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'][new Date().getDay()];
+}
+
+// DD/MM/YYYY del día de esta semana (para el histórico, igual que el panel)
+function fechaDiaSemana(diaKey) {
+    const ahora = new Date();
+    const idx = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'].indexOf(diaKey);
+    const f = new Date(ahora);
+    f.setDate(ahora.getDate() + (idx - ahora.getDay()));
+    return `${String(f.getDate()).padStart(2, '0')}/${String(f.getMonth() + 1).padStart(2, '0')}/${f.getFullYear()}`;
+}
+
+function textoMenuDia(m) {
+    return CAMPOS_MENU.filter(c => m[c.key]).map(c => `<b>${c.label}:</b> ${escapeHtml(m[c.key])}`).join(' · ');
+}
+
+function renderMenu(data) {
+    menuActual = normalizarMenu(data);
+    const hoy = diaKeyHoy();
+    const dHoy = DIAS_MENU.find(d => d.key === hoy);
+    const mHoy = menuActual[hoy];
+    const tieneHoy = CAMPOS_MENU.some(c => mHoy[c.key]);
+
+    $('menuHoy').innerHTML = `<div class="menu-titulo"><i class="bi bi-egg-fried"></i> Menú de hoy · ${dHoy.label}</div>` +
+        (tieneHoy ? `<div class="menu-linea">${textoMenuDia(mHoy)}</div>`
+                  : `<div class="menu-vacio">Aún no se registró el menú de hoy</div>`);
+
+    $('menuSemana').innerHTML = `<table class="menu-tabla"><thead><tr><th>Día</th><th>Sopa</th><th>Plato fuerte</th><th>Bebida</th></tr></thead><tbody>` +
+        DIAS_MENU.map(d => {
+            const m = menuActual[d.key];
+            const celda = c => m[c.key] ? escapeHtml(m[c.key]) : '<span style="color:#94a3b8">—</span>';
+            return `<tr class="${d.key === hoy ? 'hoy' : ''}"><td>${d.label}</td>${CAMPOS_MENU.map(c => `<td>${celda(c)}</td>`).join('')}</tr>`;
+        }).join('') + '</tbody></table>';
+}
+
+// Escucha el menú en vivo; si falla, reintenta y muestra el último dato conocido
+function iniciarMenuEnVivo() {
+    if (desuscribirMenu || !window.db) return;
+    desuscribirMenu = window.db.collection('configuracion').doc('menu_semanal').onSnapshot(doc => {
+        renderMenu(doc.exists ? doc.data() : null);
+    }, err => {
+        console.warn('[CATERING] Menú en vivo no disponible, reintento en 10 s:', err && err.message ? err.message : err);
+        try { desuscribirMenu(); } catch (e) { /* ya cerrado */ }
+        desuscribirMenu = null;
+        clearTimeout(timerMenu);
+        timerMenu = setTimeout(iniciarMenuEnVivo, 10000);
+    });
+}
+
+// Muestra el botón de registrar solo a quien puede escribir el menú (rol del token de Firebase)
+async function revisarPermisoMenu() {
+    try {
+        const est = window.SesionFirebase ? await window.SesionFirebase.estado() : null;
+        const puede = !!est && ROLES_EDITAN_MENU.includes(est.rol);
+        $('btnEditarMenu').classList.toggle('hidden', !puede);
+    } catch (e) {
+        $('btnEditarMenu').classList.add('hidden');
+    }
+}
+
+function abrirEditorMenu() {
+    const actual = menuActual || menuVacio();
+    $('menuEditorDias').innerHTML = DIAS_MENU.map(d => `
+        <div class="menu-dia-edit">
+            <div class="menu-dia-nombre">${d.label}</div>
+            ${CAMPOS_MENU.map(c => `
+                <label><span>${c.label}</span>
+                <input type="text" maxlength="120" data-dia="${d.key}" data-campo="${c.key}" value="${escapeHtml(actual[d.key][c.key])}"></label>`).join('')}
+        </div>`).join('');
+    $('menuAviso').textContent = '';
+    $('menuEditor').classList.remove('hidden');
+    $('btnEditarMenu').classList.add('hidden');
+}
+
+function cerrarEditorMenu() {
+    $('menuEditor').classList.add('hidden');
+    $('btnEditarMenu').classList.remove('hidden');
+}
+
+// Guarda el menú de la semana: archiva el anterior (como el panel) y publica el nuevo
+async function guardarMenuCatering() {
+    const menu = menuVacio();
+    let llenos = 0;
+    document.querySelectorAll('#menuEditorDias input').forEach(inp => {
+        const v = inp.value.trim();
+        menu[inp.dataset.dia][inp.dataset.campo] = v;
+        if (v) llenos++;
+    });
+    if (!llenos && !confirm('Todos los campos están vacíos. ¿Guardar el menú en blanco?')) return;
+
+    const btn = document.querySelector('#menuEditor .primary');
+    btn.disabled = true;
+    btn.textContent = 'Guardando...';
+    $('menuAviso').textContent = '';
+    try {
+        if (menuActual) {
+            const archivar = DIAS_MENU.filter(d => CAMPOS_MENU.some(c => menuActual[d.key][c.key]))
+                .map(d => ({ fecha: fechaDiaSemana(d.key), dia: d.label, ...menuActual[d.key] }));
+            if (archivar.length) {
+                try {
+                    await window.FirebaseBackend.procesarAccion({ accion: 'archivarMenuConsumido', registros: JSON.stringify(archivar) });
+                } catch (e) { console.warn('Aviso al archivar el menú anterior:', e); }
+            }
+        }
+        const res = await window.FirebaseBackend.procesarAccion({ accion: 'guardarMenuSemanal', menu: menu });
+        if (!res || res.error) throw new Error(res && res.error ? res.error : 'sin respuesta del servidor');
+        cerrarEditorMenu();
+        mostrarToast('Menú de la semana publicado');
+    } catch (e) {
+        $('menuAviso').textContent = 'No se guardó el menú: ' + e.message + '. Intenta de nuevo.';
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Guardar y publicar';
+    }
+}
+
+// ============================================================
+//  ACCESO DE EXTERNOS POR CELULAR (código por WhatsApp)
+// ============================================================
+function mostrarLoginExterno(ver) {
+    $('login-body-empleado').classList.toggle('hidden', ver);
+    $('login-externo').classList.toggle('hidden', !ver);
+    $('ext-error').classList.add('hidden');
+}
+
+function mostrarErrorExterno(msg, esError = true) {
+    const el = $('ext-error');
+    el.textContent = msg;
+    el.style.color = esError ? '' : '#15803d';
+    el.classList.remove('hidden');
+}
+
+async function pedirCodigoExterno() {
+    const tel = $('extTel').value.trim();
+    if (!tel) return mostrarErrorExterno('Escribe tu celular.');
+    const btn = $('btnPedirCodigo');
+    btn.disabled = true;
+    btn.textContent = 'Enviando...';
+    try {
+        const res = await window.FirebaseBackend._post({ accion: 'pedirCodigoExterno', telefono: tel });
+        if (res && res.ok) {
+            $('ext-codigo-box').classList.remove('hidden');
+            mostrarErrorExterno(res.mensaje || 'Revisa tu WhatsApp.', false);
+            $('extCodigo').focus();
+        } else {
+            mostrarErrorExterno((res && res.error) || 'No se pudo enviar el código.');
+        }
+    } catch (e) {
+        mostrarErrorExterno('Error de conexión. Intenta de nuevo.');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Enviar código por WhatsApp';
+    }
+}
+
+async function canjearCodigoExterno() {
+    const tel = $('extTel').value.trim();
+    const codigo = $('extCodigo').value.trim();
+    if (!/^\d{6}$/.test(codigo)) return mostrarErrorExterno('El código tiene 6 dígitos.');
+    const btn = $('btnEntrarExterno');
+    btn.disabled = true;
+    try {
+        const r = await window.FirebaseBackend._post({ accion: 'canjearCodigoExterno', telefono: tel, codigo: codigo });
+        if (!r || !r.ok || !r.customToken) return mostrarErrorExterno((r && r.error) || 'Código incorrecto.');
+        if (!window.SesionFirebase || !(await window.SesionFirebase.usarPermiso(r.customToken))) {
+            return mostrarErrorExterno('No se pudo abrir la sesión. Intenta de nuevo.');
+        }
+        localStorage.setItem('CATERING_EXTERNO', JSON.stringify({ nombre: r.nombre || '', ts: Date.now() }));
+        $('login-catering').classList.add('hidden');
+        asegurarTiempoReal();
+        revisarPermisoMenu();
+    } catch (e) {
+        mostrarErrorExterno('Error de conexión. Intenta de nuevo.');
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+// Cierra la sesión de este equipo (útil si el celular se comparte)
+async function salirCatering() {
+    if (!confirm('¿Salir de Catering en este equipo?')) return;
+    localStorage.removeItem('CATERING_EXTERNO');
+    localStorage.removeItem('CATERING_SESSION');
+    try {
+        if (window.firebase && window.firebase.auth) await window.firebase.auth().signOut();
+    } catch (e) { /* sin sesión */ }
+    location.reload();
+}
 
 // Prevenir errores de extensión silenciosamente
 // ============================================================

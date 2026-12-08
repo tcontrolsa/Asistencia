@@ -309,3 +309,27 @@
         .btn-login:hover { background: #b91c1c; transform: translateY(-2px); }
         .error-msg { color: #ef4444; font-size: 0.875rem; text-align: center; margin-top: 1rem; padding: 0.75rem; background: #fef2f2; border-radius: 0.5rem; }
         .hidden { display: none !important; }
+
+/* Menú de la semana */
+.menu-card { background: #fff; border-radius: 16px; padding: 14px 16px; margin: 12px 16px 0; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.menu-titulo { font-weight: 700; color: #b91c1c; margin-bottom: 6px; }
+.menu-linea { font-size: 14px; color: #334155; margin: 2px 0; }
+.menu-linea b { color: #0f172a; }
+.menu-vacio { color: #64748b; font-size: 13px; }
+.menu-semana { margin-top: 10px; }
+.menu-semana summary { cursor: pointer; font-weight: 600; color: #475569; }
+.menu-tabla { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+.menu-tabla th, .menu-tabla td { padding: 6px 4px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
+.menu-tabla tr.hoy { background: #fef2f2; font-weight: 600; }
+.btn-menu-editar { margin-top: 10px; border: 0; border-radius: 10px; padding: 8px 14px; background: #b91c1c; color: #fff; font-weight: 600; }
+.menu-editor { margin-top: 12px; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+.menu-dia-edit { margin-bottom: 10px; }
+.menu-dia-nombre { font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+.menu-dia-edit label { display: flex; gap: 8px; align-items: center; font-size: 12.5px; margin-bottom: 4px; }
+.menu-dia-edit label span { width: 110px; color: #475569; }
+.menu-dia-edit input { flex: 1; border: 1px solid #cbd5e1; border-radius: 8px; padding: 5px 8px; font-size: 13px; }
+.menu-editor-acciones { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.menu-editor-acciones button { border: 0; border-radius: 10px; padding: 8px 14px; font-weight: 600; background: #e2e8f0; }
+.menu-editor-acciones button.primary { background: #b91c1c; color: #fff; }
+.menu-aviso { color: #b91c1c; font-size: 12.5px; margin-top: 6px; }
+.btn-link-ext { background: none; border: 0; color: #b91c1c; font-size: 13px; text-decoration: underline; margin-top: 12px; display: block; width: 100%; }

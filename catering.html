@@ -30,7 +30,7 @@
             <h2>Acceso Catering</h2>
             <p>ID y contraseña de supervisor</p>
         </div>
-        <div class="login-body">
+        <div class="login-body" id="login-body-empleado">
             <div class="mb-3">
                 <label class="form-label">ID Empleado</label>
                 <input type="text" id="supId" class="form-control" placeholder="Ej: 123">
@@ -41,6 +41,23 @@
             </div>
             <button class="btn-login" onclick="intentarLoginCatering()">Ingresar</button>
             <div id="login-error" class="error-msg hidden"></div>
+            <button type="button" class="btn-link-ext" onclick="mostrarLoginExterno(true)">Soy externo: entrar con mi celular</button>
+        </div>
+        <div class="login-body hidden" id="login-externo">
+            <div class="mb-3">
+                <label class="form-label">Celular</label>
+                <input type="tel" id="extTel" class="form-control" placeholder="09XXXXXXXX" inputmode="numeric" autocomplete="tel">
+            </div>
+            <button class="btn-login" id="btnPedirCodigo" onclick="pedirCodigoExterno()">Enviar código por WhatsApp</button>
+            <div id="ext-codigo-box" class="hidden" style="margin-top:12px">
+                <div class="mb-3">
+                    <label class="form-label">Código de 6 dígitos</label>
+                    <input type="text" id="extCodigo" class="form-control" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+                </div>
+                <button class="btn-login" id="btnEntrarExterno" onclick="canjearCodigoExterno()">Entrar</button>
+            </div>
+            <button type="button" class="btn-link-ext" onclick="mostrarLoginExterno(false)">Volver al ingreso de empleado</button>
+            <div id="ext-error" class="error-msg hidden"></div>
         </div>
     </div>
 </div>
@@ -52,6 +69,29 @@
         <button class="refresh-btn" onclick="window.manualRefresh()" title="Actualizar">
             <i class="bi bi-arrow-repeat"></i>
         </button>
+        <button class="refresh-btn" onclick="salirCatering()" title="Salir de este equipo" style="right:60px;">
+            <i class="bi bi-box-arrow-right"></i>
+        </button>
+    </div>
+
+    <!-- Menú de la semana: informativo; el rol catering lo registra -->
+    <div class="menu-card">
+        <div id="menuHoy" class="menu-linea"><i class="bi bi-hourglass-split"></i> Cargando menú...</div>
+        <details class="menu-semana">
+            <summary>Menú de la semana</summary>
+            <div id="menuSemana"></div>
+        </details>
+        <button class="btn-menu-editar hidden" id="btnEditarMenu" onclick="abrirEditorMenu()">
+            <i class="bi bi-pencil-square"></i> Registrar menú de la semana
+        </button>
+        <div class="menu-editor hidden" id="menuEditor">
+            <div id="menuEditorDias"></div>
+            <div class="menu-editor-acciones">
+                <button type="button" onclick="cerrarEditorMenu()">Cancelar</button>
+                <button type="button" class="primary" onclick="guardarMenuCatering()">Guardar y publicar</button>
+            </div>
+            <div id="menuAviso" class="menu-aviso"></div>
+        </div>
     </div>
 
     <div class="stats-row">
@@ -88,6 +128,6 @@
 </div>
 
 <script src="./JS/tcontrol_core.js?v=20261201_h1"></script>
-<script src="./JS/catering_core.js?v=20261110_11"></script>
+<script src="./JS/catering_core.js?v=20261208_x2"></script>
 </body>
 </html>

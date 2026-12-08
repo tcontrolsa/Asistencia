@@ -85,6 +85,11 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Accesos de externos por celular (acceso_externo.gs): solo la cuenta de servicio del script los lee
+    match /accesos_externos/{id} {
+      allow read, write: if false;
+    }
+
     // Colección 'configuracion' (Parámetros globales del sistema)
     // Lectura para geocercas y horarios; borrado prohibido.
     // Escritura (seguridad etapa 2): supervisores con sesión; el acceso a pestañas solo master y admin;
@@ -94,7 +99,10 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if (configId in ['acceso_pestanas', 'push'] && esAdmin())
                             || (!(configId in ['acceso_pestanas', 'push']) && esGestor())
-                            || (configId in ['soporte_vinculos', 'soporte_tickets'] && conSesion());
+                            || (configId in ['soporte_vinculos', 'soporte_tickets'] && conSesion())
+                            // Catering registra el menú de la semana (solo esos 7 días)
+                            || (configId == 'menu_semanal' && rolSesion() == 'catering'
+                                && request.resource.data.keys().hasOnly(['lunes','martes','miercoles','jueves','viernes','sabado','domingo']));
       allow delete: if false;
     }
 

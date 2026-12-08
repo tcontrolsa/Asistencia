@@ -354,6 +354,13 @@ function doPost(e) {
       if (data.accion === 'verDocumentoPermiso' && typeof verDocumentoPermiso === 'function') {
         return ContentService.createTextOutput(JSON.stringify(verDocumentoPermiso(data))).setMimeType(ContentService.MimeType.JSON);
       }
+      // Acceso de externos por celular (acceso_externo.gs): código por WhatsApp
+      if (data.accion === 'pedirCodigoExterno' && typeof pedirCodigoExterno === 'function') {
+        return ContentService.createTextOutput(JSON.stringify(pedirCodigoExterno(data))).setMimeType(ContentService.MimeType.JSON);
+      }
+      if (data.accion === 'canjearCodigoExterno' && typeof canjearCodigoExterno === 'function') {
+        return ContentService.createTextOutput(JSON.stringify(canjearCodigoExterno(data))).setMimeType(ContentService.MimeType.JSON);
+      }
       if (data.accion === 'sesionFirebaseGuardia' && typeof emitirSesionFirebaseGuardia === 'function') {
         return ContentService.createTextOutput(JSON.stringify(emitirSesionFirebaseGuardia(data)))
           .setMimeType(ContentService.MimeType.JSON);
