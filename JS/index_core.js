@@ -2412,13 +2412,17 @@ async function procederConRegistro() {
     // teléfono aún no la tiene, se pide la contraseña aquí (aunque hoy haya elegido "Ahora no").
     if (window.SesionFirebase && typeof window.SesionFirebase.asegurar === 'function') {
         const s = await window.SesionFirebase.asegurar(empleado.id, { siempre: true, obligatoria: true, motivo: 'Para guardar tu marcación, confirma que eres tú.' }).catch(() => null);
+        if (s && s.recuperar) {   // tocó «Olvidé mi contraseña»: ya está en la pantalla de recuperación
+            bitacoraIntento({ ...evBase, fase: 'sin_sesion_bloqueada', error: 'Fue a recuperar la contraseña' });
+            return;
+        }
         if (!(s && s.ok)) {
             // Sesión obligatoria: solo se marca sin ella si el servidor de sesiones no respondió (tecnico) o falló la carga
             if (s && s.tecnico || !s) {
                 bitacoraIntento({ ...evBase, fase: 'sin_sesion', error: 'Marcó sin sesión de Firebase (servidor no respondió)' });
             } else {
                 bitacoraIntento({ ...evBase, fase: 'sin_sesion_bloqueada', error: 'No confirmó la contraseña' });
-                mostrarFalloMarcacion(tipoReg, 'Debes confirmar tu contraseña para marcar. Si no la recuerdas, cierra sesión y usa “¿Olvidaste tu contraseña?”.', evBase.intento);
+                mostrarFalloMarcacion(tipoReg, 'No confirmaste tu contraseña.', evBase.intento, { clave: true });
                 return;
             }
         }
@@ -2604,7 +2608,7 @@ function mostrarGuardandoMarcacion(tipo) {
 }
 function ocultarGuardandoMarcacion() { document.getElementById('overlayGuardandoMarcacion')?.remove(); }
 
-function mostrarFalloMarcacion(tipo, motivo, intento) {
+function mostrarFalloMarcacion(tipo, motivo, intento, opciones = {}) {
     document.getElementById('modalFalloMarcacion')?.remove();
     const que = tipo === 'SALIDA' ? 'SALIDA' : 'ENTRADA';
     const m = document.createElement('div');
@@ -2617,10 +2621,11 @@ function mostrarFalloMarcacion(tipo, motivo, intento) {
         </div>
         <div style="padding: 16px 20px 20px; font-size: 13.5px; color: #334155; line-height: 1.5;">
             <p style="margin: 0 0 8px;"><strong>Motivo:</strong> ${escapeHtml(motivo || 'No se pudo confirmar el guardado.')}</p>
-            <p style="margin: 0 0 8px;">Revisa tu conexión (datos móviles o Wi-Fi) y toca <strong>Reintentar</strong>. Solo cuenta como registrada cuando veas la confirmación con tu <strong>comprobante</strong>.</p>
-            <p style="margin: 0; color: #92400e; font-weight: 700;"><i class="fas fa-shield-alt"></i> Si no se soluciona, registra en la <strong>terminal del guardia</strong>.</p>
+            ${opciones.clave ? '<p style="margin: 0 0 8px;">Toca <strong>Reintentar</strong> y escríbela. Si no la recuerdas, puedes crear una nueva ahora mismo.</p>' : `<p style="margin: 0 0 8px;">Revisa tu conexión (datos móviles o Wi-Fi) y toca <strong>Reintentar</strong>. Solo cuenta como registrada cuando veas la confirmación con tu <strong>comprobante</strong>.</p>`}
+            <p style="margin: 0; padding: 10px 12px; border-radius: 10px; background: #fffbeb; border: 1.5px solid #fcd34d; color: #92400e; font-weight: 700;"><i class="fas fa-user-shield"></i> ¿Sigue sin funcionar? Acércate donde el <strong>Guardia</strong> y registra tu asistencia en su terminal.</p>
             <p style="margin: 10px 0 0; font-size: 11px; color: #94a3b8;">Este intento quedó anotado (${escapeHtml(intento || '')}).</p>
             <button type="button" data-fm="reintentar" style="width: 100%; margin-top: 14px; padding: 13px; border-radius: 12px; border: none; background: #dc2626; color: #fff; font-weight: 800; font-size: 14px;"><i class="fas fa-rotate-right"></i> Reintentar</button>
+            ${opciones.clave ? '<button type="button" data-fm="recuperar" style="width: 100%; margin-top: 8px; padding: 11px; border-radius: 12px; border: 1.5px solid #2563eb; background: #eff6ff; color: #1d4ed8; font-weight: 800; font-size: 13.5px;"><i class="fas fa-key"></i> Olvidé mi contraseña</button>' : ''}
             <button type="button" data-fm="cerrar" style="width: 100%; margin-top: 8px; padding: 11px; border-radius: 12px; border: 1.5px solid #cbd5e1; background: #fff; color: #334155; font-weight: 700;">Cerrar</button>
         </div></div>`;
     m.addEventListener('click', e => {
@@ -2628,6 +2633,7 @@ function mostrarFalloMarcacion(tipo, motivo, intento) {
         if (!b) return;
         m.remove();
         if (b.dataset.fm === 'reintentar') { empleado.tipoRegistro = tipo; procederConRegistro(); }
+        else if (b.dataset.fm === 'recuperar') window.recuperarClaveDesdeApp();
         else if (currentPage === 'home') renderHomePage();
     });
     document.body.appendChild(m);
@@ -2995,12 +3001,14 @@ async function verificarPIN() {
         }
 
         if (res.error) {
+            const error = /contraseña incorrecta/i.test(res.error) ? 'Contraseña incorrecta. Revísala o toca «¿Olvidaste tu contraseña?».' : res.error;
             const pinResult = document.getElementById('pinResult');
             if (pinResult) {
                 pinResult.classList.remove('hidden');
-                pinResult.textContent = '❌ ' + res.error;
+                pinResult.textContent = '❌ ' + error;
             }
-            mostrarToast(res.error, 'error');
+            mostrarToast(error, 'error');
+            authResaltarGuardia();
 
             if (res.debeRegistrarPin) {
                 setTimeout(() => mostrarRegistroInicial(), 1400);
@@ -3087,7 +3095,13 @@ async function verificarPIN() {
                 }
                 renderHomePage();
             }
+            if (_authVuelveDeRecuperar) {
+                _authVuelveDeRecuperar = false;
+                currentPage = 'home';
+                mostrarToast('Listo. Ahora vuelve a tocar tu marcación.', 'success');
+            }
         } else {
+            authResaltarGuardia();
             mostrarToast('Contraseña incorrecta', 'error');
         }
     } catch (error) {
@@ -3915,36 +3929,56 @@ function renderAuthScreen() {
 
                     <!-- Recuperar: 1) enviar código  2) código + nueva contraseña -->
                     <div id="authPasoRecuperar" class="hidden">
-                        <h4 class="h6 fw-bold mb-1" style="color:#0f172a;"><i class="fas fa-key me-1 text-primary"></i> Recuperar contraseña</h4>
+                        <h4 class="h6 fw-bold mb-2 text-center" style="color:#0f172a;"><i class="fas fa-key me-1 text-primary"></i> Recuperar contraseña</h4>
+                        <ol class="rec-pasos" aria-label="Pasos para recuperar la contraseña">
+                            <li id="recMarca1" class="activo"><b>1</b><span>Pide el código</span></li>
+                            <li id="recMarca2"><b>2</b><span>Crea tu contraseña</span></li>
+                        </ol>
                         <div id="recPaso1">
-                            <p class="small text-muted mb-3">Te enviaremos un código de 6 dígitos al WhatsApp registrado por TTHH para que crees una contraseña nueva.</p>
+                            <p class="small text-muted mb-3 text-center">Te enviamos un código de 6 dígitos al <strong>WhatsApp que tiene registrado Talento Humano</strong>. Ten tu teléfono a la mano.</p>
                             <button class="btn btn-primary btn-lg w-100" id="btnRecEnviar" onclick="authEnviarCodigo()" style="border-radius: 12px; font-weight: 700;">
                                 <i class="fab fa-whatsapp me-1"></i> Enviarme el código
                             </button>
                         </div>
                         <div id="recPaso2" class="hidden">
-                            <p class="small mb-2" id="recDestino"></p>
+                            <p class="rec-destino" id="recDestino"></p>
                             <label class="form-label small fw-bold text-secondary mb-1" for="recCodigo">Código de 6 dígitos</label>
-                            <input type="text" id="recCodigo" class="form-control form-control-lg mb-2 text-center" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••" style="letter-spacing: 6px; font-weight: 800;">
+                            <input type="text" id="recCodigo" class="form-control form-control-lg mb-3 text-center" inputmode="numeric" autocomplete="one-time-code" placeholder="••••••" style="letter-spacing: 6px; font-weight: 800;" oninput="authRecRevisar()">
                             <label class="form-label small fw-bold text-secondary mb-1" for="recNueva">Nueva contraseña</label>
                             <div class="input-group mb-2">
-                                <input type="password" id="recNueva" class="form-control form-control-lg" placeholder="Mínimo 4 caracteres" autocomplete="new-password">
+                                <input type="password" id="recNueva" class="form-control form-control-lg" placeholder="Mínimo 4 caracteres" autocomplete="new-password" oninput="authRecRevisar()" onkeydown="if(event.key==='Enter') document.getElementById('recConfirma')?.focus()">
                                 ${ojo('recNueva')}
                             </div>
                             <label class="form-label small fw-bold text-secondary mb-1" for="recConfirma">Repite la contraseña</label>
-                            <div class="input-group mb-3">
-                                <input type="password" id="recConfirma" class="form-control form-control-lg" placeholder="Repite la contraseña" autocomplete="new-password" onkeydown="if(event.key==='Enter') authRestablecer()">
+                            <div class="input-group mb-1">
+                                <input type="password" id="recConfirma" class="form-control form-control-lg" placeholder="Repite la contraseña" autocomplete="new-password" oninput="authRecRevisar()" onkeydown="if(event.key==='Enter') authRestablecer()">
                                 ${ojo('recConfirma')}
                             </div>
+                            <p id="recAviso" class="rec-aviso" role="status"></p>
                             <button class="btn btn-primary btn-lg w-100 mb-2" id="btnRecGuardar" onclick="authRestablecer()" style="border-radius: 12px; font-weight: 700;">
                                 <i class="fas fa-lock me-1"></i> Guardar e ingresar
                             </button>
-                            <button class="btn btn-link w-100 p-0" id="btnRecReenviar" onclick="authEnviarCodigo()" style="font-size: 12.5px;" disabled>Reenviar código</button>
+                            <details class="rec-ayuda">
+                                <summary>¿No te llega el código?</summary>
+                                <ul>
+                                    <li>Puede tardar un minuto. Abre WhatsApp y revisa también los mensajes de números desconocidos.</li>
+                                    <li>Se envía al número que aparece arriba. Si ya no es tuyo, pide a Talento Humano que lo actualice.</li>
+                                    <li>Tu supervisor o Talento Humano pueden darte una clave temporal.</li>
+                                </ul>
+                                <button type="button" class="btn btn-outline-primary btn-sm w-100" id="btnRecReenviar" onclick="authEnviarCodigo()" disabled>Reenviar código</button>
+                            </details>
                         </div>
-                        <div id="recResultado" class="hidden alert py-2 mt-2" style="border-radius: 10px; font-size: 12px;"></div>
+                        <div id="recResultado" class="hidden alert py-2 mt-2" role="alert" style="border-radius: 10px; font-size: 12.5px;"></div>
                         <button class="btn btn-outline-secondary w-100 mt-2" onclick="authMostrarPaso('pass')" style="border-radius: 12px; font-weight: 600;">
-                            <i class="fas fa-arrow-left me-1"></i> Volver
+                            <i class="fas fa-arrow-left me-1"></i> Ya la recordé
                         </button>
+                    </div>
+
+                    <!-- Salida de emergencia para no quedarse sin marcar -->
+                    <div id="authGuardia" class="auth-guardia hidden">
+                        <i class="fas fa-user-shield" aria-hidden="true"></i>
+                        <div><strong>¿Problemas con tu registro?</strong>
+                            <span>Acércate donde el <b>Guardia</b> y registra tu asistencia en su terminal.</span></div>
                     </div>
 
                     <div class="text-center mt-3" style="font-size: 11px; color: #64748b; line-height: 1.4;">
@@ -3956,9 +3990,47 @@ function renderAuthScreen() {
         `;
 
     ofrecerCarneSinConexion();
-    verificarDispositivoConPIN();
+    if (_authIrARecuperar && _authEmpleado) {   // viene de la app: directo a recuperar, sin buscar el dispositivo
+        authPintarUsuario();
+        authMostrarPaso('recuperar');
+    } else {
+        verificarDispositivoConPIN();
+    }
+    _authIrARecuperar = false;
     ajustarLayout();
 }
+
+// «Olvidé mi contraseña» desde la app ya abierta (ventana que pide la contraseña al marcar): lleva a la recuperación
+// sin tener que cerrar sesión
+let _authIrARecuperar = false;
+let _authVuelveDeRecuperar = false;
+window.recuperarClaveDesdeApp = function () {
+    if (!empleado || !empleado.id) return;
+    document.getElementById('modalFalloMarcacion')?.remove();
+    _authEmpleado = { id: String(empleado.id), nombre: empleado.nombre || '', foto: empleado.foto_url || '', tienePin: true };
+    _authIrARecuperar = true;
+    _authVuelveDeRecuperar = true;
+    _esVinculacionDispositivoExistente = true;
+    isAuthenticated = false;
+    currentPage = 'recuperar';
+    renderAuthScreen();
+};
+
+// Avisos mientras se escribe en «Crea tu contraseña»
+window.authRecRevisar = function () {
+    const codigo = document.getElementById('recCodigo');
+    if (codigo) codigo.value = codigo.value.replace(/\D/g, '').slice(0, 6);   // permite pegar «123 456»
+    const nueva = (document.getElementById('recNueva')?.value || '').trim();
+    const confirma = (document.getElementById('recConfirma')?.value || '').trim();
+    const aviso = document.getElementById('recAviso');
+    if (!aviso) return;
+    const [texto, bien] = !nueva ? ['', false]
+        : nueva.length < 4 ? [`Te faltan ${4 - nueva.length} caracteres`, false]
+            : !confirma ? ['Repítela para confirmar', false]
+                : nueva === confirma ? ['✓ Las contraseñas coinciden', true] : ['Todavía no coinciden', false];
+    aviso.textContent = texto;
+    aviso.classList.toggle('bien', bien);
+};
 
 // Sin internet en la pantalla de acceso: ofrecer la credencial de campo guardada en este teléfono
 function ofrecerCarneSinConexion() {
@@ -3987,15 +4059,30 @@ function authMostrarPaso(paso) {
     // La tarjeta del usuario acompaña a los pasos posteriores al ID
     document.getElementById('authUsuario')?.classList.toggle('hidden', !['pass', 'crear', 'recuperar'].includes(paso));
     if (paso === 'recuperar') {
-        document.getElementById('recPaso1')?.classList.remove('hidden');
-        document.getElementById('recPaso2')?.classList.add('hidden');
+        authRecPaso(1);
         document.getElementById('recResultado')?.classList.add('hidden');
     }
+    const guardia = document.getElementById('authGuardia');
+    guardia?.classList.toggle('hidden', paso === 'cargando');
+    guardia?.classList.remove('destacado');
     const foco = { id: 'authId', pass: 'pinInput', crear: 'registroPasswordInput' }[paso];
     if (foco) setTimeout(() => document.getElementById(foco)?.focus(), 50);
     ajustarLayout();
 }
 window.authMostrarPaso = authMostrarPaso;
+
+function authRecPaso(n) {
+    document.getElementById('recPaso1')?.classList.toggle('hidden', n !== 1);
+    document.getElementById('recPaso2')?.classList.toggle('hidden', n !== 2);
+    document.getElementById('recMarca1')?.classList.toggle('activo', n === 1);
+    document.getElementById('recMarca1')?.classList.toggle('hecho', n === 2);
+    document.getElementById('recMarca2')?.classList.toggle('activo', n === 2);
+}
+
+// Cuando algo falla, el aviso del Guardia resalta
+function authResaltarGuardia() {
+    document.getElementById('authGuardia')?.classList.add('destacado');
+}
 
 function authPintarUsuario() {
     const box = document.getElementById('authUsuario');
@@ -4061,8 +4148,9 @@ function authRecMensaje(texto, tipo) {
     if (!box) return;
     box.className = `alert alert-${tipo === 'ok' ? 'success' : 'danger'} py-2 mt-2`;
     box.style.borderRadius = '10px';
-    box.style.fontSize = '12px';
+    box.style.fontSize = '12.5px';
     box.textContent = texto;
+    if (tipo !== 'ok') authResaltarGuardia();
 }
 
 window.authEnviarCodigo = async function () {
@@ -4080,8 +4168,7 @@ window.authEnviarCodigo = async function () {
             if (btn) btn.disabled = false;
             return;
         }
-        document.getElementById('recPaso1')?.classList.add('hidden');
-        document.getElementById('recPaso2')?.classList.remove('hidden');
+        authRecPaso(2);
         document.getElementById('recResultado')?.classList.add('hidden');
         const destino = document.getElementById('recDestino');
         if (destino) destino.innerHTML = `<i class="fab fa-whatsapp text-success me-1"></i> Enviamos un código a <strong>${escapeHtml(res.telefono || 'tu WhatsApp')}</strong>. Vence en ${res.vence_min || 10} minutos.`;

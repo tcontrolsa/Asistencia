@@ -5192,3 +5192,24 @@
 .rs-zona.rs-rojo { --c: #b91c1c; --f: #fef2f2; }
 .rs-regla p { margin: 6px 0 0; font-size: 12.5px; line-height: 1.5; color: #475569; }
 .hs-regla { margin: 10px 0 0; padding: 9px 12px; border-radius: 10px; background: #fefce8; border: 1px solid #fde68a; font-size: 12px; line-height: 1.45; color: #713f12; }
+
+/* Ingreso: recuperar contraseña y aviso del Guardia */
+.rec-pasos { list-style: none; display: flex; gap: 8px; margin: 0 0 14px; padding: 0; }
+.rec-pasos li { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 8px; border-top: 4px solid #e2e8f0; font-size: 11.5px; font-weight: 700; color: #94a3b8; text-align: center; }
+.rec-pasos b { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #e2e8f0; color: #64748b; font-size: 12px; }
+.rec-pasos li.activo { border-color: #2563eb; color: #1d4ed8; }
+.rec-pasos li.activo b { background: #2563eb; color: #fff; }
+.rec-pasos li.hecho { border-color: #16a34a; color: #15803d; }
+.rec-pasos li.hecho b { background: #16a34a; color: #fff; }
+.rec-destino { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d; font-size: 13px; line-height: 1.45; }
+.rec-aviso { min-height: 18px; margin: 0 0 10px; font-size: 12px; font-weight: 700; color: #b45309; }
+.rec-aviso.bien { color: #15803d; }
+.rec-ayuda { border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; font-size: 12.5px; color: #475569; }
+.rec-ayuda summary { cursor: pointer; font-weight: 700; color: #0369a1; }
+.rec-ayuda ul { margin: 8px 0; padding-left: 18px; line-height: 1.5; }
+.auth-guardia { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: #fffbeb; border: 1.5px solid #fde68a; color: #92400e; text-align: left; }
+.auth-guardia.hidden { display: none; }
+.auth-guardia > i { font-size: 22px; }
+.auth-guardia strong { display: block; font-size: 13px; }
+.auth-guardia span { display: block; font-size: 12.5px; line-height: 1.4; }
+.auth-guardia.destacado { background: #fef3c7; border-color: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,.25); }

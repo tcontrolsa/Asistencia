@@ -124,6 +124,8 @@
     fondo.setAttribute('aria-modal', 'true');
     fondo.setAttribute('aria-labelledby', 'sfbTitulo');
     fondo.style.cssText = 'position:fixed; inset:0; z-index:100000; background:rgba(15,23,42,.55); display:flex; align-items:center; justify-content:center; padding:16px; font-family:system-ui,-apple-system,"Segoe UI",sans-serif;';
+    // Solo la app del personal tiene la pantalla de recuperación
+    const recuperable = !terminal && typeof window.recuperarClaveDesdeApp === 'function';
     fondo.innerHTML = `
       <form style="background:#fff; border-radius:16px; padding:22px; width:100%; max-width:360px; box-shadow:0 20px 40px rgba(0,0,0,.25);">
         <div style="width:44px; height:44px; border-radius:12px; background:#eff6ff; color:#2563eb; display:flex; align-items:center; justify-content:center; font-size:20px; margin-bottom:10px;"><i class="fas fa-shield-alt"></i></div>
@@ -134,7 +136,11 @@
         <p id="sfbMsg" role="status" style="min-height:18px; margin:0 0 10px; font-size:12.5px; color:#b91c1c;"></p>
         <button type="submit" style="width:100%; padding:12px; border:0; border-radius:10px; background:#2563eb; color:#fff; font-size:15px; font-weight:700; cursor:pointer;">Confirmar</button>
         <button type="button" data-sfb-omitir style="${obligatoria ? 'display:none; ' : ''}width:100%; margin-top:8px; padding:10px; border:0; background:transparent; color:#64748b; font-size:13px; cursor:pointer;">${obligatoria ? 'El servidor no responde: marcar de todos modos' : 'Ahora no'}</button>
-        <p style="margin:8px 0 0; font-size:11.5px; color:#94a3b8; text-align:center;">${terminal ? '¿No la tienes? Pídela a tu supervisor.' : '¿No la recuerdas? Cierra sesión y usa “¿Olvidaste tu contraseña?”.'}</p>
+        ${recuperable ? '<button type="button" data-sfb-recuperar style="width:100%; margin-top:8px; padding:11px; border:1.5px solid #2563eb; border-radius:10px; background:#eff6ff; color:#1d4ed8; font-size:14px; font-weight:700; cursor:pointer;">Olvidé mi contraseña</button>' : ''}
+        ${obligatoria && !terminal ? '<button type="button" data-sfb-cancelar style="width:100%; margin-top:8px; padding:10px; border:1px solid #cbd5e1; border-radius:10px; background:#fff; color:#334155; font-size:13px; cursor:pointer;">Cancelar</button>' : ''}
+        ${terminal ? '<p style="margin:8px 0 0; font-size:11.5px; color:#94a3b8; text-align:center;">¿No la tienes? Pídela a tu supervisor.</p>'
+          : obligatoria ? '<p style="margin:12px 0 0; padding:10px 12px; border-radius:10px; background:#fffbeb; border:1.5px solid #fcd34d; color:#92400e; font-size:12.5px; font-weight:700; line-height:1.4;"><i class="fas fa-user-shield"></i> ¿Problemas? Acércate donde el Guardia y registra tu asistencia en su terminal.</p>'
+            : recuperable ? '' : '<p style="margin:8px 0 0; font-size:11.5px; color:#94a3b8; text-align:center;">¿No la recuerdas? Cierra sesión y usa “¿Olvidaste tu contraseña?”.</p>'}
       </form>`;
     document.body.appendChild(fondo);
     const form = fondo.querySelector('form');
@@ -147,6 +153,11 @@
     };
     setTimeout(() => input.focus(), 50);
 
+    fondo.querySelector('[data-sfb-recuperar]')?.addEventListener('click', () => {
+      cerrarModal(false, { recuperar: true });
+      window.recuperarClaveDesdeApp();
+    });
+    fondo.querySelector('[data-sfb-cancelar]')?.addEventListener('click', () => cerrarModal(false));
     fondo.querySelector('[data-sfb-omitir]').addEventListener('click', () => {
       if (obligatoria) { cerrarModal(false, { tecnico: true }); return; } // solo se ofrece si el servidor falla
       try { localStorage.setItem(KEY_OMITIDA, id + '|' + hoy()); } catch (e) { }
