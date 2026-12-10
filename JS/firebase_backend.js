@@ -1090,8 +1090,20 @@ window.FirebaseBackend = {
             };
 
             const tieneSincronizacionPrevia = Boolean(archivadosData.lastSync);
-            if (params.force || !tieneSincronizacionPrevia) {
-                if (params.asyncSync && tieneSincronizacionPrevia) {
+            // La caché no sirve si es anterior al último archivado automático (04:00 de Ecuador): ese día pasó de
+            // Firestore al histórico y la caché vieja no lo tiene, así que todos aparecían con falta hasta recargar.
+            // También se descarta la que se guardó antes de corregir el desfase entre el archivado y Postgres.
+            const cacheAnteriorAlArchivado = (() => {
+                if (!tieneSincronizacionPrevia) return false;
+                const ahora = Date.now();
+                const ec = new Date(ahora - 5 * 3600 * 1000);
+                let corte = Date.UTC(ec.getUTCFullYear(), ec.getUTCMonth(), ec.getUTCDate(), 9, 30); // 04:30 Ecuador
+                if (corte > ahora) corte -= 86400000;
+                const t = new Date(archivadosData.lastSync).getTime();
+                return !(t >= corte) || t < Date.parse('2026-12-10T15:00:00Z');
+            })();
+            if (params.force || !tieneSincronizacionPrevia || cacheAnteriorAlArchivado) {
+                if (params.asyncSync && tieneSincronizacionPrevia && !cacheAnteriorAlArchivado) {
                     _fetchArchivados();
                 } else {
                     console.log(`📥 Sincronizando registros archivados de Sheets para empleado ${empleadoId}...`);

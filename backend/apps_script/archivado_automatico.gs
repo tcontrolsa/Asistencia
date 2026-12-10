@@ -21,6 +21,11 @@
 
 var ARCHIVADO_AUTO_ACTIVO = true;
 var ARCHIVADO_AUTO_DIAS_CONSERVAR = 1;     // se conserva ayer y hoy (como poner 1 día en el panel)
+// Un día más de margen antes de borrar de Firestore: la noche N se COPIA a Sheets lo anterior a ayer, pero solo se
+// BORRA lo que ya llevaba una noche copiado, para que Postgres (que se pone al día después, desde las 05:00) lo
+// tenga antes de que desaparezca de Firestore. Sin esto, entre el archivado y la copia a Postgres el día no estaba
+// en ninguna fuente y todos aparecían con falta (caso del 8/12/2026).
+var ARCHIVADO_AUTO_DIAS_MARGEN_BORRADO = 1;
 var ARCHIVADO_AUTO_LOTE = 200;             // registros por lote (igual que el panel)
 var ARCHIVADO_AUTO_MAX_MS = 3 * 60 * 1000; // si se pasa, lo que falte queda para la noche siguiente
 
@@ -121,14 +126,14 @@ function archAutoSeleccionar_(regs, invitados, limite) {
     fila.id = doc.id;
     fila.fecha = archAutoDMY_(dia);
     fila.timestamp = archAutoTimestamp_(doc.data.timestamp);
-    out.registros.push({ doc: doc, fila: fila });
+    out.registros.push({ doc: doc, fila: fila, dia: dia });
   });
   invitados.forEach(function (doc) {
     var d = doc.data;
     var dia = archAutoDia_(d.fecha, d.timestamp);
     if (!dia || dia >= limite) return;
     out.almuerzos.push({
-      doc: doc,
+      doc: doc, dia: dia,
       fila: {
         id: doc.id,
         fecha: archAutoDMY_(dia),
@@ -164,6 +169,8 @@ function archivarFirestoreAutomatico_(simular) {
     var invitados = [];
     try { invitados = archAutoLeerColeccion_('solicitudes_invitados'); } catch (e) { Logger.log('Archivado: no se leyeron solicitudes_invitados: ' + e); }
     var sel = archAutoSeleccionar_(regs, invitados, limite);
+    var limiteBorrado = archAutoLimite_(new Date(), ARCHIVADO_AUTO_DIAS_CONSERVAR + ARCHIVADO_AUTO_DIAS_MARGEN_BORRADO);
+    resumen.limiteBorrado = limiteBorrado;
     resumen.sinFecha = sel.sinFecha;
     resumen.pendientes = sel.registros.length + sel.almuerzos.length;
     Logger.log('Archivado automático: ' + regs.length + ' registros en Firestore; antes de ' + limite + ': ' + sel.registros.length +
@@ -180,9 +187,10 @@ function archivarFirestoreAutomatico_(simular) {
       if (!trozo.length && !alm.length) break;
       var res = archivarRegistrosEnHojas_({ registros: trozo.map(function (x) { return x.fila; }), almuerzosExtra: alm.map(function (x) { return x.fila; }) });
       if (!res || !res.ok) throw new Error('Sheets no confirmó el lote ' + (lote + 1) + ': ' + ((res && res.error) || 'sin respuesta'));
-      // Sheets confirmó: recién ahora se borra de Firestore
-      var nombres = trozo.map(function (x) { return x.doc.name; }).concat(alm.map(function (x) { return x.doc.name; }));
-      archAutoBorrar_(nombres);
+      // Sheets confirmó: se borra de Firestore solo lo que ya tuvo una noche de margen para llegar a Postgres
+      var viejos = function (x) { return x.dia < limiteBorrado; };
+      var nombres = trozo.filter(viejos).map(function (x) { return x.doc.name; }).concat(alm.filter(viejos).map(function (x) { return x.doc.name; }));
+      if (nombres.length) archAutoBorrar_(nombres);
       resumen.archivados += trozo.length;
       resumen.almuerzos += alm.length;
       resumen.borrados += nombres.length;
