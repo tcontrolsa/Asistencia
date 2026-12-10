@@ -7759,6 +7759,9 @@ function cambiarPanel(panel) {
     else if (panel === 'visitas') {
       cargarPanelVisitas();
     }
+    else if (panel === 'citas') {
+      cargarPanelCitas();
+    }
     else if (panel === 'permisos') {
       cargarPanelPermisos();
     }
@@ -9596,6 +9599,7 @@ async function _cargarDatosCompletos(force = false, silencioso = false, forceShe
 
         if ($('navItemReportes')) $('navItemReportes').style.display = (rol === 'ADMIN_MASTER' || rol === 'SUPERVISOR_ADMIN') ? 'flex' : 'none';
         if ($('navItemOpciones')) $('navItemOpciones').style.display = (rol === 'ADMIN_MASTER') ? 'flex' : 'none';
+        mostrarNavCitas();
         if ($('navItemSimulador')) $('navItemSimulador').style.display = (rol === 'ADMIN_MASTER') ? 'flex' : 'none';
         if ($('waAvanzado')) $('waAvanzado').style.display = (rol === 'ADMIN_MASTER') ? 'block' : 'none';
         if ($('navItemWhatsApp')) $('navItemWhatsApp').style.display = (rol === 'ADMIN_MASTER' || rol === 'SUPERVISOR_ADMIN') ? 'flex' : 'none';
@@ -9746,6 +9750,7 @@ async function intentarLoginSupervisor() {
 
         if ($('navItemReportes')) $('navItemReportes').style.display = (rol === 'ADMIN_MASTER' || rol === 'SUPERVISOR_ADMIN') ? 'flex' : 'none';
         if ($('navItemOpciones')) $('navItemOpciones').style.display = (rol === 'ADMIN_MASTER') ? 'flex' : 'none';
+        mostrarNavCitas();
         if ($('navItemSimulador')) $('navItemSimulador').style.display = (rol === 'ADMIN_MASTER') ? 'flex' : 'none';
         if ($('waAvanzado')) $('waAvanzado').style.display = (rol === 'ADMIN_MASTER') ? 'block' : 'none';
         if ($('navItemWhatsApp')) $('navItemWhatsApp').style.display = (rol === 'ADMIN_MASTER' || rol === 'SUPERVISOR_ADMIN') ? 'flex' : 'none';
@@ -9889,6 +9894,26 @@ function pintarInsigniaPermisosPanel(n) {
   if (!b) return;
   b.style.display = n ? 'inline-block' : 'none';
   b.textContent = n > 99 ? '99+' : String(n || 0);
+}
+
+// Citas médicas (JS/citas.js): agenda sin motivos para TTHH y administradores
+function mostrarNavCitas() {
+  setTimeout(async () => {
+    const nav = $('navItemCitas');
+    if (!nav || !window.Citas) return;
+    let ses = {};
+    try { ses = JSON.parse(localStorage.getItem('SUPERVISOR_SESSION') || '{}'); } catch (e) { }
+    nav.style.display = ses.id && await window.Citas.esGestor(ses.id, tienePermisoAdmin()) ? 'flex' : 'none';
+  }, 0);
+}
+
+function cargarPanelCitas() {
+  const cont = $('ctPanelCitas');
+  if (!cont || !window.Citas || cont.dataset.montado === '1') return;
+  let ses = {};
+  try { ses = JSON.parse(localStorage.getItem('SUPERVISOR_SESSION') || '{}'); } catch (e) { }
+  cont.dataset.montado = '1';
+  window.Citas.montar(cont, { panel: true, empleado: { id: String(ses.id || ''), nombre: ses.nombre || '' } });
 }
 
 function cargarPanelVisitas(enlace) {
@@ -10389,6 +10414,7 @@ function verificarEstadoSupervisor() {
 
       if ($('navItemReportes')) $('navItemReportes').style.display = (rol === 'ADMIN_MASTER' || rol === 'SUPERVISOR_ADMIN') ? 'flex' : 'none';
       if ($('navItemOpciones')) $('navItemOpciones').style.display = (rol === 'ADMIN_MASTER') ? 'flex' : 'none';
+        mostrarNavCitas();
       if ($('navItemSimulador')) $('navItemSimulador').style.display = (rol === 'ADMIN_MASTER') ? 'flex' : 'none';
       if ($('waAvanzado')) $('waAvanzado').style.display = (rol === 'ADMIN_MASTER') ? 'block' : 'none';
       if ($('navItemWhatsApp')) $('navItemWhatsApp').style.display = (rol === 'ADMIN_MASTER' || rol === 'SUPERVISOR_ADMIN') ? 'flex' : 'none';

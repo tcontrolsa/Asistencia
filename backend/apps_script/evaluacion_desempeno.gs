@@ -77,12 +77,16 @@ function emitirTokenEvaluacion(p) {
   var rrhh = master || sup.indexOf('ADMIN') !== -1;
   // Revisor de desempeño (2026-11-27): ve todas las evaluaciones en solo lectura (empleados/{id}.revisor_desempeno = 'SI')
   var revisor = String(emp.revisor_desempeno || '').toUpperCase() === 'SI';
+  // Citas médicas (029_citas.sql): quién es TTHH y quién es personal externo
+  var externo = String(emp.tipo_personal || '').toUpperCase() === 'EXTERNO';
+  var tthh = false;
+  try { tthh = typeof destinatariosTthhPermisos_ === 'function' && destinatariosTthhPermisos_().some(function (x) { return x.id === id; }); } catch (e) { }
   var exp = Math.floor(Date.now() / 1000) + 8 * 3600;
   var b64url = function (x) { return Utilities.base64EncodeWebSafe(x).replace(/=+$/, ''); };
   var header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   var payload = b64url(Utilities.newBlob(JSON.stringify({
     role: 'tcontrol_lector', eval: true, empleado_id: id,
-    equipo: equipo.map(function (e) { return e.id; }), rrhh: rrhh, master: master, revisor: revisor, exp: exp
+    equipo: equipo.map(function (e) { return e.id; }), rrhh: rrhh, master: master, revisor: revisor, externo: externo, tthh: tthh, exp: exp
   })).getBytes());
   var firma = b64url(Utilities.computeHmacSha256Signature(header + '.' + payload, secreto));
   return { ok: true, token: header + '.' + payload + '.' + firma, exp: exp, rrhh: rrhh, master: master, revisor: revisor, equipo: equipo };
@@ -152,7 +156,8 @@ var EVAL_FUNCIONES_PROXY = ['eval_listar', 'eval_guardar', 'eval_confirmar', 'ev
   'epp',                                   // módulo de EPP (db/postgres/016_epp.sql)
   'registro_admin',                        // registro propio: revisión en el panel (017_registro.sql)
   'visita_frecuente',
-  'examenes', 'examenes_archivos', 'examenes_resultados'];   // plataforma de evaluación técnica (019 a 021)
+  'examenes', 'examenes_archivos', 'examenes_resultados',   // plataforma de evaluación técnica (019 a 021)
+  'citas', 'citas_medico'];                // citas médicas (029_citas.sql)
 
 function proxyEvaluacion(d) {
   var fn = String(d.fn || '');

@@ -22,6 +22,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth-compat.js"></script>
+  <link rel="stylesheet" href="./CSS/citas.css?v=20261210_cit">
   <script src="./JS/firebase_backend.js?v=20261208_tol"></script>
   <script src="./JS/carga_global.js?v=20261202_c2"></script>
   <script src="./JS/sesion_firebase.js?v=20261112_s2"></script>
@@ -1346,6 +1347,7 @@
         </div>
         <div class="nav-item" data-panel="desempeno" id="navItemDesempeno"><i class="fas fa-seedling" style="color:#dc2626;"></i><span>Desempeño</span></div>
         <div class="nav-item" data-panel="visitas" id="navItemVisitas"><i class="fas fa-id-card-alt" style="color:#0ea5e9;"></i><span>Visitas</span></div>
+        <div class="nav-item" data-panel="citas" id="navItemCitas" style="display:none"><i class="fas fa-user-doctor" style="color:#0d9488;"></i><span>Citas médicas</span></div>
         <div class="nav-item" data-panel="permisos" id="navItemPermisos"><i class="fas fa-calendar-alt" style="color:#7c3aed;"></i><span>Permisos</span><span id="badgePermisosPanel" style="display:none; margin-left:auto; background:#dc2626; color:white; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px;">0</span></div>
         <div class="nav-item" data-panel="sugerencias" id="navItemSugerencias"><i class="fas fa-comments" style="color:#dc2626;"></i><span>Sugerencias</span><span id="badgeSugerenciasPanel" style="display:none; margin-left:auto; background:#dc2626; color:white; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px;">0</span></div>
         <div class="nav-item" data-panel="campo" id="navItemCampo" style="display:none"><i class="fas fa-helmet-safety" style="color:#d97706;"></i><span>Campo</span></div>
@@ -3753,6 +3755,8 @@
       <div id="panel-desempeno" class="panel"><div id="evPanelDesempeno"></div></div>
       <!-- PANEL VISITAS (JS/visitas_anfitrion.js) -->
       <div id="panel-visitas" class="panel"><div id="vsPanelVisitas"></div></div>
+      <!-- PANEL CITAS MÉDICAS (JS/citas.js) -->
+      <div id="panel-citas" class="panel"><div id="ctPanelCitas"></div></div>
       <!-- PANEL PERMISOS (JS/permisos.js) -->
       <div id="panel-permisos" class="panel"><div id="pmPanelPermisos"></div></div>
       <!-- PANEL SUGERENCIAS (JS/sugerencias.js) -->
@@ -5408,7 +5412,7 @@
   <script src="./JS/openwa_service.js?v=20261203_s1"></script>
   <script src="./JS/tcontrol_core.js?v=20261201_h1"></script>
   <script src="./JS/reglas_jornada.js?v=20261208_tol2"></script>
-  <script src="./JS/supervisor_core.js?v=20261208_tol2"></script>
+  <script src="./JS/supervisor_core.js?v=20261210_cit"></script>
   <script src="./JS/supervisor/supervisor_extras.js?v=20261126_hor1"></script>
   <script src="./JS/supervisor/supervisor_cultura.js?v=20261202_c2"></script>
   <script src="./JS/supervisor/supervisor_whatsapp.js?v=20261202_c2"></script>
@@ -5428,6 +5432,7 @@
   <script src="./JS/supervisor/supervisor_directorio.js?v=20261202_aud"></script>
   <script src="./JS/supervisor/supervisor_registro.js?v=20261202_c2"></script>
   <script src="./JS/supervisor/supervisor_horarios.js?v=20261126_hor1"></script>
+  <script src="./JS/citas.js?v=20261210_cit"></script>
   <script src="./JS/supervisor/supervisor_tolerancia.js?v=20261208_tol"></script>
   <script src="./JS/supervisor/supervisor_auditoria.js?v=20261202_aud"></script>
   <script src="./JS/supervisor/supervisor_frecuentes.js?v=20261202_c2"></script>

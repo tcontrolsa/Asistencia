@@ -366,6 +366,17 @@ function doPost(e) {
           .setMimeType(ContentService.MimeType.JSON);
       }
 
+      // Citas médicas (citas.gs): ingreso y activación de la médica, solo por POST
+      if (data.accion === 'tokenMedico' && typeof emitirTokenMedico === 'function') {
+        return ContentService.createTextOutput(JSON.stringify(emitirTokenMedico(data))).setMimeType(ContentService.MimeType.JSON);
+      }
+      if (data.accion === 'citasEnlaceMedico' && typeof citasEnlaceMedico === 'function') {
+        return ContentService.createTextOutput(JSON.stringify(citasEnlaceMedico(data))).setMimeType(ContentService.MimeType.JSON);
+      }
+      if (data.accion === 'citasActivarMedico' && typeof citasActivarMedico === 'function') {
+        return ContentService.createTextOutput(JSON.stringify(citasActivarMedico(data))).setMimeType(ContentService.MimeType.JSON);
+      }
+
       // Evaluación de desempeño (evaluacion_desempeno.gs): token tras verificar el PIN, solo por POST
       if (data.accion === 'tokenEvaluacion' && typeof emitirTokenEvaluacion === 'function') {
         return ContentService.createTextOutput(JSON.stringify(emitirTokenEvaluacion(data)))
@@ -1039,6 +1050,9 @@ function procesarAccion(params, validada) {
       return eliminarEvaluacionEnHoja(params);
 
     // Registro de visitas (visitas.gs): avisos desde la cola de Postgres
+    case 'notificarCita':
+      return typeof notificarCita === 'function' ? notificarCita(params) : { ok: false, error: 'citas.gs no publicado' };
+
     case 'notificarVisita':
       return typeof notificarVisita === 'function' ? notificarVisita(params) : { ok: false, error: 'visitas.gs no publicado' };
 

@@ -8383,6 +8383,8 @@ async function navigateTo(page) {
             renderDesarrolloPage();
         } else if (page === 'visitas') {
             renderVisitasPage();
+        } else if (page === 'citas') {
+            renderCitasPage();
         } else if (page === 'permisos') {
             renderPermisosPage();
         } else if (page === 'carne') {
@@ -8428,6 +8430,18 @@ function renderDesarrolloPage() {
             supervisor: (estado && estado.esSupervisor) ? 'SI' : ''
         }
     });
+}
+
+// Citas médicas (JS/citas.js): reservar, cambiar o cancelar un turno del consultorio
+function renderCitasPage() {
+    const mainContent = document.getElementById('mainContent');
+    mainContent.innerHTML = `<div class="page" style="padding-bottom: 30px; animation: fadeIn 0.35s ease;"><div id="ctCitasApp"></div></div>`;
+    const cont = document.getElementById('ctCitasApp');
+    if (!window.Citas || !empleado) {
+        cont.innerHTML = '<div class="glass-card text-center" style="background:white; border-radius:20px; padding:30px;">No se pudo cargar el módulo de citas. Recarga la app.</div>';
+        return;
+    }
+    window.Citas.montar(cont, { empleado: { id: String(empleado.id), nombre: empleado.nombre } });
 }
 
 // Registro de visitas (JS/visitas_anfitrion.js): solicitudes, invitaciones, almuerzo y calificación
@@ -8500,6 +8514,14 @@ function renderCampoPage() {
 
 // El botón «Campo» solo existe para quien TTHH designó encargado de un proyecto activo
 function actualizarAccesoCampo() {
+    // Citas médicas: solo personal de la empresa
+    const navCitas = document.getElementById('navItemCitas');
+    if (navCitas && empleado && empleado.id) {
+        navCitas.style.display = 'none';
+        if (!esPersonalExternoApp() && window.Citas) {
+            window.Citas.visibleEnApp(empleado.id).then(si => { navCitas.style.display = si ? '' : 'none'; if (si) ajustarLayout(); });
+        }
+    }
     const nav = document.getElementById('navItemCampo');
     if (!nav || !window.Campo || !empleado || !empleado.id) return;
     // Sin señal: el botón sale con los proyectos guardados en el teléfono la última vez que hubo conexión
@@ -8778,6 +8800,8 @@ function abrirEnlaceAviso(enlace) {
     if (enlace.modulo === 'desempeno') {
         window.__evEnlacePendiente = enlace;
         navigateTo('desarrollo');
+    } else if (enlace.modulo === 'citas') {
+        navigateTo('citas');
     } else if (enlace.modulo === 'visitas') {
         window.__vsEnlacePendiente = enlace;
         navigateTo('visitas');

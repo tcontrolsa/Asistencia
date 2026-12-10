@@ -42,6 +42,7 @@ var NIVEL_ACCION = {
   guardarEvaluacion: 'cola',
   eliminarEvaluacion: 'cola',
   notificarVisita: 'cola',
+  notificarCita: 'cola',
   enviarRegistro: 'cola',
   avisoRegistro: 'cola'
 };
