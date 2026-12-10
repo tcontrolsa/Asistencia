@@ -2639,6 +2639,23 @@ function mostrarFalloMarcacion(tipo, motivo, intento, opciones = {}) {
     document.body.appendChild(m);
 }
 
+// Quién puede elegir o cambiar su almuerzo de hoy: solo quien está en la empresa trabajando. Devuelve el motivo por el
+// que NO puede (texto para la persona) o '' si puede. Es una regla de la app: la ubicación no se puede comprobar en el servidor.
+function motivoNoPuedeElegirAlmuerzo() {
+    if (typeof empleado === 'undefined' || !empleado || !empleado.id) return '';
+    const cargo = String(empleado.cargo || '').trim().toUpperCase();
+    const soloAlmuerzo = ['SOLO ALMUERZO', 'SOLO_ALMUERZO', 'SIN ASISTENCIA'].includes(cargo);
+    if (!soloAlmuerzo) {
+        if (estado && estado.tieneSalida) return 'Tu jornada de hoy ya terminó.';
+        if (!(estado && estado.tieneEntrada) && ausenciaReportadaHoy()) return 'Hoy tienes un estado reportado (vacaciones, permiso o falta justificada), así que no almuerzas en la empresa.';
+        if (currentMode === 'TELETRABAJO' || currentMode === 'CAMPO' || esTeletrabajoHoy()) return 'Hoy trabajas fuera de la empresa (teletrabajo o campo), así que no almuerzas en planta.';
+    }
+    const u = evaluarUbicacion();
+    if (u.estado === 'FUERA') return `Estás fuera de la empresa (a ${u.dist >= 1000 ? (u.dist / 1000).toFixed(1) + ' km' : u.dist + ' m'}). Podrás elegir tu almuerzo cuando estés en la empresa.`;
+    if (u.estado !== 'DENTRO') return 'Aún no confirmamos que estés en la empresa. Espera a que se afine tu ubicación y vuelve a intentar.';
+    return '';
+}
+
 function horaLimiteAlmuerzoPasada() {
     if (!ALMUERZO_ACTIVO) return false;
 
@@ -5092,6 +5109,10 @@ window.avisoAlmuerzoFindeHtml = avisoAlmuerzoFindeHtml;
 window.mostrarPopupAlmuerzo = function (manual = false) {
     if (document.getElementById('almuerzoModal')) return;
 
+    // Solo quien está en la empresa trabajando elige almuerzo (el popup automático ni se abre fuera)
+    const _motivoAlm = motivoNoPuedeElegirAlmuerzo();
+    if (_motivoAlm) { if (manual) mostrarToast(_motivoAlm, 'warning'); return; }
+
     const ahora = new Date();
     const minutosDia = ahora.getHours() * 60 + ahora.getMinutes();
     const esHoraEdicionManana = minutosDia < 570; // Hasta las 09:30
@@ -5153,6 +5174,8 @@ window.cerrarAlmuerzoPopup = function () {
 };
 
 window.registrarAlmuerzoPopup = async function (opcion) {
+    const motivo = motivoNoPuedeElegirAlmuerzo();
+    if (motivo) { mostrarToast(motivo, 'warning'); const m = document.getElementById('almuerzoModal'); if (m) m.remove(); return; }
     showLoading(true);
     try {
         const res = await jsonpRequest({
@@ -7399,7 +7422,13 @@ function renderAlmuerzoPage() {
 
     // Botones de acción / edición
     let accionesAlmuerzoHTML = '';
-    if (!esCumpleanosHoy) {
+    const motivoSinAlmuerzo = esCumpleanosHoy ? '' : motivoNoPuedeElegirAlmuerzo();
+    if (motivoSinAlmuerzo) {
+        accionesAlmuerzoHTML = `${avisoAlmuerzoFindeHtml()}
+                <div style="font-size: 12px; text-align: left; color: #92400e; font-weight: 600; margin-bottom: 15px; background: #fffbeb; padding: 10px 12px; border-radius: 12px; border: 1.5px solid #fcd34d; line-height: 1.4;">
+                    <i class="fas fa-map-marker-alt"></i> ${motivoSinAlmuerzo}
+                </div>`;
+    } else if (!esCumpleanosHoy) {
         if (!horaLimiteAlmuerzoPasada()) {
             accionesAlmuerzoHTML = `
                     <div class="glass-card text-center mb-3" style="border-radius: 16px; padding: 15px; background: rgba(255,255,255,0.8); border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.02);">
@@ -7662,6 +7691,8 @@ function renderAlmuerzoPage() {
 }
 
 window.registrarAlmuerzoTab = async function (opcion) {
+    const motivo = motivoNoPuedeElegirAlmuerzo();
+    if (motivo) { mostrarToast(motivo, 'warning'); renderAlmuerzoPage(); return; }
     showLoading(true);
     try {
         const res = await jsonpRequest({
@@ -7995,6 +8026,12 @@ window.enviarSolicitudInvitado = async function (e, tipo) {
     const incluyeAnfitrion = tipo !== 'ALMUERZO_EXTRA' && !!document.getElementById('solIncluyeAnfitrion')?.checked;
     // Refrigerios: el campo es el número de invitados; el anfitrión suma uno si se incluye
     const cantidad = tipo === 'ALMUERZO_EXTRA' ? cantidadCampo : cantidadCampo + (incluyeAnfitrion ? 1 : 0);
+    // Para hoy, el anfitrión tiene que estar en la empresa trabajando: con vacaciones, permiso de día completo o fuera de la empresa no recibe invitados
+    if (fecha === getLocalHoyStr(new Date()) && !(estado && estado.tieneEntrada) && ausenciaReportadaHoy()) {
+        mostrarToast('Hoy tienes un estado reportado (vacaciones o permiso), así que no puedes pedir servicio para invitados hoy. Elige otra fecha.', 'warning');
+        if (btn) btn.disabled = false;
+        return;
+    }
     const invitadoTelefono = (document.getElementById('solTelInvitado')?.value || '').replace(/\D/g, '');
     if (invitadoTelefono && !/^(09\d{8}|5939\d{8})$/.test(invitadoTelefono)) {
         mostrarToast("Revisa el WhatsApp del invitado: celular de Ecuador (09XXXXXXXX), o déjalo vacío.", "warning");

@@ -375,6 +375,16 @@
     const foco = paso === 3 && raiz && raiz.querySelector('[data-inv="motivo"]');
     if (foco && !m.f.motivo) foco.focus();
   }
+  // El anfitrión tiene que estar ese día: con vacaciones o un permiso de día completo ya aprobados no puede recibir visitas
+  async function motivoAnfitrionAusente(st, fecha) {
+    try {
+      if (!window.firebase || !firebase.firestore || !st.emp || !st.emp.id) return '';
+      const snap = await firebase.firestore().collection('solicitudes_permiso').where('empleadoId', '==', String(st.emp.id)).get();
+      const s = snap.docs.map(d => d.data()).find(x => x.modalidad !== 'HORAS' && ['APROBADA', 'REGISTRADA'].includes(x.estado)
+        && ['VACACIONES', 'PERMISO_PERSONAL', 'PERMISO_MEDICO', 'CALAMIDAD'].includes(x.tipo) && (x.fechas || []).includes(fecha));
+      return s ? `Ese día tienes ${s.tipo === 'VACACIONES' ? 'vacaciones' : 'un permiso'} aprobado y no estarás en la empresa para recibir la visita. Elige otro día.` : '';
+    } catch (e) { return ''; }   // sin conexión a esa consulta no se bloquea: el resto de validaciones sigue
+  }
   async function alEnviarModal(st, form) {
     const m = st.m;
     if (!m || m.enviando) return;
@@ -391,6 +401,8 @@
     const err = errorPasoInv(st, 3);
     if (err) { m.error = err; return pintarModal(st); }
     m.enviando = true; m.error = ''; pintarModal(st);
+    const ausente = await motivoAnfitrionAusente(st, m.f.fecha);
+    if (ausente) { m.enviando = false; m.error = ausente; m.paso = 2; return pintarModal(st); }
     try {
       const f = m.f;
       const r = await rpc(st, { accion: 'invitar', anfitrionNombre: st.emp.nombre, tipo: f.tipo, fecha: f.fecha, hora: f.hora || '', motivo: f.motivo.trim(), nombre: (f.nombre || '').trim(), empresa: (f.empresa || '').trim() });
