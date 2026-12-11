@@ -58,8 +58,8 @@
    */
   (function () {
     'use strict';
-    const PROYECTO = 'tcontrol-asistencia';
-    const API_KEY = 'AIzaSyDHAOvwmq4nt4IdalNdowYcak0clwEvFc4';
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxgmtQXWi-qDYyjT8kG6jsIEWZPbXXcHtLMaYqTlx2Allv7qkb9oe6ZGYt6lP6lCPZb/exec';
+    const APPS_SCRIPT_KEY = 'TCONTROL_SECURE_2026_XYZ';   // la misma de la app (no es secreta)
     const app = document.getElementById('tkApp');
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const token = new URLSearchParams(location.search).get('t') || '';
@@ -115,20 +115,16 @@
       if (!/^[a-z0-9]{12,40}$/.test(token)) { error('TICKET NO VÁLIDO', 'El enlace está incompleto. Pida al anfitrión que se lo reenvíe.'); return; }
       app.innerHTML = '<div class="tk-cargando"><i class="fas fa-spinner fa-spin"></i> Consultando el ticket…</div>';
       try {
-        const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PROYECTO}/databases/(default)/documents:runQuery?key=${API_KEY}`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ structuredQuery: {
-            from: [{ collectionId: 'solicitudes_invitados' }],
-            where: { fieldFilter: { field: { fieldPath: 'ticket' }, op: 'EQUAL', value: { stringValue: token } } },
-            limit: 1
-          } })
+        // La consulta pasa por el servidor (Apps Script): la colección ya no se puede leer sin sesión
+        const r = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST', headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({ accion: 'consultarTicketAlmuerzo', apiKey: APPS_SCRIPT_KEY, ticket: token })
         });
         if (!r.ok) throw new Error('HTTP ' + r.status);
-        const filas = (await r.json()).filter(x => x.document);
-        if (!filas.length) { error('TICKET NO VÁLIDO', 'Este ticket no existe o fue eliminado. Consulte al anfitrión.'); return; }
-        const f = filas[0].document.fields || {};
-        sol = {};
-        Object.keys(f).forEach(k => { sol[k] = valor(f[k]); });
+        const j = await r.json();
+        if (!j || j.ok === false) throw new Error((j && j.error) || 'Sin respuesta');
+        if (!j.solicitud) { error('TICKET NO VÁLIDO', 'Este ticket no existe o fue eliminado. Consulte al anfitrión.'); return; }
+        sol = j.solicitud;
         pintar();
       } catch (e) {
         error('SIN CONEXIÓN', 'No se pudo consultar el ticket. Revise el internet e intente de nuevo.', true);

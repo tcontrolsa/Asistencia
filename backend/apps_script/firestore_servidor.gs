@@ -180,6 +180,36 @@ function limpiarEmpleadosPublico(p) {
   } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 200) }; }
 }
 
+// Página pública del ticket del visitante (ticket_almuerzo.html): devuelve SOLO los datos del ticket pedido.
+// El token es un código largo y aleatorio (lo recibe el invitado por WhatsApp); sin sesión. { ticket }
+function consultarTicketAlmuerzo(p) {
+  var t = String(p.ticket || '');
+  if (!/^[a-z0-9]{12,40}$/.test(t)) return { ok: false, error: 'Ticket no válido' };
+  try {
+    var res = fetchFirestore_(notifBaseFirestore_() + ':runQuery', {
+      method: 'post', contentType: 'application/json',
+      payload: JSON.stringify({ structuredQuery: {
+        from: [{ collectionId: 'solicitudes_invitados' }],
+        where: { fieldFilter: { field: { fieldPath: 'ticket' }, op: 'EQUAL', value: { stringValue: t } } },
+        limit: 1
+      } })
+    });
+    if (res.getResponseCode() !== 200) return { ok: false, error: 'No se pudo consultar' };
+    var filas = JSON.parse(res.getContentText()).filter(function (x) { return x.document; });
+    if (!filas.length) return { ok: true, solicitud: null };
+    var f = filas[0].document.fields || {};
+    var v = function (k) {
+      var x = f[k]; if (!x) return '';
+      if (x.stringValue !== undefined) return x.stringValue;
+      if (x.integerValue !== undefined) return Number(x.integerValue);
+      if (x.doubleValue !== undefined) return x.doubleValue;
+      return '';
+    };
+    return { ok: true, solicitud: { fecha: v('fecha'), invitado: v('invitado'), empresa: v('empresa'), cantidad: v('cantidad'),
+      codigoTicket: v('codigoTicket'), estado: v('estado'), empleadoNombre: v('empleadoNombre') } };
+  } catch (e) { return { ok: false, error: 'No se pudo consultar' }; }
+}
+
 // ---------------------------------------------------------------- editor (▶)
 function probarFirestoreServidor() {
   try {

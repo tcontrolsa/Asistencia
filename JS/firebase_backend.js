@@ -3590,7 +3590,7 @@ window.FirebaseBackend = {
             return { ok: true, solicitudes: docs };
         } catch (error) {
             console.error("Error en obtenerSolicitudesInvitados:", error);
-            return { ok: false, error: error.message, solicitudes: [] };
+            return { ok: false, error: this._mensajeError(error), solicitudes: [] };   // sin sesión: pide la contraseña
         }
     },
 

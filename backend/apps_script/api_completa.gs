@@ -351,6 +351,11 @@ function doPost(e) {
         return ContentService.createTextOutput(JSON.stringify(copiarEmpleadosPrivado(data)))
           .setMimeType(ContentService.MimeType.JSON);
       }
+      // Ticket de almuerzo del visitante (página pública): solo devuelve el ticket pedido
+      if (data.accion === 'consultarTicketAlmuerzo' && typeof consultarTicketAlmuerzo === 'function') {
+        return ContentService.createTextOutput(JSON.stringify(consultarTicketAlmuerzo(data)))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
       if (data.accion === 'limpiarEmpleadosPublico' && typeof limpiarEmpleadosPublico === 'function') {
         return ContentService.createTextOutput(JSON.stringify(limpiarEmpleadosPublico(data)))
           .setMimeType(ContentService.MimeType.JSON);
