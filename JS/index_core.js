@@ -9058,8 +9058,18 @@ function actualizarPestanasExtras() {
     });
 }
 window.elegirEstadoExtras = function (estado) {
+    const orden = [...document.querySelectorAll('#extrasEstados [data-estado]')].map(x => x.dataset.estado);
+    const antes = orden.indexOf(window.estadoExtras || 'TODOS'), ahora = orden.indexOf(estado);
     window.estadoExtras = estado;
     dibujarEmpleadosTaller(tallerEmpleadosCache);
+    // La lista entra desde el lado de la pestaña elegida, igual que en las demás pantallas con pestañas
+    const lista = document.getElementById('listaTaller');
+    if (lista && antes !== -1 && ahora !== -1 && antes !== ahora) {
+        lista.classList.remove('tcp-entra-d', 'tcp-entra-i');
+        void lista.offsetWidth;
+        lista.classList.add(ahora > antes ? 'tcp-entra-d' : 'tcp-entra-i');
+        lista.addEventListener('animationend', () => lista.classList.remove('tcp-entra-d', 'tcp-entra-i'), { once: true });
+    }
 };
 
 window.dibujarEmpleadosTaller = function (lista) {

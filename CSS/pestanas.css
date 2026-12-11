@@ -9,6 +9,17 @@
 .tcp-tab:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
 .tcp-n { min-width: 18px; padding: 1px 6px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 10.5px; font-weight: 800; text-align: center; }
 .tcp-oculto { display: none !important; }
+/* El contenido de la pestaña elegida entra desde su lado; el botón cambia de color con suavidad */
+.tcp-tab { transition: background-color .18s ease, color .18s ease, box-shadow .18s ease, transform .1s ease; }
+.tcp-tab:active { transform: scale(.96); }
+.tcp-entra-d { animation: tcpEntraD .22s cubic-bezier(.22, .9, .3, 1) both; }
+.tcp-entra-i { animation: tcpEntraI .22s cubic-bezier(.22, .9, .3, 1) both; }
+@keyframes tcpEntraD { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: none; } }
+@keyframes tcpEntraI { from { opacity: 0; transform: translateX(-22px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .tcp-entra-d, .tcp-entra-i { animation: none; }
+  .tcp-tab { transition: none; }
+}
 /* Rejilla: 1 columna en el teléfono, 2 en pantallas anchas */
 .tcp-rejilla { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
 .tcp-rejilla > * { margin: 0 !important; min-width: 0; }

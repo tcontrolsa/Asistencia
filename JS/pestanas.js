@@ -13,16 +13,30 @@
       `<button type="button" role="tab" class="tcp-tab" data-id="${esc(p.id)}" aria-selected="false">${p.icono ? `<i class="fas ${esc(p.icono)}"></i>` : ''}<span>${esc(p.texto)}</span>${p.n ? `<b class="tcp-n">${esc(p.n)}</b>` : ''}</button>`).join('')}</nav>`;
   }
 
-  function activar(raiz, clave, id) {
+  // animar: solo al tocar una pestaña (no al montar la pantalla). El contenido nuevo entra desde el lado de la
+  // pestaña elegida: derecha si está después de la anterior, izquierda si está antes.
+  function activar(raiz, clave, id, animar) {
     const nav = raiz.querySelector(`.tcp-barra[data-tcp="${clave}"]`);
     if (!nav) return;
+    const tabs = [...nav.querySelectorAll('.tcp-tab')];
+    const antes = tabs.findIndex(b => b.getAttribute('aria-selected') === 'true');
+    const ahora = tabs.findIndex(b => b.dataset.id === id);
     nav.querySelectorAll('.tcp-tab').forEach(b => {
       const on = b.dataset.id === id;
       b.setAttribute('aria-selected', on ? 'true' : 'false');
       b.tabIndex = on ? 0 : -1;
       if (on && nav.scrollWidth > nav.clientWidth) b.scrollIntoView({ block: 'nearest', inline: 'center' });
     });
-    raiz.querySelectorAll(`[data-pest-de="${clave}"]`).forEach(p => p.classList.toggle('tcp-oculto', p.dataset.pest !== id));
+    raiz.querySelectorAll(`[data-pest-de="${clave}"]`).forEach(p => {
+      const visible = p.dataset.pest === id;
+      p.classList.toggle('tcp-oculto', !visible);
+      p.classList.remove('tcp-entra-d', 'tcp-entra-i');
+      if (visible && animar && antes !== -1 && antes !== ahora) {
+        void p.offsetWidth;   // reinicia la animación si se toca rápido
+        p.classList.add(ahora > antes ? 'tcp-entra-d' : 'tcp-entra-i');
+        p.addEventListener('animationend', () => p.classList.remove('tcp-entra-d', 'tcp-entra-i'), { once: true });
+      }
+    });
   }
 
   function montar(raiz, clave, opciones) {
@@ -37,7 +51,7 @@
       const b = ev.target.closest('.tcp-tab');
       if (!b) return;
       guardar(clave, b.dataset.id);
-      activar(raiz, clave, b.dataset.id);
+      activar(raiz, clave, b.dataset.id, true);
       const alto = nav.getBoundingClientRect().top;
       const sc = raiz.closest('.main-content') || document.scrollingElement;
       if (sc && alto < 0) sc.scrollTop += alto - 8;
