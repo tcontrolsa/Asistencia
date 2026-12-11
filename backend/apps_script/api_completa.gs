@@ -351,6 +351,10 @@ function doPost(e) {
         return ContentService.createTextOutput(JSON.stringify(copiarEmpleadosPrivado(data)))
           .setMimeType(ContentService.MimeType.JSON);
       }
+      if (data.accion === 'limpiarEmpleadosPublico' && typeof limpiarEmpleadosPublico === 'function') {
+        return ContentService.createTextOutput(JSON.stringify(limpiarEmpleadosPublico(data)))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
       // Documentos de permisos médicos y calamidad (permisos_documentos.gs): carpeta privada de Drive, con la
       // sesión de Firebase de quien llama
       if (data.accion === 'subirDocumentoPermiso' && typeof subirDocumentoPermiso === 'function') {

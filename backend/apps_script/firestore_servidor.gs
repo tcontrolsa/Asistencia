@@ -116,6 +116,70 @@ function copiarEmpleadosPrivado(p) {
   return r;
 }
 
+// Seguridad etapa 3 (paso 3b): borra de 'empleados' y 'empleados_desvinculados' los campos que ya viven en
+// 'empleados_privado' (id_dispositivo, baseLat, baseLng y el espejo deviceToken). Antes de borrar cada dato
+// comprueba que esté en empleados_privado (en los desvinculados lo copia primero si falta). { secreto, simular }.
+var EMPLEADOS_CAMPOS_BORRAR = ['id_dispositivo', 'baseLat', 'baseLng', 'deviceToken'];
+function limpiarEmpleadosPublico(p) {
+  var secreto = PropertiesService.getScriptProperties().getProperty('TUNEL_SECRET');
+  if (!secreto || String(p.secreto || '') !== secreto) return { ok: false, error: 'No autorizado' };
+  var base = notifBaseFirestore_();
+  var listar = function (col) {
+    var docs = [], token = '';
+    do {
+      var res = fetchFirestore_(base + '/' + col + '?pageSize=300' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
+      if (res.getResponseCode() !== 200) throw new Error(col + ': Firestore ' + res.getResponseCode());
+      var d = JSON.parse(res.getContentText());
+      (d.documents || []).forEach(function (x) { docs.push(x); });
+      token = d.nextPageToken || '';
+    } while (token);
+    return docs;
+  };
+  var vacio = function (v) { var k = Object.keys(v || {})[0]; return !k || k === 'nullValue' || (k === 'stringValue' && String(v[k]).trim() === ''); };
+  var igual = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); };
+  var id = function (x) { return String(x.name || '').split('/').pop(); };
+  try {
+    var privados = {};
+    listar('empleados_privado').forEach(function (x) { privados[id(x)] = x.fields || {}; });
+    var r = { ok: true, empleados: { con_campos: 0, borrados: 0, saltados: 0, errores: 0 }, desvinculados: { con_campos: 0, copiados: 0, borrados: 0, saltados: 0, errores: 0 } };
+    var borrar = function (col, x, campos, resumen) {
+      var mascara = campos.map(function (c) { return 'updateMask.fieldPaths=' + c; }).join('&');
+      var res = fetchFirestore_(base + '/' + col + '/' + encodeURIComponent(id(x)) + '?' + mascara + '&currentDocument.exists=true', {
+        method: 'patch', contentType: 'application/json', payload: JSON.stringify({ fields: {} })
+      });
+      if (res.getResponseCode() === 200) resumen.borrados++; else resumen.errores++;
+    };
+    listar('empleados').forEach(function (x) {
+      var campos = EMPLEADOS_CAMPOS_BORRAR.filter(function (c) { return (x.fields || {})[c] !== undefined; });
+      if (!campos.length) return;
+      r.empleados.con_campos++;
+      var priv = privados[id(x)] || {};
+      var seguro = campos.every(function (c) { var v = x.fields[c]; return vacio(v) || igual(priv[c], v); });
+      if (!seguro) { r.empleados.saltados++; return; }
+      if (!p.simular) borrar('empleados', x, campos, r.empleados); else r.empleados.borrados++;
+    });
+    listar('empleados_desvinculados').forEach(function (x) {
+      var campos = EMPLEADOS_CAMPOS_BORRAR.filter(function (c) { return (x.fields || {})[c] !== undefined; });
+      if (!campos.length) return;
+      r.desvinculados.con_campos++;
+      var priv = privados[id(x)] || {}, faltan = {}, mascara = [];
+      campos.forEach(function (c) {
+        var v = x.fields[c];
+        if (!vacio(v) && priv[c] === undefined) { faltan[c] = v; mascara.push('updateMask.fieldPaths=' + c); }
+      });
+      if (mascara.length && !p.simular) {
+        var cp = fetchFirestore_(base + '/empleados_privado/' + encodeURIComponent(id(x)) + '?' + mascara.join('&'), {
+          method: 'patch', contentType: 'application/json', payload: JSON.stringify({ fields: faltan })
+        });
+        if (cp.getResponseCode() !== 200) { r.desvinculados.saltados++; return; }
+        r.desvinculados.copiados++;
+      }
+      if (!p.simular) borrar('empleados_desvinculados', x, campos, r.desvinculados); else r.desvinculados.borrados++;
+    });
+    return r;
+  } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 200) }; }
+}
+
 // ---------------------------------------------------------------- editor (▶)
 function probarFirestoreServidor() {
   try {
