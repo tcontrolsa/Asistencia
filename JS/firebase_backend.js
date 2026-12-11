@@ -4648,6 +4648,10 @@ window.FirebaseBackend = {
     },
 
     _jsonp(params, _retryCount = 0, maxRetries = 2, timeoutMs = 15000) {
+        // Lecturas masivas (histórico, vacaciones, almuerzos extra): ya no se piden sin sesión; van por POST con el idToken
+        if (['obtenerRegistrosArchivados', 'obtenerVacacionesEmpleado', 'obtenerAlmuerzosExtra'].includes(params && params.accion)) {
+            return this._servidor(params, Math.max(timeoutMs, 30000), 1);
+        }
         const MAX_RETRIES = maxRetries;
         const RETRY_DELAY_MS = [1000, 2000];
 
