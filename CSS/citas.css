@@ -65,3 +65,6 @@
 .ct-toast-error { background: #b91c1c; }
 .ct-toast-success { background: #0f766e; }
 @media (max-width: 420px) { .ct-dos { grid-template-columns: 1fr; } }
+.ct-aviso p { font-size: 13px; color: #334155; line-height: 1.5; margin: 0 0 9px; }
+.ct-aviso .ct-btn { width: 100%; margin-top: 6px; }
+.ct-conf { background: #fef9c3; border-radius: 10px; padding: 8px 10px; color: #713f12; }

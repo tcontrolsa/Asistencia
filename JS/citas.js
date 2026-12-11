@@ -71,6 +71,16 @@
   }
 
   // Ejecuta una acción, muestra el error si lo hay y vuelve a cargar
+  // Consulta las solicitudes aprobadas de la persona; si la consulta falla no se bloquea (la base sigue validando el turno)
+  async function motivoAusencia(st, fecha) {
+    try {
+      if (!window.firebase || !firebase.firestore || !st.id) return '';
+      const snap = await firebase.firestore().collection('solicitudes_permiso').where('empleadoId', '==', String(st.id)).get();
+      const s = snap.docs.map(d => d.data()).find(x => x.modalidad !== 'HORAS' && ['APROBADA', 'REGISTRADA'].includes(x.estado)
+        && ['VACACIONES', 'PERMISO_PERSONAL', 'PERMISO_MEDICO', 'CALAMIDAD'].includes(x.tipo) && (x.fechas || []).includes(fecha));
+      return s ? `Ese día tienes ${s.tipo === 'VACACIONES' ? 'vacaciones' : 'un permiso'} aprobado. Elige un turno de otro día.` : '';
+    } catch (e) { return ''; }
+  }
   async function accion(st, p, exito) {
     if (st.ocupado) return false;
     st.ocupado = true;
@@ -131,6 +141,16 @@
   }
 
   // ---------------------------------------------------------------- colaborador
+  // Aviso de protección de datos (LOPDP). Si cambia el texto, subir cita_aviso_version() en 029_citas.sql
+  const AVISO_CITAS = `
+    <p><strong>Responsable:</strong> TCONTROL S.A.</p>
+    <p><strong>Qué datos se guardan:</strong> tu nombre y ID, el día y la hora de tu cita, si asististe y, si quieres, un motivo corto. El motivo es <strong>opcional</strong> y es un dato de salud: escribe solo lo necesario para que la médica te atienda y <strong>no incluyas diagnósticos, resultados ni nombres de medicinas</strong>.</p>
+    <p><strong>Para qué:</strong> organizar la atención de la médica y avisar a tu jefe que no estarás en tu puesto. No se usa para evaluarte, sancionar ni decidir sobre tu trabajo.</p>
+    <p><strong>Base legal:</strong> tu consentimiento expreso, que puedes retirar cuando quieras, según la Ley Orgánica de Protección de Datos Personales. Reservar es voluntario: puedes atenderte con otro médico sin dar explicaciones.</p>
+    <p><strong>Quién lo ve:</strong> la médica ve tu nombre, el día, la hora y el motivo. Talento Humano y los administradores ven tu nombre, el día, la hora y si asististe, <strong>nunca el motivo</strong>. Tu jefe recibe solo el día y la hora. Cada consulta a la agenda queda registrada.</p>
+    <p><strong>Conservación:</strong> el motivo se borra a los 30 días de la cita, o al instante si cancelas. El resto de la cita se elimina a los 12 meses.</p>
+    <p><strong>Tus derechos:</strong> acceso, rectificación, eliminación y oposición, o retirar tu consentimiento, escribiendo a <strong>informacion@tcontrolsa.com</strong>.</p>`;
+
   function vistaColaborador(st) {
     const d = st.datos, cfg = d.config || {};
     if (d.habilitado === false) {
@@ -140,6 +160,11 @@
     const proxima = d.mias.find(c => c.proxima);
     const donde = [cfg.medico, cfg.lugar].filter(Boolean).map(esc).join(' · ');
     let html = `<div class="ct-cab"><h3><i class="fas fa-user-doctor"></i> Citas médicas</h3>${donde ? `<p class="ct-suave">${donde}</p>` : ''}</div>`;
+    // Antes de reservar, la persona lee y acepta el aviso de protección de datos (la base lo exige)
+    if (d.puedeReservar && d.avisoAceptado === false && !proxima) {
+      return html + `<div class="ct-card ct-aviso"><h4><i class="fas fa-shield-halved"></i> Protección de tus datos personales</h4>${AVISO_CITAS}
+        <button class="ct-btn ct-prim" data-ct="aceptar_aviso"><i class="fas fa-check"></i> He leído y acepto</button></div>`;
+    }
 
     if (proxima) {
       html += `<div class="ct-card ct-mia"><div class="ct-mia-etq">Tu próxima cita</div>
@@ -162,7 +187,8 @@
       const t = d.libres.find(x => x.turnoId === st.elegido);
       if (t) {
         html += `<form class="ct-card ct-confirmar" data-ct="reservar"><h4>${diaLargo(t.fecha)}, ${t.hora}</h4>
-          <label>Motivo (opcional)<input name="motivo" maxlength="140" value="${esc(st.motivo)}" placeholder="Ej.: control, dolor de espalda"></label>
+          <label>Motivo (opcional)<input name="motivo" maxlength="140" value="${esc(st.motivo)}" placeholder="Ej.: control, dolor de espalda" autocomplete="off"></label>
+          <p class="ct-suave">No escribas diagnósticos, resultados ni medicinas.</p>
           <p class="ct-suave"><i class="fas fa-shield-halved"></i> Solo la médica ve el motivo y se borra a los 30 días. Tu jefe recibe únicamente el día y la hora.</p>
           <button class="ct-btn ct-prim" type="submit">${st.cambiando ? 'Cambiar a este turno' : 'Reservar'}</button></form>`;
       }
@@ -219,6 +245,7 @@
     const tab = (id, texto) => `<button data-ct="tab" data-tab="${id}" class="${st.tab === id ? 'ct-activa' : ''}">${texto}</button>`;
     let html = `<div class="ct-cab ct-cab-medico"><div><h3><i class="fas fa-user-doctor"></i> ${esc((d.config || {}).medico || 'Consultorio')}</h3>
         <p class="ct-suave">${esc((d.config || {}).lugar || '')}</p></div><button class="ct-btn" data-ct="salir"><i class="fas fa-right-from-bracket"></i> Salir</button></div>
+      <p class="ct-suave ct-conf"><i class="fas fa-lock"></i> Información confidencial (datos de salud, Ley de Protección de Datos Personales): úsala solo para atender a quien reservó, no la copies, captures ni compartas. Cada consulta de la agenda queda registrada.</p>
       <div class="ct-tabs" role="tablist">${tab('agenda', 'Agenda')}${tab('abrir', 'Abrir turnos')}${tab('anteriores', 'Anteriores')}</div>`;
 
     if (st.tab === 'abrir') {
@@ -273,6 +300,10 @@
     const boton = f.querySelector('[type=submit]');
     if (tipo === 'reservar') {
       st.motivo = v('motivo');
+      // Validación en la app: no se reserva un día en que la persona tiene vacaciones o un permiso de día completo aprobado
+      const turno = ((st.datos && st.datos.libres) || []).find(x => x.turnoId === st.elegido);
+      const ausente = turno ? await motivoAusencia(st, turno.fecha) : '';
+      if (ausente) { toast(ausente, 'error'); return; }
       const ok = await accion(st, { accion: 'reservar', turnoId: st.elegido, motivo: st.motivo, nombre: st.nombre, cambiar: st.cambiando },
         'Cita reservada');
       if (ok) { st.elegido = null; st.motivo = ''; st.cambiando = false; pintar(st); }
@@ -347,7 +378,8 @@
       pintar(st);
       const f = st.cont.querySelector('.ct-confirmar');
       if (f) f.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    } else if (a === 'cambiar') { st.cambiando = !st.cambiando; st.elegido = null; pintar(st); }
+    } else if (a === 'aceptar_aviso') { await accion(st, { accion: 'aceptar_aviso' }, 'Aviso aceptado'); }
+    else if (a === 'cambiar') { st.cambiando = !st.cambiando; st.elegido = null; pintar(st); }
     else if (a === 'cancelar') {
       if (confirm('¿Cancelar tu cita? El turno quedará libre para otra persona.')) {
         st.cambiando = false; st.elegido = null;
