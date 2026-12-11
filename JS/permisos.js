@@ -175,7 +175,10 @@
   const visibleTTHH = s => ['APROBADA', 'REGISTRADA', 'PENDIENTE_TTHH'].includes(s.estado) || !!s.escalada;
 
   // ---------------------------------------------------------------- configuración (lista TTHH)
-  let _cfg = null, _cfgEn = 0;
+  let _cfg = null, _cfgEn = 0, _idsTthhSanados = false;
+  // `tthh_ids`: los mismos IDs de `tthh` como lista simple de textos. Las reglas de seguridad de Firestore no pueden buscar dentro de
+  // una lista de {id, nombre}, y las necesitan para dejar leer y resolver solicitudes a TTHH.
+  const idsDe = lista => [...new Set((lista || []).map(x => String(x.id)))].sort();
   async function leerConfig(forzar = false) {
     if (!forzar && _cfg && Date.now() - _cfgEn < 60000) return _cfg;
     try {
@@ -186,6 +189,12 @@
         // El colaborador ve sus vacaciones solo en días completos (las fracciones, en el panel). Por defecto sí.
         vacacionesSoloDias: d.vacaciones_solo_dias !== false
       };
+      // Se completa sola la primera vez que la abre alguien que puede escribirla (supervisores); a los demás se les ignora el rechazo
+      if (!_idsTthhSanados && snap.exists) {
+        _idsTthhSanados = true;
+        const faltan = JSON.stringify(idsDe(_cfg.tthh)) !== JSON.stringify((Array.isArray(d.tthh_ids) ? d.tthh_ids.map(String) : []).sort());
+        if (faltan) db().collection(CFG_DOC[0]).doc(CFG_DOC[1]).set({ tthh_ids: idsDe(_cfg.tthh) }, { merge: true }).catch(() => { });
+      }
     } catch (e) {
       console.warn('Permisos: configuración no leída', e);
       _cfg = _cfg || { tthh: [], vacacionesSoloDias: true };
@@ -199,7 +208,7 @@
   }
   async function guardarTTHH(lista, quien) {
     const tthh = lista.map(x => ({ id: String(x.id), nombre: x.nombre || '' }));
-    await db().collection(CFG_DOC[0]).doc(CFG_DOC[1]).set({ tthh, actualizado_por: quien || '', actualizado_en: ahoraIso() }, { merge: true });
+    await db().collection(CFG_DOC[0]).doc(CFG_DOC[1]).set({ tthh, tthh_ids: idsDe(tthh), actualizado_por: quien || '', actualizado_en: ahoraIso() }, { merge: true });
     _cfg = Object.assign({ vacacionesSoloDias: true }, _cfg, { tthh });
     _cfgEn = Date.now();
   }
