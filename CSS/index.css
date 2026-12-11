@@ -3026,10 +3026,28 @@
         }
 
         /* ===== TRANSICIONES DE PÁGINA ===== */
-        .page {
-            animation: pageEnter 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
-            will-change: opacity, transform;
+        /* La animación solo corre al cambiar de pantalla (navigateTo marca #mainContent[data-nav]); los repintados
+           automáticos de la misma pantalla no parpadean. */
+        /* Aplica a la raíz de cualquier pantalla (.page, .credencial-wrapper…) y manda sobre el fadeIn en línea que
+           traen varias pantallas. */
+        #mainContent[data-nav] > * {
+            animation: navMismo 0.16s ease-out both !important;
         }
+        #mainContent[data-nav="fwd"] > * {
+            animation: navAdelante 0.26s cubic-bezier(0.22, 0.9, 0.3, 1) both !important;
+        }
+        #mainContent[data-nav="back"] > * {
+            animation: navAtras 0.26s cubic-bezier(0.22, 0.9, 0.3, 1) both !important;
+        }
+        @keyframes navAdelante { from { opacity: 0; transform: translateX(32px); } to { opacity: 1; transform: none; } }
+        @keyframes navAtras { from { opacity: 0; transform: translateX(-32px); } to { opacity: 1; transform: none; } }
+        @keyframes navMismo { from { opacity: 0.55; } to { opacity: 1; } }
+        @media (prefers-reduced-motion: reduce) {
+            #mainContent[data-nav] > *, #mainContent[data-nav="fwd"] > *, #mainContent[data-nav="back"] > * { animation: navMismo 0.12s linear both !important; }
+        }
+        /* Toques inmediatos, sin retraso ni resaltado azul del navegador */
+        .bottom-nav, .bottom-nav .nav-item, .nav-mas-grid .nav-item, .btn { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+        .bottom-nav .nav-item { transition: transform 0.12s ease, color 0.2s ease; }
 
         /* Clase temporal para salida suave */
         .page-exiting {

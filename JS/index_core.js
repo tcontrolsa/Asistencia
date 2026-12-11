@@ -8377,7 +8377,15 @@ function cerrarMenuMas() {
     hoja.hidden = true;
     document.getElementById('navItemMas')?.setAttribute('aria-expanded', 'false');
 }
+// Orden de las pantallas para saber hacia dónde «se mueve» la transición: pie primero, luego el menú «Más»
+function ordenPagina(p) {
+    const lista = [...document.querySelectorAll('.nav-item[data-page]')].map(b => b.dataset.page);
+    const i = lista.indexOf(p);
+    return i === -1 ? 99 : i;
+}
+
 async function navigateTo(page) {
+    const anterior = currentPage;
     currentPage = page;
 
     document.querySelectorAll('.nav-item').forEach(item => {
@@ -8399,9 +8407,13 @@ async function navigateTo(page) {
 
     if (typeof emPintarBarra === 'function') emPintarBarra();
 
-    // ── Transición orgánica ──
+    // ── Transición tipo app ──
+    // La pantalla nueva entra deslizándose desde donde está su pestaña (derecha si va hacia adelante, izquierda si
+    // vuelve) y aparece al instante: sin esperar a que salga la anterior. Tocar la pestaña en la que ya estás solo
+    // la refresca con un fundido corto.
     const mainContent = document.getElementById('mainContent');
-    const currentPageEl = mainContent ? mainContent.querySelector('.page') : null;
+    const sentido = page === anterior ? 'same' : (ordenPagina(page) >= ordenPagina(anterior) ? 'fwd' : 'back');
+    if (mainContent && page !== anterior) { mainContent.scrollTop = 0; window.scrollTo(0, 0); }
 
     const doRender = async () => {
         if (page === 'home') {
@@ -8452,13 +8464,16 @@ async function navigateTo(page) {
         ajustarLayout();
     };
 
-    if (currentPageEl) {
-        currentPageEl.classList.add('page-exiting');
-        // Esperar la duración de la animación de salida (200ms) antes de renderizar
-        await new Promise(r => setTimeout(r, 180));
+    if (mainContent) {
+        clearTimeout(window._navAnimTimer);
+        mainContent.dataset.nav = sentido;
+    }
+    try {
         await doRender();
-    } else {
-        await doRender();
+    } finally {
+        // La marca se quita al terminar de entrar, para que los repintados automáticos (reloj, datos que llegan)
+        // no repitan la animación
+        window._navAnimTimer = setTimeout(() => { if (mainContent) delete mainContent.dataset.nav; }, 450);
     }
 }
 window.navigateTo = navigateTo;
