@@ -66,5 +66,14 @@
     });
   }
 
-  window.TcPestanas = { barra, montar, activar };
+  // Para pantallas que repintan todo al cambiar de sección: hace entrar `el` desde el lado indicado
+  function entrar(el, lado) {
+    if (!el || (lado !== 'd' && lado !== 'i')) return;
+    el.classList.remove('tcp-entra-d', 'tcp-entra-i');
+    void el.offsetWidth;
+    el.classList.add(lado === 'd' ? 'tcp-entra-d' : 'tcp-entra-i');
+    el.addEventListener('animationend', () => el.classList.remove('tcp-entra-d', 'tcp-entra-i'), { once: true });
+  }
+
+  window.TcPestanas = { barra, montar, activar, entrar };
 })();

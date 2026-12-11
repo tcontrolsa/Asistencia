@@ -243,6 +243,12 @@ html:has(body.epp-solo) { min-height: 100%; }
 @keyframes epp-pulso { 0%, 100% { box-shadow: 0 0 0 0 rgba(185, 28, 28, .35); } 50% { box-shadow: 0 0 0 7px rgba(185, 28, 28, 0); } }
 
 .epp-main.epp-cambio { animation: epp-entrada .28s ease both; }
+/* Entre secciones (pestañas) el contenido entra desde el lado de la pestaña elegida */
+.epp-main.epp-cambio-d { animation: epp-entra-d .24s cubic-bezier(.22, .9, .3, 1) both; }
+.epp-main.epp-cambio-i { animation: epp-entra-i .24s cubic-bezier(.22, .9, .3, 1) both; }
+@keyframes epp-entra-d { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: none; } }
+@keyframes epp-entra-i { from { opacity: 0; transform: translateX(-22px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .epp-main.epp-cambio-d, .epp-main.epp-cambio-i { animation: epp-entrada .12s linear both; } }
 .epp-raiz .epp-btn, .epp-raiz .epp-item, .epp-raiz .epp-opcion, .epp-raiz .epp-nav button, .epp-raiz .epp-tabs button, .epp-raiz .epp-filtros button, .epp-raiz .epp-kpi { transition: transform .12s ease, background-color .15s ease, border-color .15s ease, opacity .15s ease; }
 .epp-raiz .epp-btn:active:not(:disabled), .epp-raiz .epp-item:active, .epp-raiz .epp-opcion:not(:disabled):active, .epp-raiz .epp-nav button:active, .epp-raiz .epp-kpi:active { transform: scale(.97); }
 .epp-raiz .epp-aviso-firma { animation: epp-pulso 2.4s ease-in-out infinite; }

@@ -343,7 +343,11 @@
       </nav>`;
     if (foco) document.getElementById('eppComentario')?.focus();
     const clave = st.vista + '|' + (st.w ? st.w.paso : 0);
-    if (clave !== st.clave) { st.clave = clave; app.querySelector('.epp-main')?.classList.add('epp-cambio'); }
+    if (clave !== st.clave) {
+      const orden = ['mis', 'pedir', 'sol'], a = orden.indexOf(st.vistaAnt), b = orden.indexOf(st.vista);
+      st.clave = clave; st.vistaAnt = st.vista;
+      app.querySelector('.epp-main')?.classList.add(a !== -1 && b !== -1 && a !== b ? (b > a ? 'epp-cambio-d' : 'epp-cambio-i') : 'epp-cambio');
+    }
   }
 
   // alEnviar(form, valor) corre al pulsar un botón del formulario, sin depender del evento close

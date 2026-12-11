@@ -216,7 +216,11 @@
       </header>
       <nav class="epp-tabs" aria-label="Secciones">${tab('solicitudes', 'fa-clipboard-list', 'Solicitudes')}${tab('inventario', 'fa-boxes-stacked', 'Inventario')}${tab('entregas', 'fa-clipboard-check', 'Entregas')}${tab('horario', 'fa-clock', 'Horario')}</nav>
       <main class="epp-main ancho">${cuerpo}</main>`;
-    if (claveVista !== st.clave) { st.clave = claveVista; app.querySelector('.epp-main')?.classList.add('epp-cambio'); }
+    if (claveVista !== st.clave) {
+      const orden = ['solicitudes', 'inventario', 'entregas', 'horario'], a = orden.indexOf(st.vistaAnt), b = orden.indexOf(st.vista);
+      st.clave = claveVista; st.vistaAnt = st.vista;
+      app.querySelector('.epp-main')?.classList.add(a !== -1 && b !== -1 && a !== b ? (b > a ? 'epp-cambio-d' : 'epp-cambio-i') : 'epp-cambio');
+    }
     if (activo === 'eppBusca') {
       const b = document.getElementById('eppBusca');
       if (b) { b.focus(); b.setSelectionRange(pos, pos); }

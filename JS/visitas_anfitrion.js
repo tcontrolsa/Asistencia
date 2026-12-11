@@ -191,6 +191,10 @@
       <div class="va-lista">${lista}</div>
       <p class="vs-muted vs-small" style="margin-top:12px"><i class="fas fa-shield-alt"></i> Los datos de los visitantes son confidenciales (LOPDP): úsalos solo para gestionar la visita. Se anonimizan 180 días después de concluida.
       Página para visitantes: <a href="${URL_PUBLICA}" target="_blank" rel="noopener">${URL_PUBLICA.replace(/^https?:\/\//, '')}</a></p></div>`;
+    if (st.entrar) {   // cambio de pestaña: la lista entra desde el lado de la pestaña elegida
+      if (window.TcPestanas && window.TcPestanas.entrar) window.TcPestanas.entrar(c.querySelector('.va-lista'), st.entrar);
+      st.entrar = '';
+    }
     if (enBuscador !== null) {
       const i = c.querySelector('[data-vs-busca]');
       if (i) { i.focus(); try { i.setSelectionRange(enBuscador, enBuscador); } catch (x) { } }
@@ -622,7 +626,10 @@
       const b = e.target.closest('[data-vs],[data-tab]');
       if (!b || !cont.contains(b)) return;
       actual = st;
-      if (b.dataset.tab) { st.tab = b.dataset.tab; if (st.tab === 'config' && !st.cfg) return cargarConfig(st); return pintar(st); }
+      if (b.dataset.tab) {
+        const orden = [...cont.querySelectorAll('.vs-tab')].map(x => x.dataset.tab), antes = orden.indexOf(st.tab), ahora = orden.indexOf(b.dataset.tab);
+        st.entrar = antes !== -1 && ahora !== -1 && antes !== ahora ? (ahora > antes ? 'd' : 'i') : '';
+        st.tab = b.dataset.tab; if (st.tab === 'config' && !st.cfg) return cargarConfig(st); return pintar(st); }
       const a = b.dataset.vs, id = Number(b.dataset.id);
       const v = st.visitas.find(x => x.id === id);
       if (a === 'invitar') { st.m = { modo: 'invitar', paso: 1, f: { fecha: hoyLocal(), hora: '' } }; pintarModal(st); if (!st.tipos) { await cargarTipos(st); if (st.m && st.m.modo === 'invitar') pintarModal(st); } return; }
