@@ -72,10 +72,19 @@ service cloud.firestore {
 
     // Colección 'registros' (Marcaciones de asistencia)
     // Permite registrar eventos de asistencia válidos.
+    // Colección 'registros' (marcaciones). Seguridad etapa 3, parte 1: ESCRITURA con sesión; la lectura sigue abierta
+    // hasta revisar las pantallas que la usan sin sesión (parte 2).
+    //   - crear y actualizar: la propia persona, un gestor, el terminal del guardia, TTHH o el jefe inmediato (aprobar
+    //     un permiso crea los registros del día); el registro no puede cambiar de dueño;
+    //   - borrar: gestores y TTHH; la propia persona solo registros que no son marcaciones (ausencias que se reemplazan).
+    // Apps Script (archivado, vacaciones, cola de cambios) escribe con la cuenta de servicio y no pasa por estas reglas.
     match /registros/{registroId} {
       allow read: if true;
-      allow create, update: if true;
-      allow delete: if true; // Requerido por el archivador histórico
+      allow create: if puedeRegistrar(request.resource.data.get('empleadoId', ''));
+      allow update: if puedeRegistrar(resource.data.get('empleadoId', ''))
+                    && request.resource.data.get('empleadoId', '') == resource.data.get('empleadoId', '');
+      allow delete: if conSesion() && (esGestor() || esTthh()
+                    || (esPropia(resource.data.get('empleadoId', '')) && !tipoOrdinario(resource.data.get('tipo', ''))));
     }
 
     // Colección 'dispositivos' (Vínculos de tokens de timbrado)
@@ -184,6 +193,17 @@ service cloud.firestore {
     //     cuenta de servicio, que no pasa por estas reglas.
     function esTthh() {
       return conSesion() && request.auth.uid in get(/databases/$(database)/documents/configuracion/permisos).data.get('tthh_ids', []);
+    }
+    // Registros de asistencia (etapa 1 de 'registros'): quién puede escribir a nombre de una persona.
+    function esJefeDe(empId) {
+      return conSesion() && get(/databases/$(database)/documents/empleados/$(empId)).data.get('jefe_inmediato_id', '') == request.auth.uid;
+    }
+    function tipoOrdinario(t) {
+      return t in ['ENTRADA', 'SALIDA', 'ESTADO', 'SOLO_ALMUERZO', 'ENTRADA_CAMPO', 'SALIDA_CAMPO', 'RETORNO_CAMPO'];
+    }
+    // El orden importa: las condiciones baratas van primero (las consultas a otros documentos solo se hacen si hacen falta)
+    function puedeRegistrar(empId) {
+      return conSesion() && (esGestor() || esPropia(empId) || rolSesion() == 'guardia' || esTthh() || esJefeDe(empId));
     }
     match /solicitudes_permiso/{solicitudId} {
       allow read: if conSesion()
