@@ -79,9 +79,16 @@ service cloud.firestore {
     }
 
     // Colección 'dispositivos' (Vínculos de tokens de timbrado)
+    // Colección 'dispositivos' (seguridad etapa 3): el ID del documento es el token del teléfono. La app lo consulta
+    // por ID antes de iniciar sesión (get), pero la colección completa solo la listan los gestores. Las escrituras
+    // deben tener la forma del registro de un teléfono y el campo id_dispositivo igual al ID. Sin borrado.
     match /dispositivos/{deviceId} {
-      allow read: if true;
-      allow create, update: if true;
+      allow get: if true;
+      allow list: if conSesion() && esGestor();
+      allow create, update: if request.resource.data.keys().hasOnly(['id_dispositivo', 'id_empleado', 'fecha_registro', 'ultimo_uso', 'activo'])
+                            && request.resource.data.id_dispositivo == deviceId
+                            && (request.resource.data.id_empleado is string || request.resource.data.id_empleado is number)
+                            && request.resource.data.activo is bool;
       allow delete: if false;
     }
 
@@ -120,9 +127,10 @@ service cloud.firestore {
       allow create: if true;
       allow update, delete: if false;
     }
+    // Bitácora de WhatsApp (teléfonos y mensajes): la leen solo los gestores; la escribe quien tenga sesión.
     match /logs_whatsapp/{logId} {
-      allow read: if true;
-      allow create: if true;
+      allow read: if conSesion() && esGestor();
+      allow create: if conSesion();
       allow update, delete: if false;
     }
     match /logs/{logId} {
@@ -254,9 +262,9 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Fichas de personas desvinculadas: solo gestores con sesión (el panel las lee y las crea al desvincular).
     match /empleados_desvinculados/{desvinculadoId} {
-      allow read, create: if true;
-      allow update: if true;
+      allow read, create, update: if conSesion() && esGestor();
       allow delete: if false;
     }
   }
