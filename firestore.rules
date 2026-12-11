@@ -117,8 +117,14 @@ service cloud.firestore {
     match /consumo_almuerzos/{almuerzoId} {
       allow read, write: if true;
     }
+    // Solicitudes de almuerzo extra e invitados (seguridad etapa 3): nombres, empresas y teléfonos de visitantes.
+    // Los gestores ven y cambian todo; el anfitrión solo lo suyo (empleadoId = su ID de sesión). La página pública del
+    // ticket del visitante ya no lee esta colección: consulta a Apps Script (consultarTicketAlmuerzo).
     match /solicitudes_invitados/{solicitudId} {
-      allow read, write: if true;
+      allow read: if conSesion() && (esGestor() || resource.data.empleadoId == request.auth.uid);
+      allow create: if conSesion() && (esGestor() || request.resource.data.empleadoId == request.auth.uid);
+      allow update: if conSesion() && esGestor();
+      allow delete: if conSesion() && (esGestor() || resource.data.empleadoId == request.auth.uid);
     }
 
     // Colecciones de Auditoría y Logs (Inmutables: Solo creación, no alteración ni borrado)
