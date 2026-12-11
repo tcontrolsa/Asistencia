@@ -68,7 +68,7 @@ function cargosJornada_(aplicar) {
         (!CJ_SOLO.length || CJ_SOLO.indexOf(String(e.id)) !== -1);
     });
     var regsPorEmp = cjRegistros_(per.inicio, per.fin);
-    var vac = procesarAccion({ accion: 'obtenerVacacionesEmpleado' }) || {};
+    var vac = procesarAccion({ accion: 'obtenerVacacionesEmpleado' }, true) || {};
     var vacsPorEmp = {};
     (vac.vacaciones || []).forEach(function (v) { var id = String(v.empleadoId || '').trim(); (vacsPorEmp[id] = vacsPorEmp[id] || []).push(v); });
     var saldos = vac.kpiVacacionesIndividual || {};
@@ -242,7 +242,7 @@ function cjRegistros_(ini, fin) {
     token = d.nextPageToken || '';
   } while (token);
 
-  var arch = (procesarAccion({ accion: 'obtenerRegistrosArchivados' }) || {}).registros || [];
+  var arch = (procesarAccion({ accion: 'obtenerRegistrosArchivados' }, true) || {}).registros || [];
   var archNorm = [];
   arch.forEach(function (reg) {
     var n = {

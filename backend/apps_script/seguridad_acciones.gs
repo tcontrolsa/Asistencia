@@ -5,11 +5,18 @@
  *   - sesion : cualquier persona activa con sesión de Firebase (idToken por POST; nunca en la URL).
  *   - gestor : master, administrador o supervisor.
  *   - admin  : master o administrador.
+ *   - lectura: lecturas masivas (histórico, vacaciones, almuerzos extra): cualquier persona con sesión (POST con idToken)
+ *              o el servidor de la oficina con el secreto compartido (TUNEL_SECRET) en `secretoServidor`.
+ *   - servicio: solo el servidor de la oficina (secretoServidor).
  *   - cola   : cambios que reenvía sync-historico desde Postgres, firmados por la base (025_sesion_ediciones.sql).
  *              Los de marcaciones también los acepta de un gestor con sesión (cuando la base no está disponible).
  * Las que no están aquí siguen como antes (lecturas de la sincronización, avisos públicos, etc.).
  */
 var NIVEL_ACCION = {
+  obtenerRegistrosArchivados: 'lectura',
+  obtenerVacacionesEmpleado: 'lectura',
+  obtenerAlmuerzosExtra: 'lectura',
+  exportarHojaHistorico: 'servicio',
   tokenHistorico: 'sesion',
   registrarAlmuerzoExtra: 'sesion',
   eliminarAlmuerzoExtra: 'sesion',
@@ -51,6 +58,12 @@ var COLA_CON_SESION = ['actualizarRegistroArchivado', 'actualizarRegistroGeneral
 var ROLES_GESTOR = ['master', 'admin', 'supervisor'];
 var MSG_SIN_SESION = 'Tu sesión de seguridad no está activa. Recarga la página y confirma tu contraseña.';
 
+// El servidor de la oficina (sync-historico) se identifica con el secreto compartido TUNEL_SECRET
+function secretoServidorValido_(p) {
+  var s = PropertiesService.getScriptProperties().getProperty('TUNEL_SECRET');
+  return !!s && String((p && p.secretoServidor) || '') === s;
+}
+
 /**
  * null si la acción puede continuar; si no, la respuesta de rechazo.
  * porPost: el idToken solo se acepta en el cuerpo de un POST JSON. Deja en p._quien a la persona verificada.
@@ -61,6 +74,12 @@ function rechazoSeguridad_(p, porPost) {
   var nivel = Object.prototype.hasOwnProperty.call(NIVEL_ACCION, accion) ? NIVEL_ACCION[accion] : '';
   if (!nivel) return null;
   if (nivel === 'cola' && firmaColaValida_(p)) return null;
+  if (nivel === 'lectura' || nivel === 'servicio') {
+    var servidorOk = secretoServidorValido_(p);
+    delete p.secretoServidor;
+    if (servidorOk) return null;
+    if (nivel === 'servicio') return { ok: false, error: 'No autorizado' };
+  }
   var quien = porPost && p.idToken ? quienLlama_(p.idToken) : null;
   if (!quien) {
     return nivel === 'cola' && COLA_CON_SESION.indexOf(accion) === -1
@@ -68,7 +87,7 @@ function rechazoSeguridad_(p, porPost) {
       : { ok: false, sinSesion: true, error: MSG_SIN_SESION };
   }
   var gestor = ROLES_GESTOR.indexOf(quien.rol) !== -1;
-  var puede = nivel === 'sesion' ||
+  var puede = nivel === 'sesion' || nivel === 'lectura' ||
     (nivel === 'gestor' && gestor) ||
     (nivel === 'admin' && (quien.rol === 'master' || quien.rol === 'admin')) ||
     (nivel === 'cola' && gestor && COLA_CON_SESION.indexOf(accion) !== -1);
