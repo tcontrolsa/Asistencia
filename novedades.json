@@ -1,0 +1,20 @@
+{
+  "items": [
+    {
+      "id": "2026-12-10-gestos-estado",
+      "fecha": "2026-12-10",
+      "titulo": "Desliza para moverte y tu estado de hoy al instante",
+      "texto": "Ahora puedes deslizar el dedo a izquierda o derecha para pasar de una pestaña o pantalla a la vecina. Además, si hoy estás de vacaciones o con un permiso aprobado, Inicio lo muestra enseguida y ya no te pide la ubicación.",
+      "para": "todos",
+      "tarjeta": true
+    },
+    {
+      "id": "2026-12-08-tolerancia",
+      "fecha": "2026-12-08",
+      "titulo": "Tolerancia de 10 minutos en la entrada",
+      "texto": "Desde el período que inició el 26/11/2026, llegar hasta 10 minutos después de tu hora de entrada no cuenta como atraso. Puedes verlo en «Mi resumen».",
+      "para": "todos",
+      "tarjeta": false
+    }
+  ]
+}

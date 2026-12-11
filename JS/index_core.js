@@ -1185,8 +1185,42 @@ const TIPOS_AUSENCIA_DIA = ['VACACIONES', 'VACACION', 'PERMISO_PERSONAL', 'PERMI
 let _esperaUbicDesde = 0;      // desde cuándo se está esperando una lectura útil (para mostrar ayuda)
 let _midiendoHasta = 0;        // "Volver a medir": muestra que se está midiendo
 
+// Estado del día guardado en el teléfono: vacaciones o permisos de día completo ya aprobados. Así «Inicio» sabe
+// desde el primer instante que hoy no toca marcar, sin esperar la carga de registros ni pedir ubicación.
+const TIPOS_AUSENCIA_APROBADA = ['VACACIONES', 'PERMISO_PERSONAL', 'PERMISO_MEDICO'];
+let _ausenciasAprobadasEn = 0;
+let _firmaEstadoHoyPintado = '';   // tipo de ausencia con el que se pintó Inicio por última vez
+function ausenciaGuardadaHoy() {
+    if (typeof empleado === 'undefined' || !empleado || !empleado.id) return null;
+    const hoy = getLocalHoyStr(new Date());
+    try {
+        const lista = JSON.parse(localStorage.getItem(`tcontrol_ausencias_${empleado.id}`) || '[]');
+        const a = lista.find(x => TIPOS_AUSENCIA_APROBADA.includes(x.tipo) && (x.fechas || []).includes(hoy));
+        return a ? { tipo: a.tipo, detalle: '' } : null;
+    } catch (e) { return null; }
+}
+// Trae de Firestore las solicitudes de día completo ya aprobadas y las guarda; si cambió lo de hoy, repinta Inicio
+async function actualizarAusenciasAprobadas() {
+    try {
+        if (!empleado || !empleado.id || !window.firebase || !firebase.firestore) return;
+        if (Date.now() - _ausenciasAprobadasEn < 5 * 60 * 1000) return;
+        _ausenciasAprobadasEn = Date.now();
+        const antes = JSON.stringify(ausenciaGuardadaHoy());
+        const snap = await firebase.firestore().collection('solicitudes_permiso').where('empleadoId', '==', String(empleado.id)).get();
+        const hoy = getLocalHoyStr(new Date());
+        const lista = snap.docs.map(d => d.data())
+            .filter(x => x.modalidad !== 'HORAS' && ['APROBADA', 'REGISTRADA'].includes(x.estado) && TIPOS_AUSENCIA_APROBADA.includes(x.tipo))
+            .map(x => ({ tipo: x.tipo, fechas: (x.fechas || []).filter(f => f >= hoy).slice(0, 62) }))
+            .filter(x => x.fechas.length);
+        localStorage.setItem(`tcontrol_ausencias_${empleado.id}`, JSON.stringify(lista));
+        if (JSON.stringify(ausenciaGuardadaHoy()) !== antes && currentPage === 'home' && !(estado && (estado.tieneEntrada || estado.tieneSalida))
+            && !document.querySelector('#mainContent .falta-chk')) renderHomePage();
+    } catch (e) { console.warn('Ausencias aprobadas no actualizadas:', e.message || e); }
+}
+
 function ausenciaReportadaHoy() {
     if (typeof empleado === 'undefined' || !empleado || !empleado.id) return false;
+    if (ausenciaGuardadaHoy()) return true;
     const hoy = getLocalHoyStr(new Date());
     try {
         const p = JSON.parse(localStorage.getItem(`tcontrol_reporte_fuera_${empleado.id}_${hoy}`) || 'null');
@@ -1318,7 +1352,10 @@ function panelUbicacionHtml() {
     }
     if (!_opcionesFueraVistas && !document.getElementById('modalOpcionesFuera')) {
         _opcionesFueraVistas = true;                       // se abre sola una vez; luego, con el botón
-        setTimeout(() => { if (evaluarUbicacion().estado === 'FUERA' && currentMode === 'OFICINA') window.abrirOpcionesFuera(); }, 400);
+        setTimeout(() => {
+            if (cargandoRegistros) { _opcionesFueraVistas = false; return; }   // primero saber si hoy ya tiene un estado (vacaciones, permiso)
+            if (evaluarUbicacion().estado === 'FUERA' && currentMode === 'OFICINA') window.abrirOpcionesFuera();
+        }, 400);
     }
     return `<button type="button" class="pu-card pu-compacta" onclick="window.abrirOpcionesFuera()">
         <div class="pu-icono" style="background:#fff7ed; color:#ea580c;"><i class="fas fa-map-marker-alt"></i></div>
@@ -1884,6 +1921,15 @@ async function obtenerRegistrosEmpleado(force = false) {
             }
         } else if (pantallaJustificarAbierta && currentPage === 'home') {
             renderHomePage();
+        }
+
+        // Si al llegar los registros resulta que hoy hay una ausencia (vacación, permiso) que Inicio aún no mostraba, se repinta
+        if (currentPage === 'home' && !pantallaJustificarAbierta && !(estado && (estado.tieneEntrada || estado.tieneSalida))) {
+            const hoyAus = getLocalHoyStr(new Date());
+            const regAus = registrosCompletos.find(r => (getVal(r, 'fecha', 0) || r.fecha || r[0]) === hoyAus
+                && TIPOS_AUSENCIA_DIA.includes(String(getVal(r, 'tipo', 3) || r.tipo || r[3] || '').toUpperCase()));
+            const tipoAus = regAus ? String(getVal(regAus, 'tipo', 3) || regAus.tipo || regAus[3] || '').toUpperCase() : '';
+            if (tipoAus && tipoAus !== _firmaEstadoHoyPintado) renderHomePage();
         }
 
         if (currentPage === 'history') actualizarHistorialAgrupado();
@@ -4701,8 +4747,16 @@ function renderHomePage() {
             detalleEstadoHoy = getVal(regAusenciaHoy, 'razon_ausencia', 10) || regAusenciaHoy.razon_ausencia || '';
             configEstado = tiposAusenciaMap[tipoEstadoHoy] || { label: tipoEstadoHoy, badge: 'Ausencia', bg: '#f8fafc', color: '#334155', border: '#cbd5e1' };
             estadoAutorreportado = String(regAusenciaHoy.quien_justifica || '').toUpperCase().includes('COLABORADOR');
+        } else {
+            const guardada = ausenciaGuardadaHoy();
+            if (guardada && tiposAusenciaMap[guardada.tipo]) {
+                tipoEstadoHoy = guardada.tipo;
+                configEstado = tiposAusenciaMap[guardada.tipo];
+                estadoAutorreportado = false;
+            }
         }
     }
+    _firmaEstadoHoyPintado = tipoEstadoHoy || '';
     const esEstadoCampo = tipoEstadoHoy === 'TRABAJO_DE_CAMPO' || tipoEstadoHoy === 'CAMPO';
     const campoConPermiso = esEstadoCampo && esCampoAutorizado();
 
@@ -5020,6 +5074,8 @@ function renderHomePage() {
     evaluarPopupAlmuerzo();
     ajustarLayout();
     pintarAvisoPermisoHoy();
+    actualizarAusenciasAprobadas();
+    if (window.Novedades) { window.Novedades.pintarTarjeta(); window.Novedades.actualizarPunto(); }
 }
 
 // Permisos por horas (2026-11-12): el horario pedido manda. El día de un permiso aprobado se avisa que no hace falta marcar
@@ -8448,6 +8504,9 @@ async function navigateTo(page) {
             renderVisitasPage();
         } else if (page === 'citas') {
             renderCitasPage();
+        } else if (page === 'novedades') {
+            mainContent.innerHTML = '<div class="page" style="padding-bottom: 30px; animation: fadeIn 0.35s ease;"><div id="tcnPagina"></div></div>';
+            if (window.Novedades) window.Novedades.pagina(document.getElementById('tcnPagina'));
         } else if (page === 'permisos') {
             renderPermisosPage();
         } else if (page === 'carne') {
