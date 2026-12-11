@@ -60,6 +60,26 @@ function citasEnlaceMedico(p) {
   return { ok: true, enlace: CITAS_URL_CONSULTORIO + '#activar=' + codigo, usuario: usuario };
 }
 
+// El administrador principal pide enviar el enlace de activación a la médica por WhatsApp (a su número guardado en
+// la configuración, nunca a uno que llegue en la petición). Genera un enlace nuevo, así que el anterior deja de valer,
+// y el enlace viaja solo en el mensaje: no se devuelve a quien lo pidió.
+function citasEnviarEnlaceMedico(p) {
+  var quien = quienLlama_(p.idToken);
+  if (!quien) return { ok: false, sinSesion: true, error: MSG_SIN_SESION };
+  if (quien.rol !== 'master') return { ok: false, error: 'Solo el administrador principal puede enviar el enlace.' };
+  var cfg = rpcTunel_('citas', JSON.stringify({ accion: 'config' }), citasJwt_({ eval: true, empleado_id: String(quien.uid), master: true }, 120).token);
+  var numero = cfg && cfg.status === 200 && cfg.body && cfg.body.ok ? cfg.body.whatsapp : '';
+  var n = typeof normalizarTelefonoEc_ === 'function' ? normalizarTelefonoEc_(numero || '') : null;
+  if (!n) return { ok: false, error: 'Falta el WhatsApp de la médica en la configuración de citas.' };
+  var g = citasEnlaceMedico(p);
+  if (!g.ok) return g;
+  var texto = String(p.mensaje || '').split('{enlace}').join(g.enlace).split('{usuario}').join(g.usuario);
+  if (texto.indexOf(g.enlace) < 0) return { ok: false, error: 'El mensaje debe incluir {enlace}.' };
+  var r = enviarWhatsAppAcceso_(n, texto);
+  if (typeof registrarAcceso_ === 'function') registrarAcceso_(quien.uid, 'citasEnviarEnlaceMedico', r && r.ok ? 'ok' : 'error', 'enlace enviado por WhatsApp a la médica');
+  return { ok: !!(r && r.ok), error: r && !r.ok ? (r.error || 'No se pudo enviar el WhatsApp.') : undefined, destino: mascaraTelefono_(n), usuario: g.usuario };
+}
+
 // La médica crea su contraseña con el enlace
 function citasActivarMedico(p) {
   var e = citasPropiedad_('CITAS_MEDICO_ENLACE');
