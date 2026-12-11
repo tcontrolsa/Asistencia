@@ -159,15 +159,42 @@ service cloud.firestore {
     }
 
     // Colección 'solicitudes_permiso' (permisos y vacaciones, JS/permisos.js)
-    // La crea el colaborador (o TTHH a su nombre); la resuelven el jefe inmediato o TTHH;
-    // Apps Script (permisos_escalado.gs) la pasa a TTHH. Solo se crea en un estado inicial válido
-    // y no se borra: queda como historial. Se endurecerá con Firebase Auth en la etapa 2 de seguridad.
+    // Seguridad etapa 2 (2026-12-11): ya no es pública. Con sesión de Firebase:
+    //   - leen: la persona (empleadoId), su jefe (aprobador_id o jefe_informado_id), TTHH (lista tthh_ids de
+    //     configuracion/permisos) y los gestores (master, admin, supervisor);
+    //   - crea: la persona para sí misma, o TTHH / gestores a su nombre (registro manual), siempre en estado pendiente;
+    //   - actualiza: el jefe de la solicitud, TTHH y los gestores (aprueban, rechazan, avisos, documentos);
+    //     la propia persona solo la cancela y anota su regreso o avisos: no puede aprobarse, cambiar de jefe,
+    //     fechas, tipo, documentos ni los datos de la resolución;
+    //   - nadie la borra: queda como historial. Apps Script (permisos_escalado.gs, permisos_documentos.gs) usa la
+    //     cuenta de servicio, que no pasa por estas reglas.
+    function esTthh() {
+      return conSesion() && request.auth.uid in get(/databases/$(database)/documents/configuracion/permisos).data.get('tthh_ids', []);
+    }
     match /solicitudes_permiso/{solicitudId} {
-      allow read: if true;
-      allow create: if request.resource.data.keys().hasAll(['empleadoId', 'tipo', 'estado', 'fechas'])
-                    && request.resource.data.estado in ['PENDIENTE_JEFE', 'PENDIENTE_TTHH', 'REGISTRADA'];
-      allow update: if request.resource.data.empleadoId == resource.data.empleadoId
-                    && request.resource.data.tipo == resource.data.tipo;
+      allow read: if conSesion()
+                  && (esGestor()
+                      || resource.data.empleadoId == request.auth.uid
+                      || resource.data.aprobador_id == request.auth.uid
+                      || resource.data.jefe_informado_id == request.auth.uid
+                      || esTthh());
+      allow create: if conSesion()
+                    && request.resource.data.keys().hasAll(['empleadoId', 'tipo', 'estado', 'fechas'])
+                    && request.resource.data.estado in ['PENDIENTE_JEFE', 'PENDIENTE_TTHH']
+                    && (request.resource.data.empleadoId == request.auth.uid || esGestor() || esTthh());
+      allow update: if conSesion()
+                    && request.resource.data.empleadoId == resource.data.empleadoId
+                    && request.resource.data.tipo == resource.data.tipo
+                    && (esGestor()
+                        || resource.data.get('aprobador_id', '') == request.auth.uid
+                        || esTthh()
+                        || (resource.data.empleadoId == request.auth.uid
+                            && (request.resource.data.estado == resource.data.estado
+                                || (request.resource.data.estado == 'CANCELADA' && resource.data.estado in ['PENDIENTE_JEFE', 'PENDIENTE_TTHH']))
+                            && !camposCambiados().hasAny(['aprobador_id', 'aprobador_nombre', 'jefe_informado_id', 'escalada', 'escalada_en', 'motivo_tthh',
+                                'resuelta_por', 'resuelta_por_id', 'resuelta_como', 'resuelta_en', 'comentario', 'caduca_en',
+                                'docs_estado', 'docs_vence', 'docs_fisico', 'docs_nota', 'docs_motivo_rechazo',
+                                'fechas', 'desde', 'hasta', 'dias', 'registros', 'vacaciones_hoja', 'registro_manual'])));
       allow delete: if false;
     }
 
