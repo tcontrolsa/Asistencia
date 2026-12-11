@@ -346,6 +346,11 @@ function doPost(e) {
         return ContentService.createTextOutput(JSON.stringify(leerColeccionServidor(data)))
           .setMimeType(ContentService.MimeType.JSON);
       }
+      // Seguridad etapa 3: copia de campos sensibles a empleados_privado (solo con el secreto del servidor)
+      if (data.accion === 'copiarEmpleadosPrivado' && typeof copiarEmpleadosPrivado === 'function') {
+        return ContentService.createTextOutput(JSON.stringify(copiarEmpleadosPrivado(data)))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
       // Documentos de permisos médicos y calamidad (permisos_documentos.gs): carpeta privada de Drive, con la
       // sesión de Firebase de quien llama
       if (data.accion === 'subirDocumentoPermiso' && typeof subirDocumentoPermiso === 'function') {

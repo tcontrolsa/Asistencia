@@ -80,6 +80,42 @@ function leerColeccionServidor(p) {
   return { ok: true, documents: docs };
 }
 
+// Seguridad etapa 3 (paso 1): copia los campos sensibles de 'empleados' a 'empleados_privado/{id}'.
+// No borra nada de 'empleados' y se puede repetir (solo escribe esos campos). { secreto, simular:true } solo cuenta.
+var EMPLEADOS_CAMPOS_PRIVADOS = ['baseLat', 'baseLng', 'correo', 'fechaNacimiento', 'deviceToken', 'id_dispositivo'];
+function copiarEmpleadosPrivado(p) {
+  var secreto = PropertiesService.getScriptProperties().getProperty('TUNEL_SECRET');
+  if (!secreto || String(p.secreto || '') !== secreto) return { ok: false, error: 'No autorizado' };
+  var base = notifBaseFirestore_(), docs = [], token = '';
+  do {
+    var res = fetchFirestore_(base + '/empleados?pageSize=300' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
+    if (res.getResponseCode() !== 200) return { ok: false, error: 'Firestore ' + res.getResponseCode() };
+    var d = JSON.parse(res.getContentText());
+    (d.documents || []).forEach(function (x) { docs.push(x); });
+    token = d.nextPageToken || '';
+  } while (token);
+  var vacio = function (v) {
+    var k = Object.keys(v || {})[0];
+    return !k || k === 'nullValue' || (k === 'stringValue' && String(v[k]).trim() === '');
+  };
+  var r = { ok: true, empleados: docs.length, con_datos: 0, copiados: 0, errores: 0, por_campo: {} };
+  docs.forEach(function (x) {
+    var id = String(x.name || '').split('/').pop(), campos = {}, mascara = [];
+    EMPLEADOS_CAMPOS_PRIVADOS.forEach(function (c) {
+      var v = (x.fields || {})[c];
+      if (v && !vacio(v)) { campos[c] = v; mascara.push('updateMask.fieldPaths=' + c); r.por_campo[c] = (r.por_campo[c] || 0) + 1; }
+    });
+    if (!mascara.length) return;
+    r.con_datos++;
+    if (p.simular) return;
+    var res2 = fetchFirestore_(base + '/empleados_privado/' + encodeURIComponent(id) + '?' + mascara.join('&'), {
+      method: 'patch', contentType: 'application/json', payload: JSON.stringify({ fields: campos })
+    });
+    if (res2.getResponseCode() === 200) r.copiados++; else r.errores++;
+  });
+  return r;
+}
+
 // ---------------------------------------------------------------- editor (▶)
 function probarFirestoreServidor() {
   try {
