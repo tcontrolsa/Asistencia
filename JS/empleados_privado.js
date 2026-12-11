@@ -7,15 +7,15 @@
  *   - id_dispositivo : enlace al rol de pagos (SharePoint)
  *   - baseLat/baseLng: base de la persona para el modo campo
  *
- * Mientras `SOLO_PRIVADO` sea false, esos campos se siguen escribiendo también en la ficha pública (así se
- * puede volver atrás); al borrarlos de `empleados` se pasa a true y dejan de escribirse allí.
+ * `SOLO_PRIVADO` = true: esos campos ya se borraron de `empleados` y no se vuelven a escribir allí.
+ * (Con false se escribirían también en la ficha pública, para poder volver atrás.)
  * Todas las lecturas hacen respaldo: si no hay sesión o la lectura falla, devuelven {} y se usa la ficha.
  */
 (function () {
   'use strict';
   const COL = 'empleados_privado';
   const CAMPOS = ['id_dispositivo', 'baseLat', 'baseLng'];
-  const SOLO_PRIVADO = false;
+  const SOLO_PRIVADO = true;
   const VIGENCIA_MS = 5 * 60 * 1000;
   let cacheTodos = null, cacheTodosEn = 0;
 
@@ -94,5 +94,5 @@
     listo();
   }
 
-  window.EmpPrivado = { CAMPOS, propio, todos, mezclar, separar, paraFicha, guardar, alAbrirSesion };
+  window.EmpPrivado = { SOLO_PRIVADO, CAMPOS, propio, todos, mezclar, separar, paraFicha, guardar, alAbrirSesion };
 })();

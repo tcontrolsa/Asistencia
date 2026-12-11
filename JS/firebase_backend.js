@@ -1681,7 +1681,10 @@ window.FirebaseBackend = {
         const id = params.empleadoId?.toString();
         if (!id) return { error: "ID faltante" };
 
-        await _EP.guardar(id, { baseLat: params.lat, baseLng: params.lng });
+        const guardadoBase = await _EP.guardar(id, { baseLat: params.lat, baseLng: params.lng });
+        if (!guardadoBase && window.EmpPrivado && window.EmpPrivado.SOLO_PRIVADO) {
+            return { error: "No se pudo guardar tu ubicación base. Confirma tu contraseña (al marcar o en el aviso) e inténtalo de nuevo." };
+        }
         const fichaBase = _EP.paraFicha({ baseLat: params.lat, baseLng: params.lng });
         if (Object.keys(fichaBase).length) await db.collection('empleados').doc(id).update(fichaBase);
         return { ok: true };
