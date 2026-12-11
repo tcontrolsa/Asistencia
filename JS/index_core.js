@@ -8327,6 +8327,20 @@ function renderPagosPage() {
             `;
 }
 
+// ========== DATOS PRIVADOS DE LA FICHA ==========
+// El enlace del rol de pagos y la base de campo viven en empleados_privado: llegan con la sesión de Firebase
+// (la guardada en el teléfono o la que se confirma al marcar). Sin sesión se usa lo que trajo la ficha.
+async function refrescarDatosPrivados() {
+    try {
+        if (!window.EmpPrivado || !empleado || !empleado.id) return;
+        const p = await window.EmpPrivado.propio(empleado.id);
+        if (p.id_dispositivo) empleado.pagos_url = p.id_dispositivo;
+        if (p.baseLat !== undefined) empleado.baseLat = p.baseLat;
+        if (p.baseLng !== undefined) empleado.baseLng = p.baseLng;
+    } catch (e) { }
+}
+if (window.EmpPrivado) window.EmpPrivado.alAbrirSesion(() => refrescarDatosPrivados());
+
 // ========== CERRAR SESIÓN ==========
 async function cerrarSesion() {
     if (confirm('¿Cerrar sesión? Se eliminará el acceso de este dispositivo.')) {

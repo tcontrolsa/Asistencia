@@ -242,6 +242,18 @@ service cloud.firestore {
 
     // Colección 'empleados_desvinculados' (Historial laboral pasivo LOPDP)
     // Custodia de registros pasivos: no pueden eliminarse desde clientes.
+    // Datos privados de la ficha (seguridad etapa 3): enlace del rol de pagos (id_dispositivo) y base de campo.
+    // Solo los lee la propia persona y los gestores. Los gestores escriben todo; la persona solo su base de campo.
+    // (Los campos correo, fechaNacimiento y deviceToken copiados aquí por el servidor no se tocan desde clientes.)
+    match /empleados_privado/{empleadoId} {
+      allow read: if conSesion() && (esGestor() || esPropia(empleadoId));
+      allow create: if esGestor()
+                    || (esPropia(empleadoId) && request.resource.data.keys().hasOnly(['baseLat', 'baseLng']));
+      allow update: if esGestor()
+                    || (esPropia(empleadoId) && camposCambiados().hasOnly(['baseLat', 'baseLng']));
+      allow delete: if false;
+    }
+
     match /empleados_desvinculados/{desvinculadoId} {
       allow read, create: if true;
       allow update: if true;

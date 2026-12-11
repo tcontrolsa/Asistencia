@@ -24,6 +24,17 @@ const firebaseConfig = {
     measurementId: "G-X0NRST4Y8L"
 };
 
+// Datos privados de la ficha (rol de pagos, base de campo): viven en empleados_privado (JS/empleados_privado.js).
+// Si ese archivo no está cargado, todo sigue como antes con la ficha pública.
+const _EP = {
+    propio: async (id) => (window.EmpPrivado ? window.EmpPrivado.propio(id) : {}),
+    todos: async () => (window.EmpPrivado ? window.EmpPrivado.todos() : {}),
+    guardar: async (id, c) => (window.EmpPrivado ? window.EmpPrivado.guardar(id, c) : false),
+    mezclar: (o, p) => (window.EmpPrivado ? window.EmpPrivado.mezclar(o, p) : o),
+    separar: (d) => (window.EmpPrivado ? window.EmpPrivado.separar(d) : { publico: d, privado: {} }),
+    paraFicha: (d) => (window.EmpPrivado ? window.EmpPrivado.paraFicha(d) : d)
+};
+
 // Base fría (PostgREST sobre tcontrol_historico) para los registros archivados.
 // Vacío = se usa la URL que publica el túnel del servidor en Firestore
 // (configuracion/historico.url); si tampoco hay, se sigue leyendo de Google Sheets.
@@ -579,10 +590,7 @@ window.FirebaseBackend = {
             return { error: "El empleado no se encuentra activo", valido: false };
         }
 
-        // Registrar token si es necesario
-        if (empData.deviceToken !== token) {
-            await db.collection('empleados').doc(empDoc.id).update({ deviceToken: token });
-        }
+        // El token del teléfono vive solo en la colección 'dispositivos' (ya no se copia a la ficha pública)
 
         // Registrar o actualizar dispositivo
         const dispRef = db.collection('dispositivos').doc(token);
@@ -594,15 +602,11 @@ window.FirebaseBackend = {
             activo: true
         });
 
-        // Actualizar token en empleado
-        await db.collection('empleados').doc(empDoc.id).update({
-            deviceToken: token
-        });
-
         // Si el PIN tiene menos de 20 caracteres, es un PIN antiguo (no es SHA-256)
         const pinViejo = String(empData.pin || '').trim();
         const debeActualizarPassword = pinViejo !== '' && pinViejo.length < 20;
 
+        const priv = await _EP.propio(empDoc.id);   // vacío si aún no hay sesión de Firebase
         const supRaw = (empData.supervisor || empData.rol || '').toString().trim().toUpperCase();
         const esSupervisor = (empData.supervisor === 'SI' || supRaw === 'SUPERVISOR ADMIN' || supRaw === 'SUPERVISOR_ADMIN' || supRaw === 'ADMIN' || supRaw === 'SUPERVISOR');
 
@@ -618,8 +622,8 @@ window.FirebaseBackend = {
                 cargo: empData.cargo,
                 telefono: empData.telefono || empData.celular || "",
                 fechaNacimiento: empData.fechaNacimiento,
-                baseLat: empData.baseLat,
-                baseLng: empData.baseLng,
+                baseLat: priv.baseLat !== undefined ? priv.baseLat : empData.baseLat,
+                baseLng: priv.baseLng !== undefined ? priv.baseLng : empData.baseLng,
                 campoAutorizado: window.FirebaseBackend._campoVigente(empData),
                 visitaComercial: window.FirebaseBackend._visitaComercial(empData),
                 campoDesde: empData.campo_desde || '',
@@ -632,7 +636,7 @@ window.FirebaseBackend = {
                 teletrabajoAviso: window.FirebaseBackend._teletrabajoAvisoAceptado(empData),
                 supervisor: empData.supervisor || (esSupervisor ? 'SI' : 'NO'),
                 esSupervisor: esSupervisor,
-                pagos_url: empData.id_dispositivo || "",
+                pagos_url: priv.id_dispositivo || empData.id_dispositivo || "",
                 cultura_habilitada: empData.cultura_habilitada !== false && empData.cultura_activa !== false,
                 cultura_activa: empData.cultura_habilitada !== false && empData.cultura_activa !== false
             }
@@ -754,8 +758,7 @@ window.FirebaseBackend = {
             }
         }
 
-        // 1. Actualizar empleado con el nuevo token (la contraseña ya la guardó el servidor)
-        await empRef.update({ deviceToken: token });
+        // 1. (El token del teléfono se guarda solo en 'dispositivos'; la contraseña ya la guardó el servidor)
 
         // 📱 OPCIÓN 2: Desactivar/reemplazar cualquier dispositivo anterior registrado para este empleado
         try {
@@ -860,15 +863,16 @@ window.FirebaseBackend = {
         }
 
         // Manejo de Device Token / Dispositivo (permite desvincular o limpiar)
-        if (params.deviceToken !== undefined) {
-            updateData.deviceToken = params.deviceToken !== null ? params.deviceToken.toString().trim() : '';
-        }
+        // (el token del teléfono ya no se copia a la ficha; el enlace del rol de pagos va a empleados_privado)
         if (params.id_dispositivo !== undefined) {
             updateData.id_dispositivo = params.id_dispositivo !== null ? params.id_dispositivo.toString().trim() : '';
         }
 
-        if (Object.keys(updateData).length > 0) {
-            await empRef.update(updateData);
+        const sepPerfil = _EP.separar(updateData);
+        if (Object.keys(sepPerfil.privado).length) await _EP.guardar(empDoc.id, sepPerfil.privado);
+        const fichaPerfil = _EP.paraFicha(updateData);
+        if (Object.keys(fichaPerfil).length > 0) {
+            await empRef.update(fichaPerfil);
         }
 
         // Si se resetea la contraseña o el token de dispositivo, limpiar también la colección 'dispositivos' para este empleado
@@ -969,6 +973,7 @@ window.FirebaseBackend = {
         });
 
         const fotoFinal = this._normalizarUrlFoto(empData.foto_url || empData.fotoUrl || empData.foto || "");
+        const priv = await _EP.propio(empDoc.id);   // vacío si aún no hay sesión de Firebase
 
         return {
             id: empDoc.id,
@@ -978,8 +983,8 @@ window.FirebaseBackend = {
             cargo: empData.cargo,
             telefono: empData.telefono || empData.celular || "",
             fechaNacimiento: empData.fechaNacimiento,
-            baseLat: empData.baseLat,
-            baseLng: empData.baseLng,
+            baseLat: priv.baseLat !== undefined ? priv.baseLat : empData.baseLat,
+            baseLng: priv.baseLng !== undefined ? priv.baseLng : empData.baseLng,
             campoAutorizado: window.FirebaseBackend._campoVigente(empData),
             visitaComercial: window.FirebaseBackend._visitaComercial(empData),
             campoDesde: empData.campo_desde || '',
@@ -999,7 +1004,7 @@ window.FirebaseBackend = {
             horaEntrada: horaEntrada,
             horaSalida: horaSalida,
             almuerzo: ultimoAlmuerzo,
-            pagos_url: empData.id_dispositivo || "",
+            pagos_url: priv.id_dispositivo || empData.id_dispositivo || "",
             cultura_habilitada: empData.cultura_habilitada !== false && empData.cultura_activa !== false,
             cultura_activa: empData.cultura_habilitada !== false && empData.cultura_activa !== false,
             error: null
@@ -1676,10 +1681,9 @@ window.FirebaseBackend = {
         const id = params.empleadoId?.toString();
         if (!id) return { error: "ID faltante" };
 
-        await db.collection('empleados').doc(id).update({
-            baseLat: params.lat,
-            baseLng: params.lng
-        });
+        await _EP.guardar(id, { baseLat: params.lat, baseLng: params.lng });
+        const fichaBase = _EP.paraFicha({ baseLat: params.lat, baseLng: params.lng });
+        if (Object.keys(fichaBase).length) await db.collection('empleados').doc(id).update(fichaBase);
         return { ok: true };
     },
 
@@ -1959,11 +1963,8 @@ window.FirebaseBackend = {
         const id = params.empleadoId?.toString();
         if (!id) return { error: "ID faltante" };
 
-        await db.collection('empleados').doc(id).update({
-            deviceToken: "",
-            id_dispositivo: ""
-        });
-
+        // Antes también se borraba id_dispositivo, que es el enlace al rol de pagos (no el teléfono): ya no.
+        // El teléfono vive en 'dispositivos' y no se toca aquí.
         return { ok: true, mensaje: "Dispositivo desvinculado correctamente" };
     },
 
@@ -3048,7 +3049,9 @@ window.FirebaseBackend = {
         // La regla de Firestore exige el campo id en el documento: se incluye siempre (es el mismo doc id)
         updateData.id = id;
 
-        await db.collection('empleados').doc(id).set(updateData, { merge: true });
+        const sepEmp = _EP.separar(updateData);
+        if (Object.keys(sepEmp.privado).length) await _EP.guardar(id, sepEmp.privado);
+        await db.collection('empleados').doc(id).set(_EP.paraFicha(updateData), { merge: true });
         return { ok: true, empleadoId: id, actualizados: Object.keys(updateData) };
     },
 
@@ -3220,6 +3223,7 @@ window.FirebaseBackend = {
             let count = 0;
             let guardados = 0;
             const claves = [];   // contraseñas escritas en la carga: las guarda el servidor, no la ficha
+            const privados = []; // [id, campos] del rol de pagos y la base de campo: van a empleados_privado
 
             for (const emp of lista) {
                 if (!emp.id) continue;
@@ -3261,7 +3265,9 @@ window.FirebaseBackend = {
                 if (dataObj.activo === undefined) dataObj.activo = 'SI';
                 if (dataObj.supervisor === undefined) dataObj.supervisor = 'NO';
 
-                batch.set(docRef, dataObj, { merge: true });
+                const sepMas = _EP.separar(dataObj);
+                if (Object.keys(sepMas.privado).length) privados.push([dataObj.id, sepMas.privado]);
+                batch.set(docRef, _EP.paraFicha(dataObj), { merge: true });
                 count++;
                 guardados++;
 
@@ -3275,6 +3281,8 @@ window.FirebaseBackend = {
             if (count > 0) {
                 await batch.commit();
             }
+
+            for (const par of privados) await _EP.guardar(par[0], par[1]);
 
             console.log(`✅ Importación masiva completada: ${guardados} empleados procesados.`);
             const res = { ok: true, procesados: guardados };
@@ -3696,10 +3704,11 @@ window.FirebaseBackend = {
             // 1. Empleados (activos e inactivos)
             this._faseCarga('empleados', 'Cargando colaboradores…');
             const empSnap = await db.collection('empleados').get();
+            const privadosMap = await _EP.todos();   // rol de pagos y base de campo (solo gestores con sesión)
             const empleadosMap = {};
             const empleadosEliminadosMap = {};
             empSnap.forEach(doc => {
-                const data = doc.data();
+                const data = _EP.mezclar(doc.data(), privadosMap[doc.id]);
                 const valAct = String(data.activo || '').trim().toUpperCase();
                 const valEst = String(data.estado || '').trim().toUpperCase();
                 const esInactivo = (valAct === 'NO' || valAct === 'FALSE' || data.activo === false || valEst === 'INACTIVO');
