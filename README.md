@@ -48,7 +48,7 @@ Plataforma progresiva (PWA) de alta disponibilidad para el control de asistencia
 | **Panel Supervisor** | `supervisor.html` | `JS/supervisor_core.js` | Dashboard en vivo, aprobaciones, justificaciones médicas/personales, control de horas extras y exportación XLSX/PDF. |
 | **Terminal Guardia** | `guardia.html` | `JS/guardia_core.js` | Marcación rápida por ID en garita para personal sin smartphone o eventuales. |
 | **Terminal Catering** | `catering.html` | `JS/catering_core.js` | Conteo de raciones solicitadas (normal, dieta, vegetariano), registro de entregas. |
-| **Ajustes Sistema** | `admin_config.html` | `JS/admin_config_core.js` | Parámetros de coordenadas centrales, radio en metros, horarios límites y modo mantenimiento (acceso protegido). |
+| **Ajustes Sistema** | `supervisor.html` (Opciones adicionales → 6) | `JS/supervisor/supervisor_sistema.js` | Coordenadas y radio, horarios que usa la app, WhatsApp de soporte, clave del terminal del guardia y restablecer contraseñas. Solo Administrador Master; `admin_config.html` redirige aquí. |
 | **Rastreo Satelital** | `ubicacion.html` | `JS/ubicacion_core.js` | Mapa satelital en vivo con Leaflet para seguimiento de personal en campo (acceso protegido). |
 | **Simulador / Inspector** | `visor_empleado.html` | Embebido | Herramienta de pruebas para inspeccionar estados de credenciales (acceso administrativo). |
 | **Diagnóstico** | `diagnostico.html` | `JS/diagnostico_core.js` | Validador de conectividad JSONP y Firestore. |
@@ -83,7 +83,6 @@ Asistencia/
 │   ├── supervisor.css         # Estilos del panel de supervisión
 │   ├── guardia.css            # Estilos del terminal de guardia
 │   ├── catering.css           # Estilos del terminal de comedor
-│   ├── admin_config.css       # Estilos de configuración
 │   ├── ubicacion.css          # Estilos del mapa satelital
 │   └── diagnostico.css        # Estilos de la herramienta de pruebas
 ├── JS/                        # Lógica de cliente y motores
