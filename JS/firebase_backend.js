@@ -1501,7 +1501,8 @@ window.FirebaseBackend = {
             }
         }
 
-        await db.collection('registros').doc(idDocumento).set(nuevoRegistro);
+        // (Antes aquí se volvía a escribir el mismo documento sin merge: era una segunda escritura redundante que además
+        // reescribía 'timestamp'; se quitó para que las reglas de Firestore puedan limitar qué campos cambia la propia persona.)
 
         // Un solo camino a Google Sheets: este documento llega a REGISTROS (o VACACIONES) cuando el
         // supervisor archiva desde el panel (archivarRegistros, que evita duplicados). Antes se escribía
@@ -1969,6 +1970,14 @@ window.FirebaseBackend = {
         // Antes también se borraba id_dispositivo, que es el enlace al rol de pagos (no el teléfono): ya no.
         // El teléfono vive en 'dispositivos' y no se toca aquí.
         return { ok: true, mensaje: "Dispositivo desvinculado correctamente" };
+    },
+
+    // El colaborador elige su propio almuerzo: el servidor valida (en la empresa, trabajando, sin vacaciones) y guarda
+    async elegirAlmuerzo(opcion, pos) {
+        const p = pos || {};
+        try {
+            return await this._servidor({ accion: 'elegirAlmuerzo', almuerzo: opcion, lat: p.lat, lng: p.lng, precision: p.precision }, 30000, 1);
+        } catch (e) { return { ok: false, error: e.message || 'No se pudo guardar. Intenta de nuevo.' }; }
     },
 
     async actualizarAlmuerzoSupervisor(params) {

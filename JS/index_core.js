@@ -5234,11 +5234,7 @@ window.registrarAlmuerzoPopup = async function (opcion) {
     if (motivo) { mostrarToast(motivo, 'warning'); const m = document.getElementById('almuerzoModal'); if (m) m.remove(); return; }
     showLoading(true);
     try {
-        const res = await jsonpRequest({
-            accion: 'actualizarAlmuerzoSupervisor',
-            empleadoId: empleado.id,
-            almuerzo: opcion
-        });
+        const res = await window.FirebaseBackend.elegirAlmuerzo(opcion, posicion);
         if (res && res.ok !== false) {
             mostrarToast("Almuerzo registrado correctamente", "success");
             empleado.almuerzo = opcion;
@@ -7751,11 +7747,7 @@ window.registrarAlmuerzoTab = async function (opcion) {
     if (motivo) { mostrarToast(motivo, 'warning'); renderAlmuerzoPage(); return; }
     showLoading(true);
     try {
-        const res = await jsonpRequest({
-            accion: 'actualizarAlmuerzoSupervisor',
-            empleadoId: empleado.id,
-            almuerzo: opcion
-        });
+        const res = await window.FirebaseBackend.elegirAlmuerzo(opcion, posicion);
         if (res && res.ok !== false) {
             mostrarToast("Opción de almuerzo guardada", "success");
             empleado.almuerzo = opcion;

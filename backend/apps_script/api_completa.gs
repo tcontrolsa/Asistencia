@@ -390,6 +390,9 @@ function doPost(e) {
       if (data.accion === 'citasEnviarEnlaceMedico' && typeof citasEnviarEnlaceMedico === 'function') {
         return ContentService.createTextOutput(JSON.stringify(citasEnviarEnlaceMedico(data))).setMimeType(ContentService.MimeType.JSON);
       }
+      if (data.accion === 'elegirAlmuerzo' && typeof elegirAlmuerzo === 'function') {
+        return ContentService.createTextOutput(JSON.stringify(elegirAlmuerzo(data))).setMimeType(ContentService.MimeType.JSON);
+      }
       if (data.accion === 'citasActivarMedico' && typeof citasActivarMedico === 'function') {
         return ContentService.createTextOutput(JSON.stringify(citasActivarMedico(data))).setMimeType(ContentService.MimeType.JSON);
       }
