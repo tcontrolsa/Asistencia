@@ -3,7 +3,9 @@
 // terminal del guardia y restablecimiento de contraseñas. Se guarda en configuracion/sistema (igual que antes) y la
 // clave del guardia en las propiedades de Apps Script (nunca vuelve al navegador).
 // Quedaron fuera los ajustes que la app no aplica: tolerancia de GPS (fija en el código), foto obligatoria, registro
-// manual, marcación automática, hora de fin de jornada y modo mantenimiento.
+// manual, marcación automática, hora de fin de jornada, modo mantenimiento, la entrada límite (nadie la lee) y el
+// mensaje predeterminado de soporte (la app arma el suyo). El inicio de jornada (07:30) y la salida final (16:15) son
+// fijos en todo el sistema (ReglasJornada, panel y servidor): aquí solo se muestran, no se editan.
 (() => {
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -37,20 +39,20 @@
         </div>
         <p style="font-size:11px; color:var(--g500); margin:8px 0 0;">Punto central de la empresa y distancia máxima para marcar «dentro». También la usa la validación del almuerzo.</p>
         <button type="button" class="btn" onclick="window.sysUsarMiUbicacion()" style="margin-top:10px; padding:8px 14px; font-size:12px; font-weight:700; border-radius:8px; border:1px solid #cbd5e1; background:#fff;"><i class="fas fa-location-dot"></i> Usar mi ubicación actual</button>`) +
-      tarjeta('Horarios que usa la app', 'fa-clock', '#2563eb', `
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:12px;">
-          ${campo('sysHoraInicio', 'INICIO DE JORNADA', h.hora_inicio, 'time')}
-          ${campo('sysHoraLimite', 'ENTRADA LÍMITE', h.hora_entrada_limite, 'time')}
-          ${campo('sysHoraSalida', 'SALIDA FINAL', h.hora_salida, 'time')}
+      tarjeta('Horarios', 'fa-clock', '#2563eb', `
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
+          <div><span style="${ESTILO_LABEL}">INICIO DE JORNADA</span><div style="padding:9px 11px; background:#f1f5f9; border-radius:8px; font-size:13px; font-weight:700; color:#475569;">07:30 <span style="font-weight:500; font-size:11px;">(fijo)</span></div></div>
+          <div><span style="${ESTILO_LABEL}">SALIDA FINAL</span><div style="padding:9px 11px; background:#f1f5f9; border-radius:8px; font-size:13px; font-weight:700; color:#475569;">16:15 <span style="font-weight:500; font-size:11px;">(fijo)</span></div></div>
           ${campo('sysHoraAlmuerzo', 'LÍMITE DE ALMUERZO', h.hora_almuerzo, 'time')}
         </div>
+        <p style="font-size:11px; color:var(--g500); margin:8px 0 0;">El inicio y la salida son iguales en todo el sistema (app, panel, rol y servidor) y no se cambian aquí. Con horario especial en la ficha de una persona rige el suyo.</p>
         <label style="display:flex; gap:8px; align-items:center; font-size:12.5px; margin-top:12px;"><input id="sysAlmuerzoActivo" type="checkbox" ${h.almuerzo_activo !== false ? 'checked' : ''}> Activar la hora límite de almuerzo (si está apagada, se elige a cualquier hora)</label>
         <p style="font-size:11px; color:var(--g500); margin:8px 0 0;">La tolerancia de atraso se cambia en «4. Operaciones &amp; Mantenimiento».</p>`) +
       tarjeta('Soporte técnico', 'fa-headset', '#0d9488', `
-        <div style="display:grid; grid-template-columns:1fr 2fr; gap:12px;">
+        <div style="max-width:380px;">
           ${campo('sysWhatsapp', 'WHATSAPP (CON CÓDIGO DE PAÍS, SIN +)', o.whatsapp_number, 'tel', 'placeholder="593..."')}
-          ${campo('sysMensajeSoporte', 'MENSAJE PREDETERMINADO', o.mensaje_soporte, 'text')}
-        </div>`) +
+        </div>
+        <p style="font-size:11px; color:var(--g500); margin:8px 0 0;">Es el número al que abre el botón de soporte del inicio de la app. El mensaje lo arma la app con el nombre, el área y el detalle del caso.</p>`) +
       `<div style="display:flex; justify-content:flex-end; margin-bottom:16px;">
         <button type="button" id="btnGuardarConfigSistema" class="btn btn-primary" onclick="window.sysGuardarConfig()" style="padding:10px 22px; font-size:12.5px; font-weight:700; border-radius:8px;" ${guardando ? 'disabled' : ''}><i class="fas fa-save"></i> ${guardando ? 'Guardando…' : 'Guardar cambios'}</button>
       </div>` +
@@ -102,14 +104,14 @@
     const radio = parseInt($('sysRadio').value, 10);
     if (lat === null || lng === null || lat < -90 || lat > 90 || lng < -180 || lng > 180) return toast('Coordenadas inválidas', 'error');
     if (!Number.isInteger(radio) || radio < 10 || radio > 1000) return toast('El radio debe estar entre 10 y 1000 metros', 'error');
-    const hs = { hora_inicio: $('sysHoraInicio').value, hora_entrada_limite: $('sysHoraLimite').value, hora_salida: $('sysHoraSalida').value, hora_almuerzo: $('sysHoraAlmuerzo').value };
-    if (Object.values(hs).some(v => !/^\d{2}:\d{2}/.test(v || ''))) return toast('Completa todas las horas', 'error');
+    const hs = { hora_almuerzo: $('sysHoraAlmuerzo').value };
+    if (!/^\d{2}:\d{2}/.test(hs.hora_almuerzo || '')) return toast('Completa la hora límite de almuerzo', 'error');
     const wa = $('sysWhatsapp').value.replace(/\D/g, '');
     if (wa && (wa.length < 10 || wa.length > 15)) return toast('El WhatsApp debe tener entre 10 y 15 dígitos, con código de país', 'error');
     const nuevo = JSON.parse(JSON.stringify(cfg));   // se conserva todo lo demás tal cual
     nuevo.ubicacion = { ...(nuevo.ubicacion || {}), lat, lng, radio };
     nuevo.horarios = { ...(nuevo.horarios || {}), ...hs, almuerzo_activo: $('sysAlmuerzoActivo').checked };
-    nuevo.otras = { ...(nuevo.otras || {}), whatsapp_number: wa, mensaje_soporte: $('sysMensajeSoporte').value.trim() };
+    nuevo.otras = { ...(nuevo.otras || {}), whatsapp_number: wa };
     guardando = true; pintar();
     try {
       const r = await FB().guardarConfiguraciones({ configuraciones: JSON.stringify(nuevo) });
