@@ -81,8 +81,16 @@ service cloud.firestore {
     match /registros/{registroId} {
       allow read: if true;
       allow create: if puedeRegistrar(request.resource.data.get('empleadoId', ''));
-      allow update: if puedeRegistrar(resource.data.get('empleadoId', ''))
-                    && request.resource.data.get('empleadoId', '') == resource.data.get('empleadoId', '');
+      // Etapa 2: la propia persona solo puede tocar el estado de emergencia (estado, estado_timestamp) y, al reintentar una
+      // marcación del mismo minuto, la hora del servidor (timestamp == request.time). Hora, tipo, extras, almuerzo, etc. los
+      // cambian solo gestores, guardia, TTHH o el jefe inmediato. Antes la persona podía reescribir su registro entero.
+      allow update: if conSesion()
+                    && request.resource.data.get('empleadoId', '') == resource.data.get('empleadoId', '')
+                    && (esGestor() || rolSesion() == 'guardia'
+                        || (esPropia(resource.data.get('empleadoId', ''))
+                            && camposCambiados().hasOnly(['estado', 'estado_timestamp', 'timestamp'])
+                            && (!('timestamp' in camposCambiados()) || request.resource.data.timestamp == request.time))
+                        || esTthh() || esJefeDe(resource.data.get('empleadoId', '')));
       allow delete: if conSesion() && (esGestor() || esTthh()
                     || (esPropia(resource.data.get('empleadoId', '')) && !tipoOrdinario(resource.data.get('tipo', ''))));
     }
