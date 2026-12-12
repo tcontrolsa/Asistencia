@@ -969,7 +969,7 @@ function abrirWhatsAppSoporte() {
 }
 
 function abrirPanelAdmin() {
-    window.open('admin_config.html', '_blank');
+    window.open('supervisor.html#config-sistema', '_blank');
 }
 
 // ========== GUÍA DEL MODO CAMPO ==========
@@ -8730,7 +8730,7 @@ function renderAdminPage() {
                         </div>
                     </div>
                     <div class="col-6">
-                        <div class="glass-card text-center p-3 h-100" onclick="window.open('admin_config.html', '_blank')" style="cursor: pointer;">
+                        <div class="glass-card text-center p-3 h-100" onclick="window.open('supervisor.html#config-sistema', '_blank')" style="cursor: pointer;">
                             <div class="mb-2"><i class="fas fa-cog text-secondary" style="font-size: 24px;"></i></div>
                             <div class="fw-bold small">Configuración</div>
                         </div>

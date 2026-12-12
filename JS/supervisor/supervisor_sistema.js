@@ -132,6 +132,23 @@
     } catch (e) { toast('Error de comunicación: ' + e.message, 'error'); }
   };
 
+  // Enlace directo (lo usa el botón «Configuración del sistema» de la app y la página antigua admin_config.html):
+  // supervisor.html#config-sistema abre Opciones adicionales → 6. Configuración del sistema.
+  (function enlaceDirecto() {
+    if (location.hash !== '#config-sistema') return;
+    let intentos = 0;
+    const t = setInterval(() => {
+      intentos++;
+      const nav = $('navItemOpciones');
+      if (typeof window.cambiarPanel === 'function' && typeof window.cambiarSeccionOpciones === 'function' && soyMaster() && nav && nav.style.display !== 'none') {
+        clearInterval(t);
+        window.cambiarPanel('opciones');
+        window.cambiarSeccionOpciones('config');
+        try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
+      } else if (intentos > 60) clearInterval(t);   // ~30 s: si no es Master o no hay sesión, no hace nada
+    }, 500);
+  })();
+
   window.sysResetearContrasenas = async function () {
     if (!soyMaster()) return;
     if (!confirm('ADVERTENCIA DE SEGURIDAD\n\n¿Seguro que quieres BORRAR las contraseñas de TODOS los empleados?\n\nCada uno tendrá que crear la suya la próxima vez que entre. Esta acción no se puede deshacer.')) return;
