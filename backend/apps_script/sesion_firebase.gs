@@ -115,6 +115,31 @@ function configurarClaveTerminalGuardia() {
   Logger.log('Clave del terminal del guardia guardada. Bórrala de este archivo.');
 }
 
+/** Desde el panel (solo el administrador principal): define la clave del terminal del guardia. Guarda en la propiedad
+ *  CLAVE_TERMINAL_GUARDIA; nunca devuelve ni registra la clave. Los terminales ya activos siguen funcionando. */
+function cambiarClaveTerminalGuardia(p) {
+  var quien = quienLlama_(p.idToken);
+  if (!quien) return { ok: false, sinSesion: true, error: MSG_SIN_SESION };
+  if (quien.rol !== 'master') return { ok: false, error: 'Solo el administrador principal puede cambiar la clave del terminal.' };
+  var nueva = String(p.clave || '');
+  if (nueva.length < 8) return { ok: false, error: 'La clave debe tener al menos 8 caracteres.' };
+  if (nueva.length > 64) return { ok: false, error: 'La clave es demasiado larga (máximo 64 caracteres).' };
+  if (nueva === 'TCONTROL2026' || (typeof CLAVE_GUARDIA !== 'undefined' && nueva === CLAVE_GUARDIA)) return { ok: false, error: 'Esa es la clave antigua, que es pública. Elige otra.' };
+  var props = PropertiesService.getScriptProperties();
+  props.setProperty('CLAVE_TERMINAL_GUARDIA', nueva);
+  CacheService.getScriptCache().remove('sfb_guardia_int');
+  if (typeof registrarAcceso_ === 'function') registrarAcceso_(quien.uid, 'cambiarClaveTerminalGuardia', 'ok', 'clave del terminal cambiada desde el panel');
+  return { ok: true };
+}
+
+/** Indica si ya hay una clave propia del terminal (sin revelarla). */
+function estadoClaveTerminalGuardia(p) {
+  var quien = quienLlama_(p.idToken);
+  if (!quien) return { ok: false, sinSesion: true, error: MSG_SIN_SESION };
+  if (quien.rol !== 'master') return { ok: false, error: 'Solo el administrador principal puede ver este estado.' };
+  return { ok: true, clavePropia: !!PropertiesService.getScriptProperties().getProperty('CLAVE_TERMINAL_GUARDIA') };
+}
+
 function resumenSesionesFirebase() {
   var hoja = SpreadsheetApp.getActive().getSheetByName('ACCESOS');
   if (!hoja || hoja.getLastRow() < 2) { Logger.log('Todavía no hay sesiones registradas.'); return; }

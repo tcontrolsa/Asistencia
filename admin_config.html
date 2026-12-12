@@ -256,6 +256,17 @@
                             <i class="fas fa-cloud-upload-alt"></i> Iniciar Migración a Firebase
                         </button>
                         <hr>
+                        <div class="mb-3" id="bloqueClaveGuardia">
+                            <label class="form-label fw-bold"><i class="fas fa-shield-halved"></i> Contraseña del terminal del guardia</label>
+                            <div class="help-text mb-2" id="estadoClaveGuardia">Comprobando…</div>
+                            <input type="password" class="form-control mb-2" id="claveGuardiaNueva" placeholder="Clave nueva (mínimo 8 caracteres)" autocomplete="new-password" minlength="8" maxlength="64">
+                            <input type="password" class="form-control mb-2" id="claveGuardiaRepetir" placeholder="Repite la clave nueva" autocomplete="new-password" maxlength="64">
+                            <button class="btn btn-outline-danger w-100 fw-bold justify-content-center" onclick="cambiarClaveGuardia()">
+                                <i class="fas fa-key"></i> Cambiar contraseña del guardia
+                            </button>
+                            <div class="help-text mt-2">Solo el administrador principal. Los terminales ya activos siguen funcionando; la clave nueva se pide al volver a activar un terminal. La clave no se muestra ni se guarda en el código.</div>
+                        </div>
+                        <hr>
                         <button class="btn btn-danger w-100 fw-bold justify-content-center shadow-sm" onclick="ejecutarReseteoPinesAdmin()">
                             <i class="fas fa-key"></i> Restablecer Contraseñas de Todos
                         </button>
@@ -293,7 +304,7 @@
     </div>
 
     <script src="./JS/tcontrol_core.js?v=20261201_h1"></script>
-    <script src="./JS/admin_config_core.js?v=20261109_03"></script>
+    <script src="./JS/admin_config_core.js?v=20261212_cg"></script>
 
 </body>
 

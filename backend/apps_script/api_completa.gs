@@ -387,6 +387,12 @@ function doPost(e) {
       if (data.accion === 'citasEnlaceMedico' && typeof citasEnlaceMedico === 'function') {
         return ContentService.createTextOutput(JSON.stringify(citasEnlaceMedico(data))).setMimeType(ContentService.MimeType.JSON);
       }
+      if (data.accion === 'cambiarClaveTerminalGuardia' && typeof cambiarClaveTerminalGuardia === 'function') {
+        return ContentService.createTextOutput(JSON.stringify(cambiarClaveTerminalGuardia(data))).setMimeType(ContentService.MimeType.JSON);
+      }
+      if (data.accion === 'estadoClaveTerminalGuardia' && typeof estadoClaveTerminalGuardia === 'function') {
+        return ContentService.createTextOutput(JSON.stringify(estadoClaveTerminalGuardia(data))).setMimeType(ContentService.MimeType.JSON);
+      }
       if (data.accion === 'citasEnviarEnlaceMedico' && typeof citasEnviarEnlaceMedico === 'function') {
         return ContentService.createTextOutput(JSON.stringify(citasEnviarEnlaceMedico(data))).setMimeType(ContentService.MimeType.JSON);
       }

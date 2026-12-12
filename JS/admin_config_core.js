@@ -447,6 +447,32 @@
             }
         };
 
+        // ========== CONTRASEÑA DEL TERMINAL DEL GUARDIA (solo master; la clave nunca vuelve al navegador) ==========
+        async function estadoClaveGuardia() {
+            const el = document.getElementById('estadoClaveGuardia');
+            if (!el) return;
+            try {
+                const r = await window.FirebaseBackend._servidor({ accion: 'estadoClaveTerminalGuardia' }, 30000, 1);
+                if (r && r.ok) el.textContent = r.clavePropia ? 'Hay una clave propia definida. La clave antigua pública ya no sirve.' : 'Todavía se acepta la clave antigua, que es pública. Define una nueva.';
+                else el.textContent = (r && r.error) || 'No se pudo comprobar el estado.';
+            } catch (e) { el.textContent = 'No se pudo comprobar el estado.'; }
+        }
+        window.cambiarClaveGuardia = async function() {
+            const a = document.getElementById('claveGuardiaNueva'), b = document.getElementById('claveGuardiaRepetir');
+            const clave = a.value, rep = b.value;
+            if (clave.length < 8) { alert('La clave debe tener al menos 8 caracteres.'); return; }
+            if (clave !== rep) { alert('Las dos claves no coinciden.'); return; }
+            if (!confirm('¿Cambiar la contraseña del terminal del guardia?\n\nLos terminales ya activos siguen funcionando. Quien vuelva a activar un terminal necesitará la clave nueva.')) return;
+            showLoading(true);
+            try {
+                const r = await window.FirebaseBackend._servidor({ accion: 'cambiarClaveTerminalGuardia', clave: clave }, 30000, 1);
+                showLoading(false);
+                if (r && r.ok) { a.value = ''; b.value = ''; alert('✅ Contraseña del terminal cambiada. Entrégala al guardia por un medio seguro.'); estadoClaveGuardia(); }
+                else alert('❌ ' + ((r && r.error) || 'No se pudo cambiar la clave.'));
+            } catch (e) { showLoading(false); alert('❌ Error de comunicación: ' + e.message); }
+        };
+        window.addEventListener('load', function() { setTimeout(estadoClaveGuardia, 1500); });
+
         // ========== CONTROL DE ACCESO ==========
         function verificarAccesoAdmin() {
             const sessionStr = localStorage.getItem('SUPERVISOR_SESSION');
