@@ -35,18 +35,39 @@ function almConsulta_(coleccion, filtros) {
   return salida;
 }
 
-function almUbicacionEmpresa_() {
-  var base = { lat: -0.128877, lng: -78.478967, radio: 250 };   // mismos valores por defecto que la app
+// Configuración del sistema (configuracion/sistema): la misma que lee la app. {} si no se puede leer.
+function almConfigSistema_() {
   try {
     var res = fetchFirestore_(notifBaseFirestore_() + '/configuracion/sistema');
-    if (res.getResponseCode() !== 200) return base;
+    if (res.getResponseCode() !== 200) return {};
     var c = camposFirestore_(JSON.parse(res.getContentText()).fields || {});
     var cfg = {};
     if (c.valor && typeof c.valor === 'string') { try { cfg = JSON.parse(c.valor); } catch (e) { cfg = {}; } }
     if (!Object.keys(cfg).length) cfg = c;
-    var u = cfg.ubicacion || {};
-    return { lat: Number(u.lat) || base.lat, lng: Number(u.lng) || base.lng, radio: Number(u.radio) || base.radio };
-  } catch (e) { return base; }
+    return cfg;
+  } catch (e) { return {}; }
+}
+
+function almUbicacionEmpresa_(cfg) {
+  var base = { lat: -0.128877, lng: -78.478967, radio: 250 };   // mismos valores por defecto que la app
+  var u = ((cfg || almConfigSistema_()).ubicacion) || {};
+  return { lat: Number(u.lat) || base.lat, lng: Number(u.lng) || base.lng, radio: Number(u.radio) || base.radio };
+}
+
+// Ventanas de elección, iguales a las de la app: hasta la hora límite de la configuración (09:30 por defecto) y
+// de 12:25 a 14:00 (popup de la tarde, fijo en la app). Con el interruptor «hora límite de almuerzo» apagado no hay límite.
+// Devuelve '' si puede elegir ahora o el texto de por qué no.
+function almMotivoHorario_(cfg, ahoraHHmm) {
+  var h = (cfg && cfg.horarios) || {};
+  if (h.almuerzo_activo === false) return '';
+  var aMin = function (s) { var m = /^(\d{1,2}):(\d{2})/.exec(String(s || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  var limite = aMin(h.hora_almuerzo); if (limite === null) limite = 9 * 60 + 30;
+  var ahora = aMin(ahoraHHmm);
+  if (ahora === null) return '';
+  if (ahora <= limite || (ahora >= 745 && ahora <= 840)) return '';
+  var lim = ('0' + Math.floor(limite / 60)).slice(-2) + ':' + ('0' + (limite % 60)).slice(-2);
+  if (ahora > limite && ahora < 745) return 'La modificación de almuerzo finalizó a las ' + lim + '. Se habilitará el registro de 12:25 a 14:00.';
+  return 'El registro de almuerzo ya no está disponible.';
 }
 
 function almDistanciaM_(lat1, lon1, lat2, lon2) {
@@ -109,6 +130,8 @@ function elegirAlmuerzo(p) {
   try { motivo = almMotivoNoPuede_(id, emp, regs, hoy, p); }
   catch (e) { return { ok: false, error: 'No se pudo validar tu almuerzo. Intenta de nuevo.' }; }
   if (motivo) return { ok: false, bloqueado: true, error: motivo };
+  var motivoHora = almMotivoHorario_(almConfigSistema_(), Utilities.formatDate(new Date(), 'America/Guayaquil', 'HH:mm'));
+  if (motivoHora) return { ok: false, bloqueado: true, error: motivoHora };
 
   var entradas = regs.filter(function (r) { return ALM_TIPOS_ENTRADA.indexOf(String(r.f.tipo || '').toUpperCase()) !== -1; })
     .sort(function (a, b) { return String((a.crudo.timestamp || {}).timestampValue || '').localeCompare(String((b.crudo.timestamp || {}).timestampValue || '')); });
