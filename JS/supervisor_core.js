@@ -10691,6 +10691,9 @@ window.cambiarSeccionOpciones = function (seccion) {
   const secRoles = $('secOpcRoles');
   const secSistema = $('secOpcSistema');
   const secAccesos = $('secOpcAccesos');
+  const secConfig = $('secOpcConfig');
+  if (secConfig) secConfig.style.display = seccion === 'config' ? 'block' : 'none';
+  if (seccion === 'config' && typeof window.cargarConfigSistema === 'function') window.cargarConfigSistema();
   if (secAccesos) secAccesos.style.display = seccion === 'accesos' ? 'block' : 'none';
   if (seccion === 'accesos' && typeof window.cargarAccesosPestanas === 'function') window.cargarAccesosPestanas();
 

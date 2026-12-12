@@ -2480,6 +2480,9 @@
           <button onclick="cambiarSeccionOpciones('accesos')" id="btnSecAccesos" class="btn-sec-opc">
             <i class="fas fa-user-lock"></i> 5. Acceso a pestañas
           </button>
+          <button onclick="cambiarSeccionOpciones('config')" id="btnSecConfig" class="btn-sec-opc">
+            <i class="fas fa-sliders-h"></i> 6. Configuración del sistema
+          </button>
         </div>
 
         <!-- ============================================================ -->
@@ -2900,6 +2903,15 @@
               <strong>Zona de Operaciones de Alto Impacto:</strong> Todas las modificaciones realizadas en este panel quedan registradas con la firma del usuario <strong>1058 (Admin Master)</strong>.
             </div>
           </div>
+        </div>
+
+        <!-- 6. CONFIGURACIÓN DEL SISTEMA (JS/supervisor/supervisor_sistema.js; reemplaza a admin_config.html) -->
+        <div id="secOpcConfig" class="opc-section-card" style="display:none;">
+          <div style="margin-bottom:18px;">
+            <h3 style="font-size:16px; font-weight:800; color:var(--g800); margin:0 0 2px 0;"><i class="fas fa-sliders-h" style="color:var(--red); margin-right:6px;"></i> Configuración del sistema</h3>
+            <p style="font-size:12px; color:var(--g500); margin:0;">Ubicación, horarios que usa la app, soporte y claves. Solo el Administrador Master.</p>
+          </div>
+          <div id="cajaConfigSistema"></div>
         </div>
 
         <!-- 5. ACCESO A PESTAÑAS POR TIPO DE USUARIO (JS/supervisor/supervisor_accesos.js) -->
@@ -5413,7 +5425,7 @@
   <script src="./JS/openwa_service.js?v=20261203_s1"></script>
   <script src="./JS/tcontrol_core.js?v=20261201_h1"></script>
   <script src="./JS/reglas_jornada.js?v=20261208_tol2"></script>
-  <script src="./JS/supervisor_core.js?v=20261210_cit"></script>
+  <script src="./JS/supervisor_core.js?v=20261212_sis"></script>
   <script src="./JS/supervisor/supervisor_extras.js?v=20261126_hor1"></script>
   <script src="./JS/supervisor/supervisor_cultura.js?v=20261202_c2"></script>
   <script src="./JS/supervisor/supervisor_whatsapp.js?v=20261202_c2"></script>
@@ -5435,6 +5447,7 @@
   <script src="./JS/supervisor/supervisor_horarios.js?v=20261126_hor1"></script>
   <script src="./JS/citas.js?v=20261211_cit2"></script>
   <script src="./JS/supervisor/supervisor_tolerancia.js?v=20261208_tol"></script>
+  <script src="./JS/supervisor/supervisor_sistema.js?v=20261212_sis"></script>
   <script src="./JS/supervisor/supervisor_auditoria.js?v=20261202_aud"></script>
   <script src="./JS/supervisor/supervisor_frecuentes.js?v=20261202_c2"></script>
   <script src="./JS/supervisor/supervisor_reportes_custom.js?v=20261208_tol"></script>
