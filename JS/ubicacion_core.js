@@ -2,9 +2,10 @@
 // CORE CONFIG
 // ============================================
 const API_URL  = 'https://script.google.com/macros/s/AKfycbxgmtQXWi-qDYyjT8kG6jsIEWZPbXXcHtLMaYqTlx2Allv7qkb9oe6ZGYt6lP6lCPZb/exec';
-const LAT_EMP  = -0.1288771313385675;
-const LNG_EMP  = -78.47896772889067;
-const RADIO_M  = 250;
+// Respaldo si no se puede leer la configuración: se reemplazan por los de configuracion/sistema (sección 6 del panel).
+let LAT_EMP  = -0.1288771313385675;
+let LNG_EMP  = -78.47896772889067;
+let RADIO_M  = 250;
 const AUTO_SEC = 60;
 
 // Utilidad de fecha que usa padding para evitar errores de timezone si se usa YYYY-MM-DD
@@ -489,6 +490,19 @@ function verificarAccesoUbicacion() {
 if (typeof verificarAccesoUbicacion === 'function' && !verificarAccesoUbicacion()) {
   // Acceso denegado
 } else {
-  initMap();
-  cargar(false);
+  // Primero el punto y el radio de la configuración (máx. 6 s de espera); si falla, se usan los de respaldo.
+  (async () => {
+    try {
+      if (window.FirebaseBackend && typeof window.FirebaseBackend.obtenerConfiguraciones === 'function') {
+        const cfg = await Promise.race([window.FirebaseBackend.obtenerConfiguraciones(), new Promise((_, no) => setTimeout(() => no(new Error('tiempo')), 6000))]);
+        const u = cfg && cfg.ubicacion;
+        if (u && isFinite(parseFloat(u.lat)) && isFinite(parseFloat(u.lng))) {
+          LAT_EMP = parseFloat(u.lat); LNG_EMP = parseFloat(u.lng);
+          if (Number(u.radio) > 0) RADIO_M = Number(u.radio);
+        }
+      }
+    } catch (e) { console.warn('Ubicación de la empresa: se usan los valores de respaldo.', e && e.message); }
+    initMap();
+    cargar(false);
+  })();
 }

@@ -8,9 +8,6 @@ const HORA_SALIDA_REF = 975;  // 16:15
 // e: ficha o ID; fecha AAAA-MM-DD. Sin excepción devuelven el horario general (07:30 / 16:15).
 function refEntradaDe(e, fecha) { return (window.ReglasJornada && window.ReglasJornada.horarioDe) ? window.ReglasJornada.horarioDe(e, fecha).entrada : HORA_ENTRADA_REF; }
 function refSalidaDe(e, fecha) { return (window.ReglasJornada && window.ReglasJornada.horarioDe) ? window.ReglasJornada.horarioDe(e, fecha).salida : HORA_SALIDA_REF; }
-const LAT_EMPRESA = -0.1288771313385675;
-const LNG_EMPRESA = -78.47896772889067;
-const RADIO_METROS = 250;
 
 let empCache = [];
 
@@ -1236,11 +1233,6 @@ function calcularExtrasDia(e, fecha, registrosDia) {
 window.calcularExtrasDia = calcularExtrasDia;
 window.esColaboradorPasante = esEmpleadoPasante;
 
-function esEnCampo(lat, lng) {
-  if (!lat || !lng) return false;
-  let distancia = calcularDistancia(LAT_EMPRESA, LNG_EMPRESA, parseFloat(lat), parseFloat(lng));
-  return distancia > RADIO_METROS;
-}
 
 function fixFotoUrl(url, size = 200) {
   if (!url) return null;
