@@ -59,6 +59,7 @@ var CO_MODELO_MOV = 'x_os_movilizacion';
 var CO_MODELO_REQ = 'x_os_mov_requerimiento';
 var CO_MODELO_OS = 'x_orden_servicio';
 var CO_CERRADOS_ODOO = ['cerrada', 'cancelada'];
+var CO_ESPERA_AVISO_MIN = 45;         // una asignación nueva debe verse igual en dos pasadas (≈1 h) antes de dar el permiso y avisar: Odoo se corrige a menudo
 var CO_DIAS_ANTES_PERMISO = 1;        // el permiso de campo empieza 1 día antes del proyecto (viaje de la víspera)
 
 // ================================================================ Odoo (JSON-RPC, solo lectura)
@@ -555,7 +556,7 @@ function esExternoCampo_(e) { return String(e.tipo_personal || '').toUpperCase()
 function etiquetaProyectoCampo_(p) { return String(p.os || '') || String(p.nombre || '').split(' · ')[0] || String(p.id); }
 
 // Función pura: qué permiso le toca a cada persona. proyectos = documentos de campo_proyectos; emps = fichas con sus campos campo_*
-function planificarPermisosCampo_(proyectos, emps, hoy) {
+function planificarPermisosCampo_(proyectos, emps, hoy, ahoraMs) {
   var ayer = sumarDiasCampo_(hoy, -1), tramos = {};
   proyectos.forEach(function (p) {
     if (String(p.estado || 'ACTIVO').toUpperCase() === 'CERRADO' || !p.desde || !p.hasta || String(p.hasta) < hoy) return;
@@ -573,7 +574,8 @@ function planificarPermisosCampo_(proyectos, emps, hoy) {
     var vigente = (e.campo_autorizado === true || String(e.campo_autorizado || '').toUpperCase() === 'SI') && String(e.campo_hasta || '') >= hoy;
     var t = activo ? (tramos[id] || []).slice().sort(function (a, b) { return a.ini < b.ini ? -1 : a.ini > b.ini ? 1 : 0; }) : [];
     if (!t.length) {
-      if (propio && vigente) plan.push({ id: id, accion: 'revocar', hasta: ayer < String(e.campo_hasta) ? ayer : String(e.campo_hasta) });
+      if (propio && vigente) plan.push({ id: id, accion: 'revocar', hasta: ayer < String(e.campo_hasta) ? ayer : String(e.campo_hasta), limpiarVisto: !!e.campo_visto });
+      else if (e.campo_visto) plan.push({ id: id, accion: 'limpiar' });
       return;
     }
     // se une lo que se solapa o se toca (sin días entre medio) y se elige el tramo de hoy o, si no hay, el próximo
@@ -594,11 +596,32 @@ function planificarPermisosCampo_(proyectos, emps, hoy) {
     var motivo = ('Proyecto de campo: ' + unicosCampo_(g.ps.map(etiquetaProyectoCampo_)).join(', ')).slice(0, 120);
     var avisados = String(e.campo_avisados || '').split(',').filter(String);
     var nuevos = g.ps.filter(function (p) { return avisados.indexOf(String(p.id)) < 0; });
+    // Espera: lo recién asignado se anota con su hora y solo cuenta cuando sigue igual pasados CO_ESPERA_AVISO_MIN minutos
+    if (ahoraMs != null && nuevos.length) {
+      var vistos = vistosCampo_(e.campo_visto), esperando = false, cadena = [];
+      nuevos.forEach(function (p) {
+        var pid = String(p.id), antes = vistos[pid];
+        cadena.push(pid + '@' + (antes || new Date(ahoraMs).toISOString()));
+        if (!antes || ahoraMs - Date.parse(antes) < CO_ESPERA_AVISO_MIN * 60000) esperando = true;
+      });
+      if (esperando) {
+        var texto = cadena.sort().join(',');
+        if (texto !== String(e.campo_visto || '')) plan.push({ id: id, accion: 'esperar', visto: texto, proyectos: nuevos.map(function (p) { return etiquetaProyectoCampo_(p); }) });
+        return;
+      }
+    }
     var igual = propio && vigente && String(e.campo_desde) === desde && String(e.campo_hasta) === hasta && String(e.campo_motivo || '') === motivo;
     if (igual && !nuevos.length) return;
-    plan.push({ id: id, accion: 'dar', desde: desde, hasta: hasta, motivo: motivo, proyectos: ids, nuevos: nuevos, avisados: avisados, cambia: !igual });
+    plan.push({ id: id, accion: 'dar', desde: desde, hasta: hasta, motivo: motivo, proyectos: ids, nuevos: nuevos, avisados: avisados, cambia: !igual, limpiarVisto: !!e.campo_visto });
   });
   return plan;
+}
+
+// campo_visto = «proyecto@fecha-hora,proyecto@fecha-hora»: cuándo se vio por primera vez a la persona en un proyecto aún sin avisar
+function vistosCampo_(texto) {
+  var m = {};
+  String(texto || '').split(',').forEach(function (x) { var i = x.indexOf('@'); if (i > 0) m[x.slice(0, i)] = x.slice(i + 1); });
+  return m;
 }
 
 function escribirEmpleadoCampo_(id, campos) {
@@ -634,13 +657,23 @@ function avisarPermisoCampo_(item, proyectos, emp) {
 function sincronizarPermisosCampo_(aplicar, hoy) {
   var emps = listarEmpleadosFirestore_(), proyectos = listarProyectosCampo_();
   var porId = {}; emps.forEach(function (e) { porId[String(e.id)] = e; });
-  var plan = planificarPermisosCampo_(proyectos, emps, hoy), res = { dados: 0, revocados: 0, errores: [] };
+  var plan = planificarPermisosCampo_(proyectos, emps, hoy, Date.now()), res = { dados: 0, revocados: 0, esperando: 0, errores: [] };
   plan.forEach(function (it) {
     var e = porId[it.id], ahora = new Date().toISOString();
     try {
+      if (it.accion === 'limpiar') {
+        if (aplicar) escribirEmpleadoCampo_(it.id, { campo_visto: '' });
+        return;
+      }
+      if (it.accion === 'esperar') {
+        Logger.log('  permiso de campo: ESPERAR ' + it.id + ' · ' + it.proyectos.join(', ') + ' (se confirma si sigue igual en la próxima pasada)');
+        if (aplicar && !escribirEmpleadoCampo_(it.id, { campo_visto: it.visto })) { res.errores.push('Espera de ' + it.id + ' no anotada'); return; }
+        res.esperando++;
+        return;
+      }
       if (it.accion === 'revocar') {
         Logger.log('  permiso de campo: TERMINAR ' + it.id + ' (ya no está en ningún proyecto vigente)');
-        if (aplicar && !escribirEmpleadoCampo_(it.id, { campo_autorizado: false, campo_hasta: it.hasta })) { res.errores.push('Permiso de ' + it.id + ' no actualizado'); return; }
+        if (aplicar && !escribirEmpleadoCampo_(it.id, Object.assign({ campo_autorizado: false, campo_hasta: it.hasta }, it.limpiarVisto ? { campo_visto: '' } : {}))) { res.errores.push('Permiso de ' + it.id + ' no actualizado'); return; }
         res.revocados++;
         return;
       }
@@ -654,10 +687,11 @@ function sincronizarPermisosCampo_(aplicar, hoy) {
               proyectos: it.proyectos, resuelta_por: 'Proyecto de campo (Odoo)', resuelta_en: ahora, aviso_colaborador: it.nuevos.length ? 'Aviso por proyecto: enviando' : 'Aviso por proyecto: ya avisado', aviso_en: ahora } };
           if (!escribirEmpleadoCampo_(it.id, principal)) { res.errores.push('Permiso de ' + it.id + ' no escrito'); return; }
         }
+        if (it.limpiarVisto && !it.nuevos.length) escribirEmpleadoCampo_(it.id, { campo_visto: '' });
         if (it.nuevos.length) {
           var av = avisarPermisoCampo_(it, proyectos, e);
           if (av.definitivo) it.nuevos.forEach(function (n) { avisados.push(String(n.id)); });
-          var marca = { campo_origen: 'proyecto', campo_avisados: unicosCampo_(avisados).sort().join(','), 'campo_solicitud.aviso_colaborador': 'Aviso por proyecto: ' + av.detalle, 'campo_solicitud.aviso_en': new Date().toISOString() };
+          var marca = { campo_origen: 'proyecto', campo_visto: '', campo_avisados: unicosCampo_(avisados).sort().join(','), 'campo_solicitud.aviso_colaborador': 'Aviso por proyecto: ' + av.detalle, 'campo_solicitud.aviso_en': new Date().toISOString() };
           if (!escribirEmpleadoCampo_(it.id, marca)) res.errores.push('Aviso de ' + it.id + ' sin registrar (se podría repetir el WhatsApp)');
         }
       }
