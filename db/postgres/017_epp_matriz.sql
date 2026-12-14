@@ -1,6 +1,13 @@
 -- Generado por db/etl/generar_matriz_epp.py desde nuevo/EPP_2026.xlsx. Re-ejecutable: actualiza la matriz, no toca stock ni solicitudes.
 -- Requiere 016_epp.sql.
 -- Actualiza la versión provisional (catálogo por meses y perfiles por cargo) si todavía existe. Se detiene si ya hay movimientos reales.
+DO $g$ BEGIN
+  IF to_regclass('historico.epp_config_log') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM historico.epp_config_log) THEN
+      RAISE EXCEPTION 'La matriz ya se edita desde la app (historico.epp_config_log): recargarla desde el Excel borraría esos cambios';
+    END IF;
+  END IF;
+END $g$;
 DO $mig$ BEGIN
   IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'historico' AND table_name = 'epp_catalogo' AND column_name = 'vida_meses') THEN
     IF EXISTS (SELECT 1 FROM historico.epp_solicitudes) OR EXISTS (SELECT 1 FROM historico.epp_movimientos) THEN

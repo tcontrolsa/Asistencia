@@ -9000,7 +9000,10 @@ function actualizarInterfazSegunCargo() {
     const navItemEpp = document.getElementById('navItemEpp');
     if (navItemEpp) {
         const despachaEpp = cargoNormalizado.includes('bodega') || empleado.id === ADMIN_ID;
-        navItemEpp.style.display = despachaEpp ? 'flex' : 'none';
+        const configuraEpp = cargoNormalizado.includes('ssoma');   // SSOMA entra a configurar qué recibe cada quien
+        navItemEpp.style.display = despachaEpp || configuraEpp ? 'flex' : 'none';
+        const rotuloEpp = navItemEpp.querySelector('span');
+        if (rotuloEpp) rotuloEpp.textContent = despachaEpp ? 'Despacho EPP' : 'Config. EPP';
     }
 
     // Lógica para la pestaña de Estado de Emergencias / Simulacros (OCULTADO SIEMPRE)

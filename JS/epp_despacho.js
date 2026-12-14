@@ -191,10 +191,13 @@
     </div>`;
 
   async function pintar() {
-    if (!D.esBodega(D.colaborador(st.usuario))) {
+    const bodega = D.esBodega(D.colaborador(st.usuario));
+    const configura = !!(window.EppConfig && D.puedeConfigurar && D.puedeConfigurar());
+    if (!bodega && !configura) {
       app.innerHTML = `${barraDemo()}<div class="epp-vacio"><i class="fas fa-lock"></i><b>Solo para el personal de bodega</b><span>Tu puesto no tiene acceso al despacho de EPP.</span>${D.demo ? '' : '<button class="epp-btn" data-a="salir">Salir</button>'}</div>`;
       return;
     }
+    if (!bodega) st.vista = 'configurar';
     const activo = document.activeElement?.id;
     const pos = document.activeElement?.selectionStart;
     const mio = ++pintando;
@@ -206,23 +209,23 @@
     const vencidas = db.solicitudes.filter(s => s.estado === 'ENTREGADA' && D.firmaPendiente(s).vencida).length;
     const kpi = (n, t, v, f, alerta) => `<button class="epp-kpi${alerta && n ? ' alerta' : ''}" data-a="vista" data-v="${v}" ${f ? `data-f="${f}"` : ''}><b>${n}</b><span>${t}</span></button>`;
     const tab = (v, ico, t) => `<button class="${st.vista === v ? 'activo' : ''}" data-a="vista" data-v="${v}" ${st.vista === v ? 'aria-current="page"' : ''}><i class="fas ${ico}"></i><span>${t}</span></button>`;
-    const cuerpo = st.vista === 'solicitudes' ? vistaSolicitudes(db, cuenta) : st.vista === 'inventario' ? vistaInventario(db) : st.vista === 'horario' ? vistaHorario() : vistaEntregas(db);
+    const cuerpo = st.vista === 'configurar' ? window.EppConfig.html() : st.vista === 'solicitudes' ? vistaSolicitudes(db, cuenta) : st.vista === 'inventario' ? vistaInventario(db) : st.vista === 'horario' ? vistaHorario() : vistaEntregas(db);
     const claveVista = st.vista + '|' + st.filtro;
     app.innerHTML = `
       ${barraDemo()}
       <header class="epp-top">
-        <div class="epp-marca"><span class="epp-ico"><i class="fas fa-hard-hat"></i></span><div><b>Despacho de EPP</b><small>${esc(quien())}</small></div><a class="epp-guia" href="guias/epp/guia-epp.html#bodega" target="_blank" rel="noopener" aria-label="Guía de uso" title="Guía de uso"><i class="fas fa-circle-question"></i></a>${D.demo ? '' : '<button class="epp-salir" data-a="salir" aria-label="Salir"><i class="fas fa-right-from-bracket"></i></button>'}</div>
-        <div class="epp-kpis">
+        <div class="epp-marca"><span class="epp-ico"><i class="fas fa-hard-hat"></i></span><div><b>${bodega ? 'Despacho de EPP' : 'Configuración de EPP'}</b><small>${esc(quien())}</small></div><a class="epp-guia" href="guias/epp/guia-epp.html#bodega" target="_blank" rel="noopener" aria-label="Guía de uso" title="Guía de uso"><i class="fas fa-circle-question"></i></a>${D.demo ? '' : '<button class="epp-salir" data-a="salir" aria-label="Salir"><i class="fas fa-right-from-bracket"></i></button>'}</div>
+        ${!bodega ? '' : `<div class="epp-kpis">
           ${kpi(cuenta.PENDIENTE || 0, 'Pendientes', 'solicitudes', 'PENDIENTE', true)}
           ${kpi(cuenta.PREPARADA || 0, 'Por retirar', 'solicitudes', 'PREPARADA')}
           ${kpi(cuenta.ENTREGADA || 0, vencidas ? `Sin firma (${vencidas} fuera de plazo)` : 'Sin firma', 'solicitudes', 'ENTREGADA', vencidas > 0)}
           ${kpi(bajos, 'Stock bajo', 'inventario', '', true)}
-        </div>
+        </div>`}
       </header>
-      <nav class="epp-tabs" aria-label="Secciones">${tab('solicitudes', 'fa-clipboard-list', 'Solicitudes')}${tab('inventario', 'fa-boxes-stacked', 'Inventario')}${tab('entregas', 'fa-clipboard-check', 'Entregas')}${tab('horario', 'fa-clock', 'Horario')}</nav>
+      <nav class="epp-tabs" aria-label="Secciones">${bodega ? `${tab('solicitudes', 'fa-clipboard-list', 'Solicitudes')}${tab('inventario', 'fa-boxes-stacked', 'Inventario')}${tab('entregas', 'fa-clipboard-check', 'Entregas')}${tab('horario', 'fa-clock', 'Horario')}` : ''}${configura ? tab('configurar', 'fa-sliders', 'Configurar') : ''}</nav>
       <main class="epp-main ancho">${cuerpo}</main>`;
     if (claveVista !== st.clave) {
-      const orden = ['solicitudes', 'inventario', 'entregas', 'horario'], a = orden.indexOf(st.vistaAnt), b = orden.indexOf(st.vista);
+      const orden = ['solicitudes', 'inventario', 'entregas', 'horario', 'configurar'], a = orden.indexOf(st.vistaAnt), b = orden.indexOf(st.vista);
       st.clave = claveVista; st.vistaAnt = st.vista;
       app.querySelector('.epp-main')?.classList.add(a !== -1 && b !== -1 && a !== b ? (b > a ? 'epp-cambio-d' : 'epp-cambio-i') : 'epp-cambio');
     }
@@ -427,6 +430,7 @@
   app.classList.add('epp-raiz');
   if (opts.integrado) app.classList.add('epp-integrado');
   D.integrado = !!opts.integrado;
+  if (window.EppConfig) window.EppConfig.usar({ dialogo, intentar, repintar: () => pintar() });
   D.alVencer = () => montar(cont, opts);
   app.innerHTML = D.ESQUELETO || '';
   app.addEventListener('click', ev => {
@@ -448,6 +452,7 @@
     if (a === 'firmarAqui') firmarAqui(id);
     if (a === 'verFirma') verFirma(id);
     if (a === 'salir') D.salir();
+    if (a.startsWith('cfg')) window.EppConfig.clic(a, b.dataset);
     if (a === 'recordar') intentar(() => D.recordar(id), 'Recordatorio anotado');
     if (a === 'rechazar') rechazar(id);
     if (a === 'ingreso') ingreso(c);
@@ -463,6 +468,7 @@
   });
   app.addEventListener('change', ev => {
     const t = ev.target;
+    if (t.dataset.cfg) window.EppConfig.cambio(t);
     if (t.id === 'eppBajo') st.soloBajo = t.checked;
     if (t.id === 'eppSinFirma') st.soloSinFirma = t.checked;
     if (t.id === 'eppQuien') { st.usuario = t.value; try { localStorage.setItem(KEY_ID, t.value); } catch (e) { } }
@@ -471,7 +477,7 @@
   });
   D.iniciar(app, 'despacho').then(yo => {
     if (yo) st.usuario = yo.id;
-    D.alCambiar(() => { if (st.vista !== 'horario') pintar(); }, app);
+    D.alCambiar(() => { if (st.vista !== 'horario' && st.vista !== 'configurar') pintar(); }, app);
     pintar();
   }).catch(e => console.warn('EPP:', e));
   }

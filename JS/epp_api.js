@@ -11,7 +11,7 @@
 
   const KEY_SESION = 'tcontrol_sesion_eval';
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const st = { ses: null, modo: 'colaborador', yo: null, bodega: false, mi: [], catalogo: [], solicitudes: [], stock: {}, horario: null,
+  const st = { ses: null, modo: 'colaborador', yo: null, bodega: false, configura: false, mi: [], catalogo: [], solicitudes: [], stock: {}, horario: null,
     // Modo Odoo: las existencias y las salidas las lleva Odoo (Apps Script epp_odoo.gs)
     odoo: false, productos: [], stockOdooEn: 0, errorOdoo: '', enOdoo: [], enOdooEn: 0 };
 
@@ -111,7 +111,7 @@
 
   async function recargar() {
     const i = await rpc({ accion: 'inicio' });
-    Object.assign(st, { yo: i.yo, bodega: i.bodega, mi: i.mi || [], catalogo: i.catalogo, solicitudes: i.solicitudes, horario: i.horario || null,
+    Object.assign(st, { yo: i.yo, bodega: i.bodega, configura: !!i.configura, mi: i.mi || [], catalogo: i.catalogo, solicitudes: i.solicitudes, horario: i.horario || null,
       odoo: !!i.odoo, productos: i.productos || [] });
     if (st.modo === 'despacho' && st.bodega) {
       const d = await rpc({ accion: 'despacho' });
@@ -180,6 +180,10 @@
     get CATALOGO() { return st.catalogo; },
     eppDe: id => st.catalogo.find(e => e.id === id) || { nombre: id, icono: 'fa-box', tallas: [], maxCant: 5 },
     esBodega: () => st.bodega,
+    // Qué recibe cada quien (SSOMA y administradores)
+    puedeConfigurar: () => st.configura,
+    configDatos: () => rpc({ accion: 'config' }),
+    configurar: p => accion(p),
     // Horario de entrega definido por bodega (config {dias, sinEntrega, nota}); la hora la evalúa cada pantalla con estadoHorario
     horario: () => (st.horario && st.horario.config) || null,
     horarioInfo: () => st.horario,

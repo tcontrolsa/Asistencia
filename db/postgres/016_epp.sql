@@ -157,6 +157,16 @@ CREATE OR REPLACE FUNCTION historico.epp_lineas_odoo(v_id bigint) RETURNS jsonb 
 $$;
 
 -- Lo que le corresponde a una persona: sus áreas con los puestos y el EPP de cada uno
+-- Cambios de «qué recibe cada quien» hechos desde la app (quién, cuándo y qué había antes)
+CREATE TABLE IF NOT EXISTS historico.epp_config_log (
+    id      bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    en      timestamptz NOT NULL DEFAULT now(),
+    quien   text NOT NULL,
+    accion  text NOT NULL,
+    detalle jsonb NOT NULL
+);
+REVOKE ALL ON historico.epp_config_log FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION historico.epp_mi(v_emp text) RETURNS jsonb LANGUAGE sql STABLE AS $$
     SELECT coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'nombre', a.nombre, 'puestos', (
         SELECT coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nombre', p.nombre, 'actividad', p.actividad, 'epp', (
@@ -218,6 +228,8 @@ DECLARE
     v_urg     text;
     v_odoo    boolean := historico.epp_usa_odoo();
     v_para    historico.empleados;
+    v_config  boolean;
+    v_antes   jsonb;
 BEGIN
     IF coalesce(c->>'eval', '') <> 'true' OR v_yo = '' THEN
         RETURN jsonb_build_object('ok', false, 'error', 'Sesión no válida. Vuelve a ingresar tu PIN.');
@@ -228,13 +240,15 @@ BEGIN
     END IF;
     v_quien := v_emp.nombre;
     v_bodega := historico.epp_norm(v_emp.cargo) LIKE '%BODEGA%' OR historico.eval_es_master(c);
+    -- Configurar qué recibe cada quien: SSOMA y administradores (bodega solo entrega)
+    v_config := historico.epp_norm(v_emp.cargo) LIKE '%SSOMA%' OR historico.eval_es_master(c);
     v_mi := historico.epp_mi(v_yo);
 
     -- ---------------------------------------------------- colaborador
     IF v_acc = 'inicio' THEN
         RETURN jsonb_build_object('ok', true,
             'yo', jsonb_build_object('id', v_emp.id, 'nombre', v_emp.nombre, 'area', v_emp.area, 'cargo', v_emp.cargo),
-            'bodega', v_bodega, 'mi', v_mi, 'odoo', v_odoo,
+            'bodega', v_bodega, 'configura', v_config, 'mi', v_mi, 'odoo', v_odoo,
             'productos', (SELECT coalesce(jsonb_agg(jsonb_build_object('eppId', o.epp_id, 'talla', o.talla, 'codigo', o.codigo)), '[]') FROM historico.epp_productos o WHERE v_odoo),
             'catalogo', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'nombre', x.nombre, 'categoria', x.categoria, 'icono', x.icono,
                             'tallas', to_jsonb(historico.epp_tallas(x)), 'maxCant', x.max_cant, 'libre', x.entrega_libre) ORDER BY x.orden), '[]')
@@ -243,6 +257,67 @@ BEGIN
             'estadoHorario', historico.epp_horario_estado(),
             'solicitudes', (SELECT coalesce(jsonb_agg(historico.epp_json(s) ORDER BY s.creada DESC), '[]')
                               FROM historico.epp_solicitudes s WHERE s.empleado_id = v_yo));
+    END IF;
+
+    -- ---------------------------------------------------- qué recibe cada quien (SSOMA y administradores)
+    IF v_acc IN ('config', 'config_item', 'config_quitar', 'config_persona') THEN
+        IF NOT v_config THEN RETURN jsonb_build_object('ok', false, 'error', 'Solo para SSOMA y administradores.'); END IF;
+
+        IF v_acc = 'config_item' OR v_acc = 'config_quitar' THEN
+            v_a := btrim(coalesce(p->>'puestoId', ''));
+            v_b := btrim(coalesce(p->>'eppId', ''));
+            IF NOT EXISTS (SELECT 1 FROM historico.epp_puestos q WHERE q.id = v_a) THEN
+                RETURN jsonb_build_object('ok', false, 'error', 'Puesto no encontrado.');
+            END IF;
+            SELECT to_jsonb(i) INTO v_antes FROM historico.epp_puesto_items i WHERE i.puesto_id = v_a AND i.epp_id = v_b;
+            IF v_acc = 'config_quitar' THEN
+                IF v_antes IS NULL THEN RETURN jsonb_build_object('ok', false, 'error', 'Ese puesto ya no tiene el artículo.'); END IF;
+                DELETE FROM historico.epp_puesto_items WHERE puesto_id = v_a AND epp_id = v_b;
+            ELSE
+                IF NOT EXISTS (SELECT 1 FROM historico.epp_catalogo x WHERE x.id = v_b AND x.activo) THEN
+                    RETURN jsonb_build_object('ok', false, 'error', 'Artículo no encontrado.');
+                END IF;
+                v_k := nullif(left(regexp_replace(coalesce(p->>'dias', ''), '\D', '', 'g'), 6), '')::integer;
+                IF coalesce(p->>'tipo', '') NOT IN ('Obligatorio', 'Condicional') OR v_k IS NULL OR v_k NOT BETWEEN 1 AND 3650 THEN
+                    RETURN jsonb_build_object('ok', false, 'error', 'Indica el tipo y un plazo de reposición de 1 día a 10 años.');
+                END IF;
+                INSERT INTO historico.epp_puesto_items (puesto_id, epp_id, tipo, dias, texto, obs, orden)
+                VALUES (v_a, v_b, p->>'tipo', v_k, left(btrim(coalesce(p->>'texto', '')), 30), left(btrim(coalesce(p->>'obs', '')), 160),
+                        (SELECT coalesce(max(orden), 0) + 10 FROM historico.epp_puesto_items WHERE puesto_id = v_a))
+                ON CONFLICT (puesto_id, epp_id) DO UPDATE SET tipo = EXCLUDED.tipo, dias = EXCLUDED.dias, texto = EXCLUDED.texto, obs = EXCLUDED.obs;
+            END IF;
+            INSERT INTO historico.epp_config_log (quien, accion, detalle)
+            VALUES (v_quien, v_acc, jsonb_build_object('puesto', v_a, 'epp', v_b, 'antes', v_antes,
+                    'despues', (SELECT to_jsonb(i) FROM historico.epp_puesto_items i WHERE i.puesto_id = v_a AND i.epp_id = v_b)));
+            RETURN jsonb_build_object('ok', true);
+        END IF;
+
+        IF v_acc = 'config_persona' THEN
+            v_a := btrim(coalesce(p->>'empleadoId', ''));
+            IF NOT EXISTS (SELECT 1 FROM historico.empleados e WHERE e.id = v_a AND coalesce(e.activo, true)) THEN
+                RETURN jsonb_build_object('ok', false, 'error', 'No encontramos la ficha de esa persona.');
+            END IF;
+            v_x := coalesce(p->'areas', '[]'::jsonb);
+            IF jsonb_typeof(v_x) <> 'array' OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(v_x) t WHERE NOT EXISTS (SELECT 1 FROM historico.epp_areas a WHERE a.id = t)) THEN
+                RETURN jsonb_build_object('ok', false, 'error', 'Área no válida.');
+            END IF;
+            SELECT coalesce(jsonb_agg(area_id ORDER BY area_id), '[]') INTO v_antes FROM historico.epp_asignaciones WHERE empleado_id = v_a;
+            DELETE FROM historico.epp_asignaciones WHERE empleado_id = v_a;
+            INSERT INTO historico.epp_asignaciones (empleado_id, area_id) SELECT DISTINCT v_a, t FROM jsonb_array_elements_text(v_x) t;
+            INSERT INTO historico.epp_config_log (quien, accion, detalle)
+            VALUES (v_quien, v_acc, jsonb_build_object('empleado', v_a, 'antes', v_antes, 'despues', v_x));
+            RETURN jsonb_build_object('ok', true);
+        END IF;
+
+        RETURN jsonb_build_object('ok', true,
+            'areas', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'nombre', a.nombre, 'puestos', (
+                        SELECT coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'nombre', q.nombre, 'items', (
+                            SELECT coalesce(jsonb_agg(jsonb_build_object('eppId', i.epp_id, 'tipo', i.tipo, 'dias', i.dias, 'texto', i.texto, 'obs', i.obs) ORDER BY i.orden), '[]')
+                              FROM historico.epp_puesto_items i WHERE i.puesto_id = q.id)) ORDER BY q.orden), '[]')
+                          FROM historico.epp_puestos q WHERE q.area_id = a.id)) ORDER BY a.orden), '[]') FROM historico.epp_areas a),
+            'personas', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'nombre', e.nombre, 'cargo', e.cargo,
+                        'areas', (SELECT coalesce(jsonb_agg(x.area_id), '[]') FROM historico.epp_asignaciones x WHERE x.empleado_id = e.id)) ORDER BY e.nombre), '[]')
+                    FROM historico.empleados e WHERE coalesce(e.activo, true)));
     END IF;
 
     IF v_acc IN ('solicitar', 'directa') THEN
