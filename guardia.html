@@ -20,7 +20,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth-compat.js"></script>
     <script src="./JS/empleados_privado.js?v=20261211_inv"></script>
     <script src="./JS/firebase_backend.js?v=20261211_alm"></script>
-    <script src="./JS/sesion_firebase.js?v=20261112_s2"></script>
+    <script src="./JS/sesion_firebase.js?v=20261214_ojo"></script>
     <!-- Seguridad etapa 1: con sesión guardada y sin sesión de Firebase, se pide la clave una vez -->
     <script>window.addEventListener('load', () => { if (window.SesionFirebase) { if (localStorage.getItem('GUARDIA_SESSION')) setTimeout(() => SesionFirebase.asegurar(null, { terminal: true }), 2500); else SesionFirebase.asegurarDesdeSesionGuardada('SUPERVISOR_SESSION'); } });</script>
     <script>window.USE_FIREBASE = true;</script>
@@ -47,7 +47,7 @@
                     <p class="text-muted small">Ingrese la contraseña de la terminal</p>
                 </div>
                 <div class="mb-4">
-                    <input type="password" id="iClave" class="form-control" placeholder="••••••••" style="padding: 18px; border-radius: 48px; text-align: center; font-size: 24px; letter-spacing: 4px;">
+                    <div style="position:relative"><input type="password" id="iClave" class="form-control" placeholder="••••••••" style="padding: 18px; border-radius: 48px; text-align: center; font-size: 24px; letter-spacing: 4px;"><button type="button" data-ver-clave="iClave" aria-label="Mostrar la clave" aria-pressed="false" title="Mostrar u ocultar" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:transparent;color:#64748b;font-size:18px;cursor:pointer"><i class="fas fa-eye"></i></button></div>
                 </div>
                 <button class="btn-large btn-primary" onclick="login()">
                     <i class="fas fa-unlock-alt"></i> Activar Terminal
@@ -208,9 +208,9 @@
 </div>
 <div id="toastContainer" class="toast-container"></div>
 
-<script src="./JS/guardia_core.js?v=20261110_12"></script>
+<script src="./JS/guardia_core.js?v=20261214_ojo"></script>
 <script async src="./JS/vendor/jsQR.min.js?v=1.4.0"></script>
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="./JS/guardia_visitas.js?v=20261126_01"></script>
+<script src="./JS/guardia_visitas.js?v=20261214_ojo"></script>
 </body>
 </html>

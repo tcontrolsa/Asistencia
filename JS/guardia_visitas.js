@@ -62,14 +62,14 @@
       const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 9000);
       try {
         const r = await fetch(`${b}/rpc/visita_guardia`, { method: 'POST', headers: { Authorization: 'Bearer ' + st.ses.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ p }), signal: ctrl.signal });
-        if (r.status === 401) { salir(); throw Object.assign(new Error('La sesión de portería venció. Ingresa la clave de nuevo.'), { sesion: true }); }
+        if (r.status === 401) { salir(); throw Object.assign(new Error('La sesión de portería venció. Ábrela de nuevo.'), { sesion: true }); }
         if (r.ok) return await r.json();
         causa = 'HTTP ' + r.status;
       } catch (e) { if (e.sesion) throw e; causa = e.message; } finally { clearTimeout(t); }
     }
     let r = null;
     try { r = await post({ accion: 'evalRpc', token: st.ses.token, fn: 'visita_guardia', p: JSON.stringify(p) }); } catch (e) { causa = e.message; }
-    if (r && r.status === 401) { salir(); throw Object.assign(new Error('La sesión de portería venció. Ingresa la clave de nuevo.'), { sesion: true }); }
+    if (r && r.status === 401) { salir(); throw Object.assign(new Error('La sesión de portería venció. Ábrela de nuevo.'), { sesion: true }); }
     if (!r || typeof r.status !== 'number' || r.status === 0 || r.status === 404 || r.status >= 500 || !r.body) {
       throw Object.assign(new Error('Sin conexión con la base de visitas (' + causa + ')'), { caida: true });
     }
@@ -156,11 +156,10 @@
     if (!st.ses) {
       cont.innerHTML = `<div class="card vs-root">
         <div class="mb-3 text-center"><i class="fas fa-id-card-alt fa-2x" style="color:#dc2626"></i><h2 class="h5 mt-2 mb-1">Portería de visitas</h2>
-        <p class="text-muted small">Ingresa la clave de portería de visitas (es distinta de la clave de la terminal).</p></div>
+        <p class="text-muted small">Se abre con la clave del terminal.</p></div>
         ${st.error ? `<div class="vs-error"><i class="fas fa-exclamation-circle"></i> ${esc(st.error)}</div>` : ''}
-        <form id="gvLogin"><input type="password" class="form-control vs-input" id="gvClave" placeholder="Clave de portería" autocomplete="off" style="text-align:center;font-size:20px;letter-spacing:3px">
-        <button class="btn-large btn-primary" type="submit" style="margin-top:14px" ${st.cargando ? 'disabled' : ''}>${st.cargando ? SPIN + ' Verificando clave…' : '<i class="fas fa-unlock-alt"></i> Activar portería de visitas'}</button>
-        ${st.cargando ? LENTO : ''}</form></div>`;
+        ${st.cargando ? `<p class="cargando-nota" style="text-align:center">${SPIN} Abriendo la portería…</p>${LENTO}`
+          : `<button class="btn-large btn-primary" type="button" data-gv="activar"><i class="fas fa-unlock-alt"></i> Abrir portería</button>`}</div>`;
       return;
     }
     // Si la cámara está activa, se conserva el mismo video al redibujar (no se corta el escaneo)
@@ -196,7 +195,6 @@
         <span class="vs-guia-ico"><i class="fas fa-book-open"></i></span>
         <span class="vs-guia-txt"><strong>Guía de portería paso a paso</strong><small>Con cita, sin cita, llamar al anfitrión, salida y modo contingencia</small></span>
         <i class="fas fa-chevron-right vs-guia-flecha"></i></a>
-      <p class="gv-cerrar-porteria"><button type="button" class="vs-link" data-gv="salir"><i class="fas fa-lock"></i> Cerrar portería de visitas</button></p>
     </div>`;
     if (scanVivo) { const nuevo = cont.querySelector('.gv-scan'); if (nuevo) nuevo.replaceWith(scanVivo); }
     if (st.escaneando) iniciarCamara();
@@ -985,18 +983,6 @@
   // ---------------------------------------------------------------- eventos (panel, lista y ventana)
   async function alEnviar(e) {
     e.preventDefault();
-    if (e.target.id === 'gvLogin') {
-      const clave = document.getElementById('gvClave').value.trim();
-      if (!clave) return;
-      st.cargando = true; st.error = ''; pintarPrincipal();
-      try {
-        const r = await post({ accion: 'tokenGuardia', clave, puesto: 'PORTERIA' });
-        if (!r || !r.ok) throw new Error((r && r.error) || 'No se pudo activar la portería.');
-        st.ses = { token: r.token, exp: r.exp, puesto: r.puesto };
-        try { localStorage.setItem(KEY, JSON.stringify(st.ses)); } catch (x) { }
-        st.cargando = false; pintar(); await cargar();
-      } catch (x) { st.cargando = false; st.error = x.message; pintarPrincipal(); }
-    }
     if (e.target.id === 'gvSinCitaForm') return st.sc && st.sc.paso < 4 ? irPasoSc(st.sc.paso + 1) : registrarSinCita();
     if (e.target.id === 'gvCodigoForm') {
       const c = document.getElementById('gvCodigo').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
@@ -1011,6 +997,22 @@
     if (e.target.type === 'checkbox') { const l = e.target.closest('.gv-m-check'); if (l) l.classList.toggle('on', e.target.checked); }
     if (k === 'buscar') buscarAnfitrionGuardia(e.target.value);
   }
+  // Una sola clave para todo el módulo: el servidor entrega la sesión de portería a la sesión del terminal
+  async function activar() {
+    if (st.cargando) return;
+    st.cargando = true; st.error = ''; pintarPrincipal();
+    try {
+      const s = window.SesionFirebase ? await window.SesionFirebase.asegurar('', { terminal: true, siempre: true }) : { ok: false };
+      const usuario = s.ok && window.firebase && firebase.auth().currentUser;
+      if (!usuario) throw new Error('Confirma la clave del terminal para abrir la portería.');
+      const r = await post({ accion: 'tokenGuardia', idToken: await usuario.getIdToken(), puesto: 'PORTERIA' });
+      if (!r || !r.ok) throw new Error((r && r.error) || 'No se pudo abrir la portería.');
+      st.ses = { token: r.token, exp: r.exp, puesto: r.puesto };
+      try { localStorage.setItem(KEY, JSON.stringify(st.ses)); } catch (x) { }
+      st.cargando = false; pintar(); await cargar();
+    } catch (x) { st.cargando = false; st.error = x.message; pintarPrincipal(); }
+  }
+
   function alClic(e) {
     const b = e.target.closest('[data-gv],[data-ver]');
     if (!b) return;
@@ -1074,7 +1076,7 @@
     else if (a === 'recargar') cargar();
     else if (a === 'cerrar-ficha') { st.ficha = null; pintarPrincipal(); }
     else if (a === 'entrada' || a === 'salida') registrar(a, b.dataset.cod);
-    else if (a === 'salir') { salir(); st.lista = []; st.listaTs = 0; st.ficha = null; st.sc = null; estadosPrevios = null; pintar(); }
+    else if (a === 'activar') activar();
   }
 
   // La lista se mantiene al día mientras la pestaña Visitas está a la vista
@@ -1099,7 +1101,7 @@
         lc.addEventListener('submit', e => e.preventDefault());
       }
     }
-    if (st.ses) { pintar(); cargar(); } else pintar();
+    if (st.ses) { pintar(); cargar(); } else { pintar(); activar(); }
   }
 
   window.GuardiaVisitas = { montar, detenerCamara };

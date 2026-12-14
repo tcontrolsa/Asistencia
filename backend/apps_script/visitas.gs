@@ -2,9 +2,9 @@
  * TCONTROL · Registro de visitas (visitantes externos)
  *
  * Los datos viven en PostgreSQL (db/postgres/008_visitas.sql). Este archivo:
- *   1. tokenGuardia (solo POST): verifica la clave de portería y emite un JWT de 12 horas con el
- *      claim guardia = true para api.visita_guardia. La clave NO es la de guardia_core.js (esa es
- *      pública): se guarda en Propiedades del script como CLAVE_GUARDIA_VISITAS.
+ *   1. tokenGuardia (solo POST): comprueba la sesión del terminal del guardia (se abre con la clave del
+ *      terminal, la única del módulo) y emite un JWT de 12 horas con el claim guardia = true para
+ *      api.visita_guardia.
  *   2. notificarVisita (lo llama sync-historico al procesar la cola): avisos de la visita.
  *      - Campana del anfitrión (Firestore, colección notificaciones): texto SIN datos del visitante
  *        (Firestore no es privado); el detalle se ve en la app con el PIN.
@@ -23,23 +23,15 @@
 
 var VISITAS_URL_PAGINA = 'https://asistencia.tcontrolsa.com/visitas.html';
 var VISITAS_URL_CREDENCIAL = 'https://asistencia.tcontrolsa.com/credencial.html';
-var VISITAS_MAX_INTENTOS = 5;
 
 // ---------------------------------------------------------------------
 // 1. Token de portería
 // ---------------------------------------------------------------------
 function emitirTokenGuardia(p) {
-  var props = PropertiesService.getScriptProperties();
-  var clave = String(props.getProperty('CLAVE_GUARDIA_VISITAS') || '');
-  var secreto = props.getProperty('PGRST_JWT_SECRET');
-  if (!clave || !secreto) return { ok: false, error: 'Portería de visitas no configurada (CLAVE_GUARDIA_VISITAS).' };
-  var cache = CacheService.getScriptCache();
-  var intentos = parseInt(cache.get('visitas_guardia_intentos') || '0', 10);
-  if (intentos >= VISITAS_MAX_INTENTOS * 4) return { ok: false, error: 'Demasiados intentos. Espera 15 minutos.' };
-  if (String(p.clave || '').trim() !== clave) {
-    cache.put('visitas_guardia_intentos', String(intentos + 1), 15 * 60);
-    return { ok: false, error: 'Clave incorrecta.' };
-  }
+  var secreto = PropertiesService.getScriptProperties().getProperty('PGRST_JWT_SECRET');
+  if (!secreto) return { ok: false, error: 'Portería de visitas no configurada.' };
+  var quien = quienLlama_(p.idToken);
+  if (!quien || quien.rol !== 'guardia') return { ok: false, sinSesion: true, error: 'Abre la portería desde el terminal del guardia (recarga la página si acaba de actualizarse).' };
   var puesto = String(p.puesto || 'PORTERIA').replace(/[^A-Za-z0-9 _-]/g, '').slice(0, 30) || 'PORTERIA';
   var exp = Math.floor(Date.now() / 1000) + 12 * 3600;
   var b64url = function (x) { return Utilities.base64EncodeWebSafe(x).replace(/=+$/, ''); };
@@ -303,12 +295,4 @@ function proxyVisitaPublica(d) {
   var cuerpo = typeof d.p === 'string' ? d.p : JSON.stringify(d.p || {});
   if (cuerpo.length > (fn === 'frecuente_publica' ? 600000 : 6000)) return { status: 413, body: { ok: false, error: 'Solicitud demasiado grande' } };
   return rpcTunel_(fn, cuerpo, '');
-}
-
-/** Ejecutar una vez desde el editor (▶): define la clave de portería de visitas. Cámbiala aquí antes de ejecutar. */
-function configurarClaveGuardiaVisitas() {
-  var nueva = ''; // ← escribe aquí la clave (mínimo 6 caracteres) y ejecuta; luego bórrala de este archivo
-  if (String(nueva).length < 6) throw new Error('Escribe una clave de al menos 6 caracteres en la variable "nueva".');
-  PropertiesService.getScriptProperties().setProperty('CLAVE_GUARDIA_VISITAS', nueva);
-  Logger.log('Clave de portería de visitas guardada en Propiedades del script.');
 }

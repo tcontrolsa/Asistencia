@@ -55,7 +55,7 @@ function mostrarAyuda() {
             <h4><i class="fas fa-users"></i> Presentes</h4>
             <p>Quiénes marcaron entrada hoy, la más reciente primero. 🏢 almuerza en planta, 🏠 fuera. Toque la foto para ampliarla. La lista se actualiza sola después de cada registro.</p>
             ${conVisitas ? `<h4><i class="fas fa-id-card-alt"></i> Visitas</h4>
-            <ol><li>Active la portería de visitas con su clave (es distinta de la de la terminal).</li>
+            <ol><li>La portería de visitas se abre sola con la clave del terminal.</li>
                 <li>Escanee el QR del visitante o escriba su código de 8 caracteres.</li>
                 <li>Mire su documento de identidad: el nombre debe coincidir. No lo copie ni lo anote.</li>
                 <li>Registre la <b>entrada</b>; al irse, busque de nuevo su código y registre la <b>salida</b>.</li></ol>
@@ -499,11 +499,12 @@ function generarDeviceToken() {
 
 function logout() {
     localStorage.removeItem('GUARDIA_SESSION');
+    localStorage.removeItem('tcontrol_sesion_porteria');
     if (window.SesionFirebase) window.SesionFirebase.cerrar();
     document.body.classList.remove('terminal-activa');
     $('vTerm').classList.add('hidden');
     $('vLogin').classList.remove('hidden');
-    $('iClave').value = '';
+    $('iClave').value = ''; $('iClave').type = 'password'; const ojo = document.querySelector('[data-ver-clave="iClave"]'); if (ojo) { ojo.innerHTML = '<i class="fas fa-eye"></i>'; ojo.setAttribute('aria-pressed', 'false'); }
     $('iClave').focus();
     if (watchId) navigator.geolocation.clearWatch(watchId);
     limpiarTodo();
@@ -817,4 +818,18 @@ document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
         verificarActualizacionRemotaGuardia();
     }
+});
+
+// Botón del ojo en los campos de clave: muestra u oculta lo escrito
+document.addEventListener('click', e => {
+    const b = e.target.closest('[data-ver-clave]');
+    if (!b) return;
+    const campo = document.getElementById(b.dataset.verClave);
+    if (!campo) return;
+    const ver = campo.type === 'password';
+    campo.type = ver ? 'text' : 'password';
+    b.setAttribute('aria-pressed', String(ver));
+    b.setAttribute('aria-label', ver ? 'Ocultar la clave' : 'Mostrar la clave');
+    b.innerHTML = `<i class="fas ${ver ? 'fa-eye-slash' : 'fa-eye'}"></i>`;
+    campo.focus();
 });
