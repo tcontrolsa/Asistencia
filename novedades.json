@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "id": "2026-12-14-arranque-permisos",
+      "fecha": "2026-12-14",
+      "titulo": "Atrasos y salidas sin marcar: ajuste por el arranque de los permisos",
+      "texto": "Los atrasos del 26/11 al 04/12 no cuentan y en esas fechas no hay penalización por no marcar la salida. Desde el 08/12 la penalización por no marcar la salida es de 10 minutos.",
+      "para": "todos",
+      "tarjeta": true
+    },
+    {
       "id": "2026-12-10-gestos-estado",
       "fecha": "2026-12-10",
       "titulo": "Desliza para moverte y tu estado de hoy al instante",

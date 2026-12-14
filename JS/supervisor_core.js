@@ -681,6 +681,7 @@ function minutosAHHMMSS(minutos) {
 function calcularNetWorkedOrdinario(periodosDia, esFestivo, fecha, empId) {
   if (esFestivo) return 0;
   const refEnt = refEntradaDe(empId, fecha), refSal = refSalidaDe(empId, fecha);
+  periodosDia = window.ReglasJornada.ingresoSinAtraso(periodosDia, fecha, refEnt);   // atrasos anulados por fecha
   let ordBruto = 0;
   let hasLunchGap = false;
   let ultimoSalidaMins = null;
@@ -817,7 +818,6 @@ const JORNADA_FIN_SEMANA = { entrada: 420, salida: 915 }; // 07:00 – 15:15
 const ALMUERZO_MIN = 45;
 const EXTRA50_UMBRAL_MIN = 45;
 const EXTRA50_TOPE_MIN = 120;
-const PENALIZACION_SIN_SALIDA_MIN = 15;
 
 // Texto del desglose de «T. Descontar» de un día (columna del historial del período)
 function desgloseDescontarTexto(b, aDescontar) {
@@ -2380,7 +2380,7 @@ function cargarDashboard() {
           let missingMinutes = Math.max(0, expectedNet - netWorked);
           let totalPermisosHoy = dayPersonal + dayMedico + dayJustificar;
           let unaccountedMissing = Math.max(0, missingMinutes - totalPermisosHoy);
-          const penalSinSalida = esFestivo ? 0 : PENALIZACION_SIN_SALIDA_MIN * contarRegistrosInconclusos(periodosDia);
+          const penalSinSalida = esFestivo ? 0 : window.ReglasJornada.penalSinSalidaDe(fecha) * contarRegistrosInconclusos(periodosDia);
 
           minsFaltantes = dayJustificar + unaccountedMissing + penalSinSalida;
 
@@ -4498,7 +4498,7 @@ function cargarReportes() {
         tiempoJustificarHoy += unaccountedMissing;
         tiempoJustificarHoy = Math.max(0, tiempoJustificarHoy - tiempoJustificadoHoy);
         // Penalización por registro sin salida (no en sábado, domingo ni feriado)
-        if (!esFestivo) tiempoJustificarHoy += PENALIZACION_SIN_SALIDA_MIN * contarRegistrosInconclusos(periodosDia);
+        if (!esFestivo) tiempoJustificarHoy += window.ReglasJornada.penalSinSalidaDe(fecha) * contarRegistrosInconclusos(periodosDia);
       }
 
       // Los 45 min de almuerzo son derecho del usuario y neutros: no computan como falta ni atraso
@@ -5558,7 +5558,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
         sE += m;
         cE++;
         const esFestivo = esFeriadoODomingo(r.fecha) || (new Date(r.fecha + 'T12:00:00').getDay() === 6);
-        if (!esFestivo && m > refEntradaDe(e, r.fecha) + window.ReglasJornada.toleranciaDe(r.fecha)
+        if (!esFestivo && !window.ReglasJornada.atrasoAnulado(r.fecha) && m > refEntradaDe(e, r.fecha) + window.ReglasJornada.toleranciaDe(r.fecha)
         && m - refEntradaDe(e, r.fecha) > minPermisoAlIngreso(r.fecha, refEntradaDe(e, r.fecha), m)) tardT++;
       } else if (r.tipo === 'SALIDA' || r.tipo === 'SALIDA_CAMPO') { // las ausencias (hora 00:00) no cuentan en el promedio
         sS += m;
@@ -5919,7 +5919,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
       if (primerReg && !esPasanteDet && !esFestivo) { // sábado, domingo y feriado: sin atraso
         let mE = obtenerMinutos(primerReg.timestamp || primerReg.hora);
         let refEntrada = esFestivo ? 420 : refEntradaDe(e, f);
-        if (mE !== null && mE > refEntrada + window.ReglasJornada.toleranciaDe(f)) atrasoMins = mE - refEntrada;
+        if (mE !== null && mE > refEntrada + window.ReglasJornada.toleranciaDe(f) && !window.ReglasJornada.atrasoAnulado(f)) atrasoMins = mE - refEntrada;
         toleradoMins = window.ReglasJornada.minutosEnTolerancia(mE, refEntrada, f);
       }
 
@@ -6260,7 +6260,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
         let unaccountedMissing = Math.max(0, missingMinutes - totalPermisosHoy);
         tiempoPorJustificar += unaccountedMissing;
         tiempoPorJustificar = Math.max(0, tiempoPorJustificar - tiempoJustificado);
-        if (!esFestivo) tiempoPorJustificar += PENALIZACION_SIN_SALIDA_MIN * contarRegistrosInconclusos(periodosDia);
+        if (!esFestivo) tiempoPorJustificar += window.ReglasJornada.penalSinSalidaDe(f) * contarRegistrosInconclusos(periodosDia);
       }
 
       // Los 45 min de almuerzo son derecho del usuario y neutros: no computan como falta ni atraso
@@ -6352,8 +6352,8 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
       const registrosInconclusos = (!esFestivo && !esHoyOFuturo && !esPrevioAlRegistro && !esPasanteDet && !(isJustificado && !tieneAsistencia))
         ? contarRegistrosInconclusos(periodosDia) : 0;
       let badgePenalizacionHtml = '';
-      if (registrosInconclusos > 0) {
-        const penal = registrosInconclusos * PENALIZACION_SIN_SALIDA_MIN;
+      if (registrosInconclusos > 0 && window.ReglasJornada.penalSinSalidaDe(f) > 0) {
+        const penal = registrosInconclusos * window.ReglasJornada.penalSinSalidaDe(f);
         badgePenalizacionHtml = (`<span class="badge-tiempo badge-falt" title="No registró su salida: ${penal} min de penalización sumados al tiempo por justificar (la bolsa de 4 h del período puede absorberlos)"><i class="fas fa-sign-out-alt" style="font-size:9px;"></i> Sin salida: −${penal}m</span>`);
       }
 
@@ -14166,7 +14166,7 @@ window.abrirModalGestionJornada = function (empleadoId, fecha) {
   if (primerReg && !esFestivo) { // sábado, domingo y feriado: sin atraso
     let mE = obtenerMinutos(primerReg.hora || primerReg.timestamp);
     let refEntrada = esFestivo ? 420 : refEntradaDe(emp, fechaEfectiva); // 07:00 o 07:30 (o el horario propio)
-    if (mE !== null && mE > refEntrada + window.ReglasJornada.toleranciaDe(fechaEfectiva)) atrasoMins = mE - refEntrada;
+    if (mE !== null && mE > refEntrada + window.ReglasJornada.toleranciaDe(fechaEfectiva) && !window.ReglasJornada.atrasoAnulado(fechaEfectiva)) atrasoMins = mE - refEntrada;
   }
 
   // Faltante de jornada ordinaria (8h = 480 min)
@@ -14525,7 +14525,7 @@ window.recalcularTiemposModalJornada = function () {
       ordDur = Math.max(0, ordDur);
       const falt = esFestivo ? 0 : Math.max(0, 480 - ordDur);
 
-      let atraso = (!esFestivo && mE > refEntrada + window.ReglasJornada.toleranciaDe(ctx?.fecha)) ? (mE - refEntrada) : 0;   // sábado, domingo y feriado: sin atraso
+      let atraso = (!esFestivo && !window.ReglasJornada.atrasoAnulado(ctx?.fecha) && mE > refEntrada + window.ReglasJornada.toleranciaDe(ctx?.fecha)) ? (mE - refEntrada) : 0;   // sábado, domingo y feriado: sin atraso
       if (!esFestivo && atraso > falt) {
         atraso = falt;
       }

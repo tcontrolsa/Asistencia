@@ -275,7 +275,7 @@ function regularizarSalidasFinDeSemana(ssParam) {
 
 // ---------------------------------------------------------------- permiso por horas no aprobado (2026-12-08)
 // El texto debe contener «No registró salida» y «permiso no aprobado»: reglas_jornada lo usa para no sumar además
-// los 15 min de penalización.
+// la penalización.
 var AUTO_RAZON_PERMISO_NO_APROBADO = 'No registró salida · permiso no aprobado';
 var AUTO_PERMISO_NO_APROBADO_DESDE = '2026-12-08';   // la regla no se aplica a días anteriores
 

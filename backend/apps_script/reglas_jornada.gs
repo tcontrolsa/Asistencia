@@ -335,6 +335,35 @@ var window = (typeof window !== 'undefined') ? window : globalThis;
     CAMBIOS_TOLERANCIA.forEach(c => { if (f >= c.desde) min = c.min; });
     return min;
   }
+  // ---------------------------------------------------------------- arranque del permiso digital (ticket 258)
+  // Reglas por fecha: no se borra ni se edita ninguna marcación, solo cambia el cálculo.
+  // Los atrasos de estas fechas no cuentan (ni como atraso, ni como faltante, ni consumen la bolsa)
+  const ATRASOS_ANULADOS = { desde: '2026-11-26', hasta: '2026-12-04' };
+  // Penalidad por no marcar la salida; antes del primer cambio es PENALIZACION_SIN_SALIDA_MIN (15)
+  const CAMBIOS_PENALIZACION = [{ desde: '2026-11-26', min: 0 }, { desde: '2026-12-05', min: 15 }, { desde: '2026-12-08', min: 10 }];
+  function atrasoAnulado(fecha) {
+    const f = normalizarFechaStr(fecha) || hoyLocal();
+    return f >= ATRASOS_ANULADOS.desde && f <= ATRASOS_ANULADOS.hasta;
+  }
+  function penalSinSalidaDe(fecha) {
+    const f = normalizarFechaStr(fecha) || hoyLocal();
+    let min = PENALIZACION_SIN_SALIDA_MIN;
+    CAMBIOS_PENALIZACION.forEach(c => { if (f >= c.desde) min = c.min; });
+    return min;
+  }
+  // En las fechas anuladas, la primera entrada cuenta como puntual (copia solo para calcular)
+  function ingresoSinAtraso(periodosDia, fecha, ref) {
+    if (!atrasoAnulado(fecha)) return periodosDia;
+    let visto = false;
+    return (periodosDia || []).map(p => {
+      if (visto || !p || !p.entrada) return p;
+      visto = true;
+      const m = obtenerMinutos(p.entrada.hora || p.entrada.timestamp);
+      if (m === null || m <= ref) return p;
+      const hora = `${String(Math.floor(ref / 60)).padStart(2, '0')}:${String(ref % 60).padStart(2, '0')}:00`;
+      return { entrada: Object.assign({}, p.entrada, { hora, timestamp: null }), salida: p.salida };
+    });
+  }
   // Minutos después de la hora de entrada que la tolerancia perdona (0 si llegó a tiempo o si ya es atraso)
   function minutosEnTolerancia(mE, ref, fecha) {
     return mE !== null && mE > ref && mE <= ref + toleranciaDe(fecha) ? mE - ref : 0;
@@ -617,7 +646,7 @@ var window = (typeof window !== 'undefined') ? window : globalThis;
       if (primerReg && !esPasanteDet && !esFestivo) {
         const mE = obtenerMinutos(primerReg.timestamp || primerReg.hora);
         const refEntrada = esFestivo ? 420 : horarioDe(e, f).entrada;
-        if (mE !== null && mE > refEntrada + toleranciaDe(f)) atrasoMins = mE - refEntrada;
+        if (mE !== null && mE > refEntrada + toleranciaDe(f) && !atrasoAnulado(f)) atrasoMins = mE - refEntrada;
       }
 
       const ultSalReg = [...regsDia].reverse().find(r => String(r.tipo || r.tipo_salida || '').toUpperCase().includes('SALIDA'));
@@ -642,7 +671,8 @@ var window = (typeof window !== 'undefined') ? window : globalThis;
       if (justificadoVac[f]) tiempoJustificado += justificadoVac[f];
 
       const tramosPermiso = permisoHoras[f] || [];
-      const periodosNeto = tramosPermiso.length ? recortarPeriodos(periodosDia, tramosPermiso) : periodosDia;
+      const periodosPuntuales = esFestivo || esPasanteDet ? periodosDia : ingresoSinAtraso(periodosDia, f, horarioDe(e, f).entrada);
+      const periodosNeto = tramosPermiso.length ? recortarPeriodos(periodosPuntuales, tramosPermiso) : periodosPuntuales;
       const horDia = horarioDe(e, f);
       const permisoHastaFin = tramosPermiso.some(t => t.b >= horDia.salida);
       const inconclusos = periodosDia.filter(p => p.entrada && (!p.salida || (esSalidaSinRegistrar(p.salida) && !permisoHastaFin && !esSalidaPorPermisoNoAprobado(p.salida)))).length;
@@ -683,7 +713,7 @@ var window = (typeof window !== 'undefined') ? window : globalThis;
         const missingMinutes = esFestivo ? 0 : Math.max(0, 480 - netWorkedOrdinario);
         const unaccountedMissing = Math.max(0, missingMinutes - (tiempoPersonal + tiempoMedico));
         rawTJ = Math.max(0, unaccountedMissing - tiempoJustificado);
-        if (!esFestivo) rawTJ += PENALIZACION_SIN_SALIDA_MIN * inconclusos;
+        if (!esFestivo) rawTJ += penalSinSalidaDe(f) * inconclusos;
       }
 
       const rawDescuento = tiempoPersonal + (rawTJ > 0 ? Math.max(rawTJ, atrasoMinsDia) : atrasoMinsDia);
@@ -704,7 +734,7 @@ var window = (typeof window !== 'undefined') ? window : globalThis;
         salidaTempMinsDia,
         faltante: (isJustificado && !tieneAsistencia) || esHoyOFuturo || esPrevioAlRegistro || esPasanteDet || esFestivo ? 0 : Math.max(0, 480 - netWorkedOrdinario),
         tiempoPersonal, tiempoMedico, tiempoJustificado,
-        penalSinSalida: (!esFestivo && !((isJustificado && !tieneAsistencia) || esHoyOFuturo || esPrevioAlRegistro || esPasanteDet)) ? PENALIZACION_SIN_SALIDA_MIN * inconclusos : 0,
+        penalSinSalida: (!esFestivo && !((isJustificado && !tieneAsistencia) || esHoyOFuturo || esPrevioAlRegistro || esPasanteDet)) ? penalSinSalidaDe(f) * inconclusos : 0,
         saldoBolsa: saldoBeneficio4h
       };
     });
@@ -758,7 +788,7 @@ var window = (typeof window !== 'undefined') ? window : globalThis;
   }
 
   window.ReglasJornada = {
-    HORA_ENTRADA_REF, registrarTolerancia, toleranciaDe, minutosEnTolerancia, textoTolerancia, HORA_SALIDA_REF, BOLSA_MIN, PENALIZACION_SIN_SALIDA_MIN, DESCANSOS_DESDE, DESCANSOS_LV,
+    HORA_ENTRADA_REF, registrarTolerancia, atrasoAnulado, penalSinSalidaDe, ingresoSinAtraso, toleranciaDe, minutosEnTolerancia, textoTolerancia, HORA_SALIDA_REF, BOLSA_MIN, PENALIZACION_SIN_SALIDA_MIN, DESCANSOS_DESDE, DESCANSOS_LV,
     obtenerMinutos, normalizarFechaStr, esFeriadoODomingo, obtenerDiasHabiles, periodoDe, esEmpleadoPasante,
     obtenerFechaInicioEfectivaEmpleado, ajusteDescansoDia, almorzoEnPlanta, almuerzoFinSemana, descansoDia,
     calcularNetWorkedOrdinario, esSalidaSinRegistrar, contarRegistrosInconclusos, recortarPeriodos, esCumpleanosEmpleadoEnFecha,

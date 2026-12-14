@@ -1032,7 +1032,7 @@ window.exportarExcelDetalleEmpleado = function (empleadoId, indexPeriodo, custom
       let unaccountedMissing = Math.max(0, missingMinutes - totalPermisosHoy);
       tiempoPorJustificar += unaccountedMissing;
       // Penalización por registro sin salida (no en sábado, domingo ni feriado)
-      if (!esFestivo) tiempoPorJustificar += PENALIZACION_SIN_SALIDA_MIN * contarRegistrosInconclusos(periodosDia);
+      if (!esFestivo) tiempoPorJustificar += window.ReglasJornada.penalSinSalidaDe(f) * contarRegistrosInconclusos(periodosDia);
     }
 
     // Los 45 min de almuerzo son derecho del usuario y neutros: no computan como falta ni atraso
