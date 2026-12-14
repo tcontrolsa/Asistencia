@@ -81,7 +81,7 @@ function emitirSesionFirebaseGuardia(p) {
 // Clave vigente del terminal: la propiedad CLAVE_TERMINAL_GUARDIA; sin ella, la antigua (pública) de api_completa.gs
 function claveTerminalGuardia_() {
   var propia = PropertiesService.getScriptProperties().getProperty('CLAVE_TERMINAL_GUARDIA');
-  return propia || (typeof CLAVE_GUARDIA !== 'undefined' ? CLAVE_GUARDIA : '');
+  return String(propia || (typeof CLAVE_GUARDIA !== 'undefined' ? CLAVE_GUARDIA : '')).trim();  // al ingresar se recorta: aquí igual
 }
 
 // master (1058) · admin (Supervisor Admin) · supervisor · colaborador
@@ -121,7 +121,7 @@ function cambiarClaveTerminalGuardia(p) {
   var quien = quienLlama_(p.idToken);
   if (!quien) return { ok: false, sinSesion: true, error: MSG_SIN_SESION };
   if (quien.rol !== 'master') return { ok: false, error: 'Solo el administrador principal puede cambiar la clave del terminal.' };
-  var nueva = String(p.clave || '');
+  var nueva = String(p.clave || '').trim();
   if (nueva.length < 8) return { ok: false, error: 'La clave debe tener al menos 8 caracteres.' };
   if (nueva.length > 64) return { ok: false, error: 'La clave es demasiado larga (máximo 64 caracteres).' };
   if (nueva === 'TCONTROL2026' || (typeof CLAVE_GUARDIA !== 'undefined' && nueva === CLAVE_GUARDIA)) return { ok: false, error: 'Esa es la clave antigua, que es pública. Elige otra.' };
