@@ -5327,6 +5327,15 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
     }).catch(err => console.warn('Permisos aprobados no leídos:', err));
   }
 
+  // Minutos del ingreso cubiertos por un permiso por horas aprobado o registrado: ese tiempo no es atraso
+  // (el descuento no cambia: lo sigue calculando la bolsa; aquí solo evita contar la misma hora como dos cosas)
+  const minPermisoAlIngreso = (fecha, desdeMin, hastaMin) => solicitudesPermisoEmp
+    .filter(s => s.modalidad === 'HORAS' && s.desde === fecha && !s.eliminada && (s.estado === 'APROBADA' || s.estado === 'REGISTRADA'))
+    .reduce((total, s) => {
+      const a = obtenerMinutos(s.hora_desde), b = obtenerMinutos(s.hora_hasta);
+      return a === null || b === null ? total : total + Math.max(0, Math.min(b, hastaMin) - Math.max(a, desdeMin));
+    }, 0);
+
   // Precargar saldo y lista de vacaciones inmediatamente desde memoria/caché local
   let vacacionesList = [];
   let vacEmpInicial = null;
@@ -5547,7 +5556,8 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
         sE += m;
         cE++;
         const esFestivo = esFeriadoODomingo(r.fecha) || (new Date(r.fecha + 'T12:00:00').getDay() === 6);
-        if (!esFestivo && m > refEntradaDe(e, r.fecha) + window.ReglasJornada.toleranciaDe(r.fecha)) tardT++;
+        if (!esFestivo && m > refEntradaDe(e, r.fecha) + window.ReglasJornada.toleranciaDe(r.fecha)
+        && m - refEntradaDe(e, r.fecha) > minPermisoAlIngreso(r.fecha, refEntradaDe(e, r.fecha), m)) tardT++;
       } else if (r.tipo === 'SALIDA' || r.tipo === 'SALIDA_CAMPO') { // las ausencias (hora 00:00) no cuentan en el promedio
         sS += m;
         cS++;
@@ -6291,6 +6301,10 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
         : (tiempoPersonal + (tiempoPorJustificar > 0 ? Math.max(tiempoPorJustificar, atrasoMins) : atrasoMins));
       const vacDia = repartoVacDia(f, descuentoDia);
       const descuentoDiaVis = Math.max(0, descuentoDia - vacDia.min);
+      if (atrasoMins > 0 && primerReg) {
+        const mIng = obtenerMinutos(primerReg.timestamp || primerReg.hora);
+        atrasoMins = Math.max(0, atrasoMins - minPermisoAlIngreso(f, refEntradaDe(e, f), mIng));
+      }
       const sinMarcas = !tieneAsistencia;
       const campoDia = (sinMarcas && e.campo_autorizado === true && e.campo_desde && f >= e.campo_desde && f <= (e.campo_hasta || e.campo_desde))
         ? { desde: e.campo_desde, hasta: e.campo_hasta || e.campo_desde, motivo: (e.campo_solicitud && e.campo_solicitud.motivo) || e.campo_motivo || '' }
