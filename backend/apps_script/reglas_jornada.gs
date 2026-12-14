@@ -337,13 +337,15 @@ var window = (typeof window !== 'undefined') ? window : globalThis;
   }
   // ---------------------------------------------------------------- arranque del permiso digital (ticket 258)
   // Reglas por fecha: no se borra ni se edita ninguna marcación, solo cambia el cálculo.
-  // Los atrasos de estas fechas no cuentan (ni como atraso, ni como faltante, ni consumen la bolsa)
-  const ATRASOS_ANULADOS = { desde: '2026-11-26', hasta: '2026-12-04' };
+  // Los atrasos de estas fechas no cuentan (ni como atraso, ni como faltante, ni consumen la bolsa). Entrar 3 horas
+  // o más tarde sin permiso no es un atraso de arranque: eso sí cuenta (decisión 2026-12-14)
+  const ATRASOS_ANULADOS = { desde: '2026-11-26', hasta: '2026-12-04', menosDeMin: 180 };
   // Penalidad por no marcar la salida; antes del primer cambio es PENALIZACION_SIN_SALIDA_MIN (15)
   const CAMBIOS_PENALIZACION = [{ desde: '2026-11-26', min: 0 }, { desde: '2026-12-05', min: 15 }, { desde: '2026-12-08', min: 10 }];
-  function atrasoAnulado(fecha) {
+  // min: minutos tarde sin contar lo cubierto por permisos
+  function atrasoAnulado(fecha, min) {
     const f = normalizarFechaStr(fecha) || hoyLocal();
-    return f >= ATRASOS_ANULADOS.desde && f <= ATRASOS_ANULADOS.hasta;
+    return f >= ATRASOS_ANULADOS.desde && f <= ATRASOS_ANULADOS.hasta && !(min >= ATRASOS_ANULADOS.menosDeMin);
   }
   function penalSinSalidaDe(fecha) {
     const f = normalizarFechaStr(fecha) || hoyLocal();
@@ -352,7 +354,7 @@ var window = (typeof window !== 'undefined') ? window : globalThis;
     return min;
   }
   // En las fechas anuladas, la primera entrada cuenta como puntual (copia solo para calcular)
-  function ingresoSinAtraso(periodosDia, fecha, ref) {
+  function ingresoSinAtraso(periodosDia, fecha, ref, permisos) {
     if (!atrasoAnulado(fecha)) return periodosDia;
     let visto = false;
     return (periodosDia || []).map(p => {
@@ -360,6 +362,8 @@ var window = (typeof window !== 'undefined') ? window : globalThis;
       visto = true;
       const m = obtenerMinutos(p.entrada.hora || p.entrada.timestamp);
       if (m === null || m <= ref) return p;
+      const cubierto = (permisos || []).reduce((n, t) => n + Math.max(0, Math.min(t.b, m) - Math.max(t.a, ref)), 0);
+      if (!atrasoAnulado(fecha, m - ref - cubierto)) return p;
       const hora = `${String(Math.floor(ref / 60)).padStart(2, '0')}:${String(ref % 60).padStart(2, '0')}:00`;
       return { entrada: Object.assign({}, p.entrada, { hora, timestamp: null }), salida: p.salida };
     });
@@ -646,7 +650,8 @@ var window = (typeof window !== 'undefined') ? window : globalThis;
       if (primerReg && !esPasanteDet && !esFestivo) {
         const mE = obtenerMinutos(primerReg.timestamp || primerReg.hora);
         const refEntrada = esFestivo ? 420 : horarioDe(e, f).entrada;
-        if (mE !== null && mE > refEntrada + toleranciaDe(f) && !atrasoAnulado(f)) atrasoMins = mE - refEntrada;
+        const cubiertoIng = (permisoHoras[f] || []).reduce((n, t) => n + Math.max(0, Math.min(t.b, mE) - Math.max(t.a, refEntrada)), 0);
+        if (mE !== null && mE > refEntrada + toleranciaDe(f) && !atrasoAnulado(f, mE - refEntrada - cubiertoIng)) atrasoMins = mE - refEntrada;
       }
 
       const ultSalReg = [...regsDia].reverse().find(r => String(r.tipo || r.tipo_salida || '').toUpperCase().includes('SALIDA'));
@@ -671,7 +676,7 @@ var window = (typeof window !== 'undefined') ? window : globalThis;
       if (justificadoVac[f]) tiempoJustificado += justificadoVac[f];
 
       const tramosPermiso = permisoHoras[f] || [];
-      const periodosPuntuales = esFestivo || esPasanteDet ? periodosDia : ingresoSinAtraso(periodosDia, f, horarioDe(e, f).entrada);
+      const periodosPuntuales = esFestivo || esPasanteDet ? periodosDia : ingresoSinAtraso(periodosDia, f, horarioDe(e, f).entrada, permisoHoras[f]);
       const periodosNeto = tramosPermiso.length ? recortarPeriodos(periodosPuntuales, tramosPermiso) : periodosPuntuales;
       const horDia = horarioDe(e, f);
       const permisoHastaFin = tramosPermiso.some(t => t.b >= horDia.salida);
