@@ -224,7 +224,10 @@ service cloud.firestore {
                       || resource.data.empleadoId == request.auth.uid
                       || resource.data.aprobador_id == request.auth.uid
                       || resource.data.jefe_informado_id == request.auth.uid
-                      || esTthh());
+                      || esTthh()
+                      // El jefe inmediato lee las solicitudes de su equipo: al aprobar se calcula la bolsa con todas las
+                      // de la persona (consulta por empleadoId), no solo las que le toca aprobar
+                      || esJefeDe(resource.data.get('empleadoId', '')));
       allow create: if conSesion()
                     && request.resource.data.keys().hasAll(['empleadoId', 'tipo', 'estado', 'fechas'])
                     && request.resource.data.estado in ['PENDIENTE_JEFE', 'PENDIENTE_TTHH']
