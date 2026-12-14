@@ -156,9 +156,14 @@ service cloud.firestore {
       allow create: if conSesion();
       allow update, delete: if false;
     }
+    // Bitácora 'logs' (seguridad etapa 3): intentos de marcación, reportes de emergencia y bajas de proyectos de campo.
+    // Se puede CREAR sin sesión solo con la forma de esos tres tipos: el intento de marcación se guarda antes de
+    // confirmar la contraseña (y deja constancia de quien marcó sin sesión), así que exigir sesión perdería esa
+    // evidencia. Se LEE solo con sesión: gestores todo; la propia persona lo suyo (empleadoId = su ID).
     match /logs/{logId} {
-      allow read: if true;
-      allow create: if true;
+      allow read: if conSesion() && (esGestor() || resource.data.get('empleadoId', '') == request.auth.uid);
+      allow create: if request.resource.data.get('tipo_log', '') in ['intento_marcacion', 'emergencia']
+                    || request.resource.data.get('tipo', '') == 'CAMPO_PROYECTO_ELIMINADO';
       allow update, delete: if false;
     }
 
