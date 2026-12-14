@@ -14,6 +14,8 @@ from migrar_sheets_a_postgres import conectar, leer_env_local  # noqa: E402
 
 SQL = Path(__file__).resolve().parent.parent / "postgres" / "016_epp.sql"
 SQL_MATRIZ = Path(__file__).resolve().parent.parent / "postgres" / "017_epp_matriz.sql"
+SQL_HORARIO = Path(__file__).resolve().parent.parent / "postgres" / "027_epp_horario.sql"
+SQL_ODOO = Path(__file__).resolve().parent.parent / "postgres" / "030_epp_odoo.sql"
 FIRMA = "data:image/png;base64,iVBORw0KGgo="
 fallos = 0
 
@@ -37,6 +39,11 @@ def main():
         for _ in range(2):   # re-ejecutable
             cur.execute(SQL.read_text(encoding="utf-8"))
             cur.execute(SQL_MATRIZ.read_text(encoding="utf-8"))
+            cur.execute(SQL_HORARIO.read_text(encoding="utf-8"))
+            cur.execute(SQL.read_text(encoding="utf-8"))
+        # sin el horario real de bodega ni el modo Odoo de producción (todo se revierte)
+        cur.execute("UPDATE historico.epp_horario SET horario = '{}' WHERE id = 1")
+        cur.execute("UPDATE historico.epp_config SET odoo = false WHERE id = 1")
         cur.execute("""INSERT INTO historico.empleados (id, nombre, area, activo, cargo, raw) VALUES
             ('T900', 'Mecánico Prueba', 'TALLER', true, 'OPERADOR MECÁNICO', '{}'),
             ('T901', 'Bodega Prueba', 'TALLER', true, 'Especialista Bodega', '{}'),
@@ -79,7 +86,7 @@ def main():
         r = rpc("inicio")
         check("colaborador entra", r.get("ok") and not r["bodega"] and len(r["mi"]) == 1 and r["mi"][0]["id"] == "mecanizado", r)
         check("matriz: 2 puestos en Mecanizado con EPP", len(r["mi"][0]["puestos"]) == 2 and len(r["mi"][0]["puestos"][0]["epp"]) == 7)
-        check("catálogo con 40 artículos", len(r["catalogo"]) == 40)
+        check("catálogo con 46 artículos (40 de la matriz + 6 del inventario)", len(r["catalogo"]) == 46)
         como("T905")
         check("dos áreas → las dos en inicio", sorted(a["id"] for a in rpc("inicio")["mi"]) == ["pintura", "taller_pesado_pulido"])
         como("T903")
@@ -116,6 +123,8 @@ def main():
         a = rpc("solicitar", items=[linea(c=2), linea("botas_puntera", "42")], comentario="x" * 400)
         check("solicitud creada", a.get("ok"), a)
         ida = a["id"]
+        dup = rpc("solicitar", items=[linea(c=1)])
+        check("mismo artículo en trámite → rechazado (doble toque)", "en trámite" in dup.get("error", ""), dup)
         mia = rpc("inicio")["solicitudes"]
         check("aparece en mis solicitudes con 2 líneas", mia[0]["id"] == ida and len(mia[0]["items"]) == 2 and len(mia[0]["comentario"]) == 300)
         como("T903")
@@ -169,6 +178,55 @@ def main():
         como("T900")
         check("firma desde la app", rpc("firmar", id=d, firma=FIRMA).get("ok") and estado(d) == ("CONFIRMADA", "APP"))
 
+        print("horario de entrega")
+        VENT = lambda a, b: {str(d): [[a, b]] for d in range(7)}
+        como("T900")
+        check("colaborador no guarda horario", "bodega" in rpc("horario_guardar", dias=VENT("08:00", "09:00")).get("error", ""))
+        como("T901")
+        check("inicio trae horario y estado", {"horario", "estadoHorario"} <= set(rpc("inicio")))
+        check("hora de inicio >= fin → rechazada", not rpc("horario_guardar", dias=VENT("10:00", "09:00")).get("ok"))
+        check("hora mal escrita → rechazada", not rpc("horario_guardar", dias=VENT("8:00", "09:00")).get("ok"))
+        check("4 horarios en un día → rechazado", not rpc("horario_guardar", dias={"1": [["01:00", "02:00"], ["03:00", "04:00"], ["05:00", "06:00"], ["07:00", "08:00"]]}).get("ok"))
+        check("horarios cruzados → rechazados", not rpc("horario_guardar", dias={"1": [["01:00", "05:00"], ["04:00", "06:00"]]}).get("ok"))
+        check("fecha inválida en días sin entrega → rechazada", not rpc("horario_guardar", dias=VENT("08:00", "09:00"), sinEntrega=[{"fecha": "2026-13-45"}]).get("ok"))
+        check("horario válido se guarda", rpc("horario_guardar", dias={"1": [["08:00", "09:00"], ["14:00", "15:00"]]}, sinEntrega=[{"fecha": "2026-12-25", "nota": "Navidad"}], nota="Retiro en bodega").get("ok"))
+        e = rpc("inicio")["estadoHorario"]
+        check("estado restringido con próxima ventana", e["restringido"] is True and (e["dentro"] or e["proxima"].startswith("Próxima entrega")), e)
+        # fuera de horario: ventana de un minuto a medianoche todos los días
+        check("guardar ventana 00:00-00:01", rpc("horario_guardar", dias=VENT("00:00", "00:01")).get("ok"))
+        como("T900")
+        h1 = rpc("solicitar", items=[linea("guantes_estibaje", "M")])["id"]
+        como("T901")
+        rpc("ingreso", eppId="guantes_estibaje", talla="M", cant=5)
+        check("preparar fuera de horario sí se puede", rpc("preparar", id=h1).get("ok"))
+        r = rpc("entregar", id=h1)
+        check("entregar fuera de horario → pide motivo", r.get("fueraHorario") is True and estado(h1)[0] == "PREPARADA", r)
+        check("motivo muy corto → rechazado", rpc("entregar", id=h1, urgente="ya").get("fueraHorario") is True)
+        check("entrega urgente con motivo", rpc("entregar", id=h1, urgente="Falla de equipo critico").get("ok") and estado(h1)[0] == "ENTREGADA")
+        cur.execute("RESET ROLE")
+        nota = cur.execute("SELECT nota FROM historico.epp_movimientos WHERE nota LIKE %s ORDER BY id DESC LIMIT 1", (f"{h1}%",)).fetchone()
+        check("el motivo queda en el movimiento", nota and "urgente: Falla de equipo critico" in nota[0], nota)
+        como("T900")
+        h2 = rpc("solicitar", items=[linea("mandil_cuero", "Única")])
+        como("T901")
+        check("marcar entrega libre", rpc("libre", eppId="mandil_cuero", libre=True).get("ok") and rpc("libre", eppId="nada", libre=True).get("ok") is False)
+        rpc("ingreso", eppId="mandil_cuero", talla="Única", cant=3)
+        if h2.get("ok"):
+            rpc("preparar", id=h2["id"])
+            check("EPP de entrega libre sale sin motivo", rpc("entregar", id=h2["id"]).get("ok"), rpc("entregar", id=h2["id"]))
+        else:
+            check("solicitud de mandil de cuero", False, h2)
+        como("T900")
+        check("colaborador no marca entrega libre", not rpc("libre", eppId="casco", libre=True).get("ok"))
+        como("T901")
+        check("ventana todo el día: dentro de horario", rpc("horario_guardar", dias=VENT("00:00", "23:59")).get("ok") and rpc("inicio")["estadoHorario"]["dentro"] is True)
+        como("T900")
+        h3 = rpc("solicitar", items=[linea("guantes_estibaje", "M")])["id"]
+        como("T901")
+        rpc("preparar", id=h3)
+        check("dentro de horario sale sin motivo", rpc("entregar", id=h3).get("ok"))
+        check("sin ventanas → sin restricción", rpc("horario_guardar", dias={}).get("ok") and rpc("inicio")["estadoHorario"]["restringido"] is False)
+
         print("otros")
         como("T900")
         e = rpc("solicitar", items=[linea()])["id"]
@@ -179,6 +237,52 @@ def main():
         f = rpc("solicitar", items=[linea()])["id"]
         check("cancelar", rpc("cancelar", id=f).get("ok"))
         check("acción desconocida", not rpc("nada").get("ok"))
+
+        print("modo Odoo")
+        cur.execute("RESET ROLE")
+        cur.execute(SQL_ODOO.read_text(encoding="utf-8"))
+        cur.execute(SQL.read_text(encoding="utf-8"))          # re-ejecutable con los productos ya cargados
+        como("T900")
+        check("apagado: tallas de la matriz", not rpc("inicio")["odoo"])
+        cur.execute("RESET ROLE")
+        cur.execute("UPDATE historico.epp_config SET odoo = true WHERE id = 1")
+        como("T900")
+        r = rpc("inicio")
+        guantes = next(c for c in r["catalogo"] if c["id"] == "guantes_anticorte")
+        check("tallas salen de los productos de Odoo", guantes["tallas"] == ["S", "M", "L", "XL", "XXL"], guantes["tallas"])
+        check("inicio trae los códigos", r["odoo"] and any(x["codigo"] == "GUA-COR-002" for x in r["productos"]))
+        cuero = next(c for c in r["catalogo"] if c["id"] == "guantes_cuero")
+        check("variantes con nombre", "Napa larga M" in cuero["tallas"] and "Soldador M" in cuero["tallas"], cuero["tallas"])
+        cur.execute("RESET ROLE")
+        cur.execute("UPDATE historico.epp_solicitudes SET estado = 'RECHAZADA' WHERE empleado_id LIKE 'T90%'")
+        como("T900")
+        item = {"eppId": "guantes_anticorte", "talla": "M", "cant": 2, "motivo": "Primera entrega"}
+        n = rpc("solicitar", items=[item])["id"]
+        como("T901")
+        antes = cur.execute("SELECT api.epp('{\"accion\":\"despacho\"}'::jsonb)").fetchone()[0]
+        check("despacho trae productos", len(antes["productos"]) == 144, len(antes["productos"]))
+        check("ingreso se hace en Odoo", "Odoo" in rpc("ingreso", eppId="guantes_anticorte", talla="M", cant=1).get("error", ""))
+        rpc("preparar", id=n)
+        v = rpc("entregar_verificar", id=n)
+        check("verificar devuelve el código de Odoo", v.get("ok") and v["lineas"] == [{"codigo": "GUA-COR-002", "nombre": v["lineas"][0]["nombre"], "cant": 2}], v)
+        check("sin salida de Odoo no se entrega", "Actualiza la app" in rpc("entregar", id=n).get("error", ""))
+        st0 = stock("guantes_anticorte", "M")
+        r = rpc("entregar", id=n, picking="WH/EPP-OUT/00099")
+        check("entregar anota la salida", r.get("ok"), r)
+        check("no toca el stock propio", stock("guantes_anticorte", "M") == st0)
+        check("datos_odoo", rpc("datos_odoo", id=n).get("picking") == "WH/EPP-OUT/00099")
+        como("T903")
+        check("otro no ve los datos", not rpc("datos_odoo", id=n).get("ok"))
+        check("no bodega: sin entrega directa", not rpc("directa", empleadoId="T900", items=[item]).get("ok"))
+        como("T901")
+        pers = rpc("personas")["personas"]
+        check("personas con área asignada", any(x["id"] == "T900" for x in pers) and not any(x["id"] == "T903" for x in pers))
+        check("mi_de trae sus puestos", len(rpc("mi_de", empleadoId="T900")["mi"]) >= 1)
+        check("directa fuera de su puesto", not rpc("directa", empleadoId="T900", items=[{**item, "eppId": "careta_suelda_laser", "talla": "Única"}]).get("ok"))
+        d = rpc("directa", empleadoId="T900", items=[{**item, "talla": "S", "cant": 1}])
+        check("entrega directa nace por retirar", d.get("ok") and estado(d["id"])[0] == "PREPARADA", d)
+        v = rpc("entregar_verificar", id=d["id"])
+        check("directa: verificar", v.get("ok") and v["empleadoId"] == "T900" and v["lineas"][0]["codigo"] == "GUA-COR-001", v)
 
         cur.execute("RESET ROLE")
         con.rollback()

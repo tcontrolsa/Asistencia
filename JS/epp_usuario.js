@@ -2,10 +2,11 @@
 // Pedir EPP se hace por etapas: 1) tu trabajo (solo si tienes más de uno) → 2) qué necesitas → 3) talla y cantidad → 4) enviar.
 (() => {
   const D = window.EppDatos;
+  const rotulo = t => (/^([A-Z][a-z]| )/.test(t) || / /.test(t) ? '' : 'Talla ');   // «Napa larga M», «Blanco»: sin «Talla»
   let app = null;   // contenedor donde se monta (montar)
   const KEY_ID = 'EPP_DEMO_USUARIO';
   let pintando = 0;
-  const arriba = () => { if (app && app.classList.contains('epp-integrado')) app.scrollIntoView({ block: 'start' }); else arriba(); };
+  const arriba = () => { if (app && app.classList.contains('epp-integrado')) app.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0); };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fecha = iso => new Date(iso).toLocaleDateString('es-EC', { day: '2-digit', month: 'short', year: 'numeric' });
   const leerLS = (k, def) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? def; } catch (e) { return def; } };
@@ -77,7 +78,7 @@
           <span class="epp-ico"><i class="fas ${e.icono}"></i></span>
           <div class="epp-card-txt">
             <b>${esc(e.nombre)}</b>
-            <small>${i.talla && i.talla !== 'Única' ? `Talla ${esc(i.talla)} · ` : ''}Entregado ${fecha(i.entregadaEn)}</small>
+            <small>${i.talla && i.talla !== 'Única' ? `${rotulo(i.talla)}${esc(i.talla)} · ` : ''}Entregado ${fecha(i.entregadaEn)}</small>
             <small>${repone}${i.confirmada ? '' : ' · <span class="epp-falta">Falta tu firma</span>'}</small>
           </div>
           <div class="epp-card-fin">
@@ -240,7 +241,7 @@
       <ul class="epp-resumen epp-resumen-caja">${items.map(c => {
         const e = D.eppDe(c.eppId), s = w.sel[c.eppId];
         return `<li><span class="epp-ico mini"><i class="fas ${e.icono}"></i></span><span class="epp-opcion-txt"><b>${s.cant} × ${esc(e.nombre)}</b>
-          <small>${s.talla && s.talla !== 'Única' ? `Talla ${esc(s.talla)} · ` : ''}${esc(s.motivo)}</small></span></li>`;
+          <small>${s.talla && s.talla !== 'Única' ? `${rotulo(s.talla)}${esc(s.talla)} · ` : ''}${esc(s.motivo)}</small></span></li>`;
       }).join('')}</ul>
       <label class="epp-etiqueta">Comentario para bodega (opcional)<textarea id="eppComentario" maxlength="300" rows="2" placeholder="Ej.: lo necesito para el lunes">${esc(w.comentario)}</textarea></label>
       <p class="epp-ayuda"><i class="fas fa-circle-info"></i> Bodega la revisa y te avisa aquí cuando esté lista para retirar.</p>
@@ -297,9 +298,9 @@
       const e = ESTADOS[s.estado];
       return `<article class="epp-sol">
         <header><b>${esc(s.id)}</b><span class="epp-chip ${e[1]}"><i class="fas ${e[2]}"></i> ${e[0]}</span></header>
-        <ul>${s.items.map(i => `<li>${i.cant} × ${esc(D.eppDe(i.eppId).nombre)} <small>${i.talla && i.talla !== 'Única' ? `Talla ${esc(i.talla)} · ` : ''}${esc(i.motivo)}</small></li>`).join('')}</ul>
+        <ul>${s.items.map(i => `<li>${i.cant} × ${esc(D.eppDe(i.eppId).nombre)} <small>${i.talla && i.talla !== 'Única' ? `${rotulo(i.talla)}${esc(i.talla)} · ` : ''}${esc(i.motivo)}</small></li>`).join('')}</ul>
         <footer>
-          <small>Pedida ${fecha(s.creada)}${s.entregadaEn ? ` · Entregada ${fecha(s.entregadaEn)}` : ''}</small>
+          <small>${s.odoo ? `Entregada en bodega ${fecha(s.entregadaEn)}` : `Pedida ${fecha(s.creada)}${s.entregadaEn ? ` · Entregada ${fecha(s.entregadaEn)}` : ''}`}</small>
           ${s.motivoRechazo ? `<p class="epp-nota error">Motivo: ${esc(s.motivoRechazo)}</p>` : ''}
           ${s.estado === 'PREPARADA' ? '<p class="epp-nota">Retíralo en bodega.</p>' : ''}
           <div class="epp-acciones">
@@ -378,7 +379,7 @@
     let firma;
     const d = dialogo(`<form method="dialog">
       <h2>Confirmar lo que recibiste</h2>
-      <ul class="epp-resumen">${s.items.map(i => `<li><span>${i.cant} × ${esc(D.eppDe(i.eppId).nombre)}<small>${i.talla && i.talla !== 'Única' ? `Talla ${esc(i.talla)} · ` : ''}Entregado ${fecha(s.entregadaEn)}</small></span></li>`).join('')}</ul>
+      <ul class="epp-resumen">${s.items.map(i => `<li><span>${i.cant} × ${esc(D.eppDe(i.eppId).nombre)}<small>${i.talla && i.talla !== 'Única' ? `${rotulo(i.talla)}${esc(i.talla)} · ` : ''}Entregado ${fecha(s.entregadaEn)}</small></span></li>`).join('')}</ul>
       <p class="epp-legal">Recibí estos EPP en buen estado.</p>
       <div class="epp-firma"><canvas aria-label="Recuadro de firma"></canvas><button type="button" class="epp-btn mini" data-limpiar>Borrar</button></div>
       <p class="epp-error" hidden>Firma en el recuadro para continuar.</p>

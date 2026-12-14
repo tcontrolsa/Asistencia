@@ -1,10 +1,11 @@
 // Módulo EPP: página del despachador (epp_despacho.html)
 (() => {
   const D = window.EppDatos;
+  const rotulo = t => (/^([A-Z][a-z]| )/.test(t) || / /.test(t) ? '' : 'Talla ');   // «Napa larga M», «Blanco»: sin «Talla»
   let app = null;   // contenedor donde se monta (montar)
   const KEY_ID = 'EPP_DEMO_DESPACHO';
   let pintando = 0;
-  const arriba = () => { if (app && app.classList.contains('epp-integrado')) app.scrollIntoView({ block: 'start' }); else arriba(); };
+  const arriba = () => { if (app && app.classList.contains('epp-integrado')) app.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0); };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fecha = iso => new Date(iso).toLocaleDateString('es-EC', { day: '2-digit', month: 'short', year: 'numeric' });
 
@@ -39,6 +40,7 @@
     finally { ocupado = false; app.classList.remove('epp-ocupado'); }
     pintar();
   }
+  const conOdoo = () => !!(D.usaOdoo && D.usaOdoo());
   const stockDe = (db, i) => (db.stock[`${i.eppId}|${i.talla}`] || {}).cant || 0;
   const pendientesDe = (db, empleadoId) => db.solicitudes.filter(x => x.empleadoId === empleadoId && x.estado === 'ENTREGADA');
 
@@ -49,11 +51,11 @@
     const otras = s.estado === 'PREPARADA' ? pendientesDe(db, s.empleadoId).length : 0;
     const veces = (s.recordatorios || []).length;
     return `<article class="epp-sol">
-      <header><div><b>${esc(c.nombre)}</b><small>${esc(c.area)} · ${esc(c.cargo)}</small></div>
-        <span class="epp-chip ${pend && pend.vencida ? 'error' : e[1]}">${e[0]}${pend ? ` · ${pend.dias} d` : ''}</span></header>
+      <header><div><b>${esc(c.nombre)}</b><small>${s.odoo ? 'Registrada en Odoo' : `${esc(c.area)} · ${esc(c.cargo)}`}</small></div>
+        <span class="epp-chip ${s.odoo ? 'neutro' : pend && pend.vencida ? 'error' : e[1]}">${s.odoo ? 'Entregada en Odoo' : e[0]}${pend ? ` · ${pend.dias} d` : ''}</span></header>
       <ul>${s.items.map(i => {
         const hay = stockDe(db, i), ok = hay >= i.cant;
-        return `<li class="epp-linea"><span>${i.cant} × ${esc(D.eppDe(i.eppId).nombre)}<small>Talla ${esc(i.talla)} · ${esc(i.motivo)}</small></span>
+        return `<li class="epp-linea"><span>${i.cant} × ${esc(D.eppDe(i.eppId).nombre)}<small>${rotulo(i.talla)}${esc(i.talla)} · ${esc(i.motivo)}</small></span>
           ${['PENDIENTE', 'PREPARADA'].includes(s.estado) ? `<span class="epp-chip ${ok ? 'neutro' : 'error'}">${ok ? `Stock ${hay}` : `Falta · hay ${hay}`}</span>` : ''}</li>`;
       }).join('')}</ul>
       ${s.comentario ? `<p class="epp-nota">“${esc(s.comentario)}”</p>` : ''}
@@ -79,7 +81,8 @@
     const banda = eH && eH.restringido ? `<div class="epp-banda ${eH.dentro ? 'ok' : 'alerta'}"><i class="fas fa-clock"></i><span>${eH.dentro
       ? `Dentro del horario de entrega (hasta las ${esc(eH.hasta)})`
       : `Fuera del horario de entrega: solo se entrega EPP de entrega libre o con motivo de urgencia<small>${eH.sinEntregaHoy ? 'Hoy no hay entrega. ' : ''}${esc(eH.proxima)}</small>`}</span></div>` : '';
-    return `${banda}<div class="epp-filtros" role="group" aria-label="Filtrar solicitudes">${Object.entries(FILTROS).map(([k, t]) =>
+    const directa = conOdoo() ? '<div class="epp-acciones"><button class="epp-btn primario" data-a="directa"><i class="fas fa-hand-holding"></i> Entrega directa</button></div>' : '';
+    return `${banda}${directa}<div class="epp-filtros" role="group" aria-label="Filtrar solicitudes">${Object.entries(FILTROS).map(([k, t]) =>
       `<button class="${st.filtro === k ? 'activo' : ''}" data-a="filtro" data-f="${k}" aria-pressed="${st.filtro === k}">${t} <em>${cuenta[k] || 0}</em></button>`).join('')}</div>
       ${lista.length ? `<div class="epp-rejilla">${lista.map(s => tarjeta(db, s)).join('')}</div>`
         : `<div class="epp-vacio"><i class="fas fa-circle-check"></i><b>Nada en ${esc(FILTROS[st.filtro].toLowerCase())}</b></div>`}`;
@@ -99,10 +102,12 @@
         <td data-l="Stock" class="num">${s.cant}</td>
         <td data-l="Mínimo" class="num">${s.min}</td>
         <td data-l="Estado"><span class="epp-chip ${s.cant === 0 ? 'error' : bajo ? 'alerta' : 'ok'}">${s.cant === 0 ? 'Agotado' : bajo ? 'Stock bajo' : 'Disponible'}</span></td>
-        <td class="fin"><button class="epp-btn mini" data-a="ingreso" data-c="${esc(clave)}"><i class="fas fa-plus"></i> Ingreso</button></td>
+        <td class="fin">${conOdoo() ? '' : `<button class="epp-btn mini" data-a="ingreso" data-c="${esc(clave)}"><i class="fas fa-plus"></i> Ingreso</button>`}</td>
       </tr>`);
     }));
-    return `<div class="epp-herr">
+    const avisoOdoo = !conOdoo() ? '' : D.errorOdoo() ? `<div class="epp-banda alerta"><i class="fas fa-plug-circle-xmark"></i><span>No pudimos leer las existencias de Odoo<small>${esc(D.errorOdoo())}</small></span></div>`
+      : '<p class="epp-legal">Existencias de Odoo (bodega de EPP). Los ingresos y devoluciones se registran en Odoo.</p>';
+    return `${avisoOdoo}<div class="epp-herr">
         <label class="epp-busca"><i class="fas fa-search"></i><input id="eppBusca" type="search" placeholder="Buscar artículo o talla" aria-label="Buscar en inventario" value="${esc(st.busca)}"></label>
         <label class="epp-check"><input id="eppBajo" type="checkbox" ${st.soloBajo ? 'checked' : ''}> Solo stock bajo</label>
       </div>
@@ -283,7 +288,7 @@
     return !!(e && e.restringido && !e.dentro && s.items.some(i => !D.libreDe(i.eppId)));
   };
 
-  const lineasDe = (s, extra = '') => s.items.map(i => `${i.cant} × ${esc(D.eppDe(i.eppId).nombre)}<small>Talla ${esc(i.talla)}${extra}</small>`);
+  const lineasDe = (s, extra = '') => s.items.map(i => `${i.cant} × ${esc(D.eppDe(i.eppId).nombre)}<small>${rotulo(i.talla)}${esc(i.talla)}${extra}</small>`);
 
   async function entregar(id) {
     const db = await D.datos(), s = db.solicitudes.find(x => x.id === id);
@@ -346,6 +351,76 @@
     });
   }
 
+  // Entrega directa: 1) persona y artículos de su puesto → 2) la firma de siempre
+  async function directa() {
+    let personas;
+    try { personas = await D.personas(); } catch (e) { return aviso(e.message, 'error'); }
+    const lineas = [];   // { eppId, talla, cant, motivo }
+    let opciones = [], persona = null;
+    const d = dialogo(`<form method="dialog">
+      <h2><i class="fas fa-hand-holding"></i> Entrega directa</h2>
+      <label class="epp-campo">Colaborador<input name="persona" list="eppPersonas" autocomplete="off" placeholder="Escribe el nombre"></label>
+      <datalist id="eppPersonas">${personas.map(p => `<option value="${esc(p.nombre)}">${esc(p.cargo || '')}</option>`).join('')}</datalist>
+      <label class="epp-campo">Artículo<select name="art" disabled><option value="">Primero elige la persona</option></select></label>
+      <label class="epp-campo">Talla o tipo<select name="talla" disabled></select></label>
+      <label class="epp-campo">Cantidad<input name="cant" type="number" min="1" max="50" value="1" inputmode="numeric"></label>
+      <label class="epp-campo">Motivo<select name="motivo">${D.MOTIVOS.map(m => `<option>${esc(m)}</option>`).join('')}</select></label>
+      <button type="button" class="epp-btn mini" data-agregar><i class="fas fa-plus"></i> Agregar</button>
+      <ul class="epp-resumen" data-lineas></ul>
+      <p class="epp-error" hidden></p>
+      <div class="epp-acciones"><button class="epp-btn" value="no" formnovalidate>Volver</button><button class="epp-btn primario" value="si">Continuar</button></div>
+    </form>`, async (f, v) => {
+      if (v !== 'si') return;
+      const antes = new Set((await D.datos()).solicitudes.map(x => x.id));
+      st.filtro = 'PREPARADA'; st.vista = 'solicitudes';
+      await intentar(() => D.entregaDirecta(persona.id, lineas));
+      const nueva = (await D.datos()).solicitudes.find(x => !antes.has(x.id) && x.estado === 'PREPARADA' && x.empleadoId === persona.id);
+      if (nueva) entregar(nueva.id);
+    }, (f, v) => {
+      if (v !== 'si') return true;
+      if (persona && lineas.length) return true;
+      error(persona ? 'Agrega al menos un artículo.' : 'Elige la persona.');
+      return false;
+    });
+    const f = d.querySelector('form'), msg = d.querySelector('.epp-error');
+    const error = t => { msg.textContent = t; msg.hidden = !t; };
+    const pintarTallas = () => {
+      const e = D.eppDe(f.art.value);
+      f.talla.innerHTML = (e.tallas || []).map(t => `<option>${esc(t)}</option>`).join('');
+      f.talla.disabled = !f.art.value;
+      f.cant.max = e.maxCant || 5;
+    };
+    const pintarLineas = () => {
+      d.querySelector('[data-lineas]').innerHTML = lineas.map((l, i) => `<li><span>${l.cant} × ${esc(D.eppDe(l.eppId).nombre)}<small>${esc(l.talla)} · ${esc(l.motivo)}</small></span><button type="button" class="epp-quitar" data-quitar="${i}" aria-label="Quitar"><i class="fas fa-xmark"></i></button></li>`).join('');
+    };
+    f.persona.addEventListener('change', async () => {
+      const p = personas.find(x => x.nombre === f.persona.value) || null;
+      if (p === persona) return;
+      persona = p; lineas.length = 0; pintarLineas(); error('');
+      f.art.disabled = true; f.talla.innerHTML = ''; f.talla.disabled = true;
+      if (!p) return;
+      try {
+        const mi = await D.miDe(p.id);
+        if (persona !== p) return;
+        opciones = [...new Set(mi.flatMap(a => a.puestos.flatMap(x => x.epp.map(e => e.eppId))))];
+        f.art.innerHTML = '<option value="">Elige un artículo</option>' + opciones.map(id => `<option value="${esc(id)}">${esc(D.eppDe(id).nombre)}</option>`).join('');
+        f.art.disabled = false;
+      } catch (e) { error(e.message); }
+    });
+    f.art.addEventListener('change', pintarTallas);
+    d.addEventListener('click', ev => {
+      const q = ev.target.closest('[data-quitar]');
+      if (q) { lineas.splice(Number(q.dataset.quitar), 1); pintarLineas(); }
+      if (!ev.target.closest('[data-agregar]')) return;
+      const cant = Number(f.cant.value), e = D.eppDe(f.art.value);
+      if (!persona || !f.art.value || !f.talla.value) return error('Elige persona, artículo y talla.');
+      if (!(cant >= 1 && cant <= (e.maxCant || 5))) return error(`La cantidad debe ser de 1 a ${e.maxCant || 5}.`);
+      if (lineas.some(l => l.eppId === f.art.value && l.talla === f.talla.value)) return error('Ese artículo ya está en la lista.');
+      lineas.push({ eppId: f.art.value, talla: f.talla.value, cant, motivo: f.motivo.value });
+      error(''); pintarLineas();
+    });
+  }
+
   function montar(cont, opts = {}) {
   app = cont;
   st.vista = 'solicitudes'; st.filtro = 'PENDIENTE'; st.busca = ''; st.clave = ''; st.btn = null;
@@ -369,6 +444,7 @@
     if (a === 'hGuardar') guardarHorario();
     if (a === 'preparar') intentar(() => D.preparar(id, quien()), 'Lista para retirar');
     if (a === 'entregar') entregar(id);
+    if (a === 'directa') directa();
     if (a === 'firmarAqui') firmarAqui(id);
     if (a === 'verFirma') verFirma(id);
     if (a === 'salir') D.salir();

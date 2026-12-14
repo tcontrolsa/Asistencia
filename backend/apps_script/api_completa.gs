@@ -408,6 +408,11 @@ function doPost(e) {
         return ContentService.createTextOutput(JSON.stringify(emitirTokenEvaluacion(data)))
           .setMimeType(ContentService.MimeType.JSON);
       }
+      // EPP conectado al Inventario de Odoo (epp_odoo.gs): el token se verifica en api.epp
+      if (data.accion === 'eppOdoo' && typeof eppOdoo === 'function') {
+        return ContentService.createTextOutput(JSON.stringify(eppOdoo(data)))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
       if (data.accion === 'evalRpc' && typeof proxyEvaluacion === 'function') {
         return ContentService.createTextOutput(JSON.stringify(proxyEvaluacion(data)))
           .setMimeType(ContentService.MimeType.JSON);

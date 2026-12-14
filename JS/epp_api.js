@@ -11,7 +11,9 @@
 
   const KEY_SESION = 'tcontrol_sesion_eval';
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const st = { ses: null, modo: 'colaborador', yo: null, bodega: false, mi: [], catalogo: [], solicitudes: [], stock: {}, horario: null };
+  const st = { ses: null, modo: 'colaborador', yo: null, bodega: false, mi: [], catalogo: [], solicitudes: [], stock: {}, horario: null,
+    // Modo Odoo: las existencias y las salidas las lleva Odoo (Apps Script epp_odoo.gs)
+    odoo: false, productos: [], stockOdooEn: 0, errorOdoo: '', enOdoo: [], enOdooEn: 0 };
 
   function sesionGuardada() {
     try {
@@ -64,16 +66,73 @@
     return r;
   }
 
+  // Llamada a Apps Script para lo que vive en Odoo
+  async function odooPedir(op, datos = {}) {
+    const r = await window.FirebaseBackend._post({ accion: 'eppOdoo', op, token: st.ses.token, ...datos });
+    if (r && r.sesion) { cerrarSesion(); setTimeout(() => (window.EppDatos.alVencer ? window.EppDatos.alVencer() : location.reload()), 1500); throw vencida(); }
+    if (!r || r.ok !== true) throw Object.assign(new Error((r && r.error) || 'No pudimos conectar con Odoo'), r && r.fueraHorario ? { fueraHorario: true } : {});
+    return r;
+  }
+
+  async function cargarStockOdoo() {
+    if (Date.now() - st.stockOdooEn < 90000) return;
+    try {
+      const r = await odooPedir('stock');
+      st.stock = Object.fromEntries(st.productos.map(p => [`${p.eppId}|${p.talla}`, { cant: r.stock[p.codigo] || 0, min: 2 }]));
+      st.stockOdooEn = Date.now();
+      st.errorOdoo = '';
+    } catch (e) {
+      if (e.sesion) throw e;
+      st.errorOdoo = e.message;
+    }
+  }
+
+  // Entregas hechas directamente en Odoo: se muestran junto a las de la app (solo lectura)
+  function comoSolicitudes(salidas) {
+    const porCodigo = Object.fromEntries(st.productos.map(p => [p.codigo, p]));
+    return salidas.map(s => ({
+      id: s.picking, odoo: true, empleadoId: st.modo === 'despacho' ? `odoo:${s.nombre}` : st.yo.id, nombre: s.nombre, area: '', cargo: '',
+      estado: 'CONFIRMADA', comentario: '', creada: s.fecha, entregadaEn: s.fecha, confirmadaEn: s.fecha, recordatorios: [],
+      items: s.items.map(i => {
+        const p = porCodigo[i.codigo];
+        return { eppId: p ? p.eppId : i.nombre, talla: p ? p.talla : 'Única', cant: i.cant, motivo: 'Entregado en bodega' };
+      })
+    }));
+  }
+  async function cargarHistorialOdoo() {
+    if (Date.now() - st.enOdooEn < 300000) return;
+    st.enOdooEn = Date.now();
+    try {
+      const r = await odooPedir('historial', st.modo === 'despacho' ? { todos: '1' } : {});
+      st.enOdoo = comoSolicitudes(r.salidas || []);
+      if (window.EppDatos._alActualizar && st.enOdoo.length && !document.getElementById('eppDlg')) window.EppDatos._alActualizar();
+    } catch (e) { st.enOdooEn = 0; console.warn('EPP: sin historial de Odoo', e); }
+  }
+
   async function recargar() {
     const i = await rpc({ accion: 'inicio' });
-    Object.assign(st, { yo: i.yo, bodega: i.bodega, mi: i.mi || [], catalogo: i.catalogo, solicitudes: i.solicitudes, horario: i.horario || null });
+    Object.assign(st, { yo: i.yo, bodega: i.bodega, mi: i.mi || [], catalogo: i.catalogo, solicitudes: i.solicitudes, horario: i.horario || null,
+      odoo: !!i.odoo, productos: i.productos || [] });
     if (st.modo === 'despacho' && st.bodega) {
       const d = await rpc({ accion: 'despacho' });
       st.solicitudes = d.solicitudes;
-      st.stock = Object.fromEntries(d.stock.map(k => [`${k.eppId}|${k.talla}`, { cant: k.cant, min: k.min }]));
+      if (!st.odoo) st.stock = Object.fromEntries(d.stock.map(k => [`${k.eppId}|${k.talla}`, { cant: k.cant, min: k.min }]));
+      else await cargarStockOdoo();
     }
+    if (st.odoo) cargarHistorialOdoo();   // sin esperar: la pantalla no depende de esto
   }
   const accion = async p => { const r = await rpc(p); await recargar(); return r; };
+
+  // Firma tomada después de entregar: se copia a Odoo sin detener la pantalla
+  const firmaAOdoo = ids => { if (st.odoo) odooPedir('firma', { ids: JSON.stringify(ids) }).catch(e => console.warn('EPP: firma sin copiar a Odoo', e)); };
+
+  async function entregarOdoo(id, firma, pendientes, urgente) {
+    try {
+      await odooPedir('entregar', { id, firma: firma || '', pendientes: JSON.stringify(pendientes), urgente });
+    } finally { st.stockOdooEn = 0; }
+    await recargar();
+    if (firma && pendientes.length) firmaAOdoo(pendientes);
+  }
 
   function pedirPin(app) {
     let id = '';
@@ -131,7 +190,7 @@
     puestosDe: () => st.mi,
     colaborador(id) {
       if (st.yo && st.yo.id === id) return st.yo;
-      const s = st.solicitudes.find(x => x.empleadoId === id);
+      const s = st.solicitudes.concat(st.enOdoo).find(x => x.empleadoId === id);
       return s ? { id, nombre: s.nombre, area: s.area || '', cargo: s.cargo || '' } : { id, nombre: id, area: '', cargo: '' };
     },
 
@@ -153,19 +212,26 @@
     ESQUELETO: '<div class="epp-esq" role="status" aria-label="Cargando"><span></span><span></span><span></span></div><p class="epp-cargando-txt">Cargando…</p>',
     salir() { cerrarSesion(); location.reload(); },
 
-    async datos() { return { solicitudes: st.solicitudes, stock: st.stock }; },
-    async misEpp(id) { return base.calcularMisEpp(st.solicitudes, id, st.mi); },
+    async datos() { return { solicitudes: st.odoo ? st.solicitudes.concat(st.enOdoo) : st.solicitudes, stock: st.stock }; },
+    async misEpp(id) { return base.calcularMisEpp((await this.datos()).solicitudes, id, st.mi); },
+    usaOdoo: () => st.odoo,
+    errorOdoo: () => st.errorOdoo,
+    // Entrega directa: bodega elige persona y artículos; nace «por retirar» y se entrega con el mismo paso
+    personas: async () => (await rpc({ accion: 'personas' })).personas,
+    miDe: async empleadoId => (await rpc({ accion: 'mi_de', empleadoId })).mi,
+    entregaDirecta: (empleadoId, items) => accion({ accion: 'directa', empleadoId, items }),
     async verFirma(id) { return (await rpc({ accion: 'ver_firma', id })).firma; },
 
     crearSolicitud: (_, items, comentario) => accion({ accion: 'solicitar', items, comentario }),
     cancelar: id => accion({ accion: 'cancelar', id }),
-    confirmar: (id, _, firma) => accion({ accion: 'firmar', id, firma }),
+    confirmar: async (id, _, firma) => { await accion({ accion: 'firmar', id, firma }); firmaAOdoo([id]); },
     preparar: id => accion({ accion: 'preparar', id }),
     rechazar: (id, _, motivo) => accion({ accion: 'rechazar', id, motivo }),
-    entregar: (id, _, firma, pendientes = [], urgente = '') => accion({ accion: 'entregar', id, firma, pendientes, urgente }),
+    entregar: (id, _, firma, pendientes = [], urgente = '') =>
+      st.odoo ? entregarOdoo(id, firma, pendientes, urgente) : accion({ accion: 'entregar', id, firma, pendientes, urgente }),
     guardarHorario: h => accion({ accion: 'horario_guardar', dias: h.dias, sinEntrega: h.sinEntrega, nota: h.nota }),
     marcarLibre: (eppId, libre) => accion({ accion: 'libre', eppId, libre }),
-    firmarEnBodega: (ids, firma) => accion({ accion: 'firmar_bodega', ids, firma }),
+    firmarEnBodega: async (ids, firma) => { await accion({ accion: 'firmar_bodega', ids, firma }); firmaAOdoo(ids); },
     recordar: id => accion({ accion: 'recordar', id }),
     ingresarStock(clave, cant) {
       const [eppId, talla] = clave.split('|');
