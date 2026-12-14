@@ -6576,3 +6576,32 @@ i.vac-dia { width: 14px; height: 14px; padding: 0; border-radius: 4px; display: 
     #subpanel-asistencia-mapa .mapa-matrix-cell { min-width: 68px; }
     #subpanel-asistencia-mapa .mapa-matrix-table .col-emp-sticky { min-width: 205px; max-width: 225px; }
     #subpanel-asistencia-mapa .mapa-matrix-table td.col-emp-sticky span { white-space: nowrap; }
+
+    /* Tarjetas de planificación (mapa de asistencia) */
+    #mapaTarjetasContainer.mapa-cards-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; align-items: start; }
+    .pl-barra, .pl-nota, .pl-cargos, .pl-proys, .pl-aviso { grid-column: 1 / -1; }
+    .pl-barra { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 8px 10px; }
+    .pl-barra label { font-size: 11.5px; font-weight: 700; color: #475569; display: inline-flex; align-items: center; gap: 5px; }
+    .pl-barra input, .pl-barra select, .pl-barra button { height: 30px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 8px; font-family: inherit; font-size: 11.5px; font-weight: 600; color: #334155; background: #fff; }
+    .pl-barra button { cursor: pointer; } .pl-barra button:hover { background: #f1f5f9; }
+    .pl-nota { font-size: 11.5px; color: #64748b; }
+    .pl-ley { display: inline-flex; flex-wrap: wrap; gap: 10px; margin-left: 10px; }
+    .pl-ley i, .pl-tramo i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; flex: 0 0 8px; }
+    .pl-cargos { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; }
+    .pl-cargo { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 6px 8px; cursor: pointer; text-align: left; font-family: inherit; }
+    .pl-cargo.on { border-color: #2563eb; background: #eff6ff; }
+    .pl-cargo span { display: block; font-size: 10.5px; font-weight: 700; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pl-cargo b { font-size: 18px; color: #15803d; } .pl-cargo small { font-size: 11px; color: #94a3b8; }
+    .pl-cargo em { display: block; font-style: normal; font-size: 10px; color: #94a3b8; }
+    .pl-proys { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pl-proys > div { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; padding: 5px 10px; font-size: 11px; color: #9a3412; }
+    .pl-proys b { display: block; } .pl-proys span { color: #c2410c; }
+    .pl-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .pl-cab { display: flex; gap: 8px; align-items: center; min-width: 0; } .pl-quien { min-width: 0; cursor: pointer; }
+    .pl-nom { font-size: 12px; font-weight: 750; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pl-sub { font-size: 10.5px; color: #64748b; }
+    .pl-estado { font-size: 11.5px; font-weight: 800; border-radius: 8px; padding: 4px 8px; }
+    .pl-ok { background: #f0fdf4; color: #15803d; } .pl-medio { background: #fffbeb; color: #b45309; } .pl-no { background: #f1f5f9; color: #64748b; }
+    .pl-dias { display: flex; gap: 2px; } .pl-dias span { flex: 1; height: 14px; border-radius: 3px; min-width: 3px; }
+    .pl-tramo { font-size: 10.5px; color: #475569; display: flex; align-items: baseline; }
+    .pl-aviso { padding: 24px; text-align: center; color: #64748b; font-size: 12.5px; } .pl-error { color: #b91c1c; padding: 6px; }

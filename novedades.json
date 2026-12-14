@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "id": "2026-12-14-planificacion",
+      "fecha": "2026-12-14",
+      "titulo": "Planificación de proyectos en el Mapa de Asistencia",
+      "texto": "En el panel, la pestaña «Planificación» del Mapa de Asistencia muestra quién está libre entre dos fechas, por cargo, con los proyectos de campo, vacaciones y permisos. Se puede descargar a Excel.",
+      "para": "supervisores",
+      "tarjeta": false
+    },
+    {
       "id": "2026-12-14-mapa",
       "fecha": "2026-12-14",
       "titulo": "Mapa de Asistencia más claro",
