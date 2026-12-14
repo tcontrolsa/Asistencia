@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "id": "2026-12-14-equipos-desempeno",
+      "fecha": "2026-12-14",
+      "titulo": "Equipos en Desempeño",
+      "texto": "En Desempeño → Resultados, la vista «Equipos» muestra cada evaluador con su gente, quién está evaluado en el mes y a quién le falta.",
+      "para": "supervisores",
+      "tarjeta": false
+    },
+    {
       "id": "2026-12-14-planificacion",
       "fecha": "2026-12-14",
       "titulo": "Planificación de proyectos en el Mapa de Asistencia",

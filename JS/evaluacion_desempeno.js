@@ -1530,7 +1530,11 @@
       if (a === 'exportar') exportarExcel(st, opts);
       if (a === 'exportar-sin') exportarSinEvaluar(st, opts);
       if (a === 'r-actualizar') cargarTodas(st, opts);
-      if (a === 'r-vista') { st.rVista = b.dataset.v; pintarResultados(st, opts); }
+      if (a === 'r-vista') {
+        st.rVista = b.dataset.v;
+        if (st.rVista === 'equipos' && !periodoValido(st.filtro.periodo)) st.filtro.periodo = periodoPorDefecto();
+        pintarResultados(st, opts);
+      }
       // Ordenar por resultado: sin orden → mayor a menor → menor a mayor → sin orden
       if (a === 'r-orden') { st.filtro.orden = { '': 'desc', desc: 'asc', asc: '' }[st.filtro.orden || '']; pintarResultados(st, opts); }
     };
@@ -1541,6 +1545,7 @@
       if (a === 'r-estado') { st.filtro.estado = el.value; pintarResultados(st, opts); }
       if (a === 'r-interv') { st.filtro.interv = el.value; pintarResultados(st, opts); }
       if (a === 'r-nivel') { st.filtro.nivel = el.value; pintarResultados(st, opts); }
+      if (a === 'r-solo') { st.filtro.solo = el.value; pintarResultados(st, opts); }
     };
     st.onInput = (a, el) => {
       if (a === 'r-q') {
@@ -1661,9 +1666,10 @@
     const cuenta = k => todas.filter(x => x.estado === k).length;
     const unidades = [...new Set((opts.empleados() || []).map(unidadDe).filter(Boolean))].sort();
     const promDim = k => conEval.length ? conEval.reduce((s, x) => s + Number((x.ev.dimensiones[k] || {}).porcentaje || 0), 0) / conEval.length : 0;
+    // La vista Equipos es siempre de un mes o trimestre concreto
     const opcionesPer = periodosDisponibles(trimestral() ? 8 : 12).map(m => `<option value="${m}" ${m === f.periodo ? 'selected' : ''}>${etiquetaPeriodo(m)}</option>`).join('')
-      + `<option value="DIA75" ${f.periodo === 'DIA75' ? 'selected' : ''}>Seguimiento Día 75 (nuevos ingresos)</option>`
-      + `<option value="TODAS" ${f.periodo === 'TODAS' ? 'selected' : ''}>Todas las evaluaciones</option>`;
+      + (st.rVista === 'equipos' ? '' : `<option value="DIA75" ${f.periodo === 'DIA75' ? 'selected' : ''}>Seguimiento Día 75 (nuevos ingresos)</option>`
+      + `<option value="TODAS" ${f.periodo === 'TODAS' ? 'selected' : ''}>Todas las evaluaciones</option>`);
     const etiquetaEstado = { 'en-prueba': '<span class="ev-chip ev-chip-pend">En período de prueba</span>', 'pendiente': '<span class="ev-chip ev-chip-pend">Pendiente</span>', 'vencida': '<span class="ev-chip ev-chip-warn"><i class="fas fa-lock"></i> Plazo vencido</span>', 'sin-evaluador': '<span class="ev-chip ev-chip-warn">Sin evaluador</span>' };
     const barra = `<div class="ev-card ev-barra-r">
         <select class="ev-select" data-ev="r-periodo">${opcionesPer}</select>
@@ -1672,6 +1678,7 @@
         <div class="ev-seg" role="tablist">
           <button class="${st.rVista === 'dashboard' ? 'ev-seg-on' : ''}" data-ev="r-vista" data-v="dashboard"><i class="fas fa-chart-pie"></i> Dashboard</button>
           <button class="${st.rVista === 'tabla' ? 'ev-seg-on' : ''}" data-ev="r-vista" data-v="tabla"><i class="fas fa-list"></i> Colaboradores</button>
+          <button class="${st.rVista === 'equipos' ? 'ev-seg-on' : ''}" data-ev="r-vista" data-v="equipos"><i class="fas fa-users"></i> Equipos</button>
         </div>
         <div class="ev-acciones-der">
           <button class="ev-btn ev-btn-sm" data-ev="r-actualizar" title="Volver a cargar desde la base"><i class="fas fa-sync-alt"></i> Actualizar</button>
@@ -1681,6 +1688,10 @@
     const errorHtml = st.error ? `<div class="ev-card ev-error-card"><i class="fas fa-exclamation-triangle"></i> ${esc(st.error)}</div>` : '';
     if (st.rVista === 'dashboard') {
       c.innerHTML = `<div class="ev-root">${errorHtml}${barra}${dashboardHtml(st, opts)}${pieMedicion()}</div>`;
+      return;
+    }
+    if (st.rVista === 'equipos') {
+      c.innerHTML = `<div class="ev-root">${errorHtml}${barra}${equiposHtml(st, opts, etiquetaEstado)}${pieMedicion()}</div>`;
       return;
     }
     c.innerHTML = `<div class="ev-root">
@@ -1730,6 +1741,55 @@
       </div>
       ${pieMedicion()}
     </div>`;
+  }
+
+  // Vista «Equipos»: cada evaluador con las personas que hoy le corresponden y cómo va cada una en el período
+  function equiposHtml(st, opts, etiquetaEstado) {
+    const f = st.filtro, per = f.periodo, ant = periodoAnterior(per), q = String(f.q || '').trim().toLowerCase();
+    const activos = (opts.empleados() || []).filter(e => String(e.activo || 'SI').toUpperCase() !== 'NO' && !e.esEliminado);
+    const porId = new Map(activos.map(e => [String(e.id), e]));
+    const filaDe = new Map(filasResultados(st, opts).map(x => [String(x.emp.id), x]));
+    const falta = x => !!x && !x.ev && ['pendiente', 'vencida', 'sin-evaluador'].includes(x.estado);
+    const equipos = new Map();
+    activos.filter(e => esEvaluado(e) && (!f.unidad || unidadDe(e) === f.unidad) && (!f.area || areaDe(e) === f.area)).forEach(e => {
+      const k = String(e.evaluador_id || '');
+      if (!equipos.has(k)) equipos.set(k, []);
+      equipos.get(k).push(e);
+    });
+    let lista = [...equipos].map(([id, miembros]) => {
+      const nombre = id ? (porId.get(id) || {}).nombre || `ID ${id} (no está activo)` : 'Sin evaluador';
+      miembros.sort((a, b) => Number(falta(filaDe.get(String(b.id)))) - Number(falta(filaDe.get(String(a.id)))) || String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'));
+      const corresponden = miembros.filter(m => filaDe.has(String(m.id)));
+      return { id, nombre, miembros, total: corresponden.length, hechas: corresponden.filter(m => filaDe.get(String(m.id)).ev).length, faltan: corresponden.filter(m => falta(filaDe.get(String(m.id)))).length };
+    });
+    const totalFaltan = lista.reduce((s, g) => s + g.faltan, 0), conFaltan = lista.filter(g => g.id && g.faltan).length, nEval = lista.filter(g => g.id).length;
+    if (f.solo === 'faltan') lista = lista.filter(g => g.faltan);
+    if (q) lista = lista.filter(g => `${g.nombre} ${g.id}`.toLowerCase().includes(q) || g.miembros.some(m => `${m.nombre} ${m.id}`.toLowerCase().includes(q)));
+    lista.sort((a, b) => b.faltan - a.faltan || a.nombre.localeCompare(b.nombre, 'es'));
+    const resultado = ev => ev && !retenida(ev) ? `<strong class="ev-tx-k ${clasePct(ev.porcentaje)}">${pct(ev.porcentaje)}</strong>` : '<span class="ev-muted">—</span>';
+    const miembro = m => {
+      const id = String(m.id), x = filaDe.get(id), evs = evalsDe(st, id);
+      const previa = evs.find(e => e.periodo === ant && e.tipo !== 'DIA75');
+      return `<tr ${evs.length ? `data-ev="persona" data-emp="${esc(id)}" class="ev-fila-click${falta(x) ? ' ev-eq-falta' : ''}" title="Ver dashboard"` : `class="${falta(x) ? 'ev-eq-falta' : ''}"`}>
+        <td><strong>${esc(m.nombre || id)}</strong><span class="ev-muted ev-small"> · ${esc(id)}</span>${!evs.length && falta(x) ? ' <span class="ev-chip ev-chip-warn">Nunca evaluado</span>' : ''}</td>
+        <td>${!x ? '<span class="ev-muted ev-small">No corresponde (ingresó después)</span>' : x.ev ? chipEstado(x.ev) : etiquetaEstado[x.estado]}</td>
+        <td class="ev-num">${resultado(x && x.ev)}</td>
+        <td class="ev-num">${resultado(previa)}</td>
+      </tr>`;
+    };
+    return `<div class="ev-card">
+        <div class="ev-filtros">
+          <input type="search" data-ev="r-q" placeholder="Buscar evaluador o colaborador" value="${esc(f.q)}">
+          <select class="ev-select" data-ev="r-solo"><option value="">Todos los equipos</option><option value="faltan" ${f.solo === 'faltan' ? 'selected' : ''}>Solo con evaluaciones faltantes</option></select>
+        </div>
+        <p class="ev-muted ev-small"><strong>${nEval}</strong> evaluadores · <strong>${conFaltan}</strong> con evaluaciones faltantes · <strong>${totalFaltan}</strong> personas sin evaluar en ${esc(etiquetaPeriodo(per))}. Los equipos son los asignados hoy. «Nunca evaluado» = sin evaluaciones en los últimos 12 meses.</p>
+      </div>
+      <div class="ev-equipos">${lista.map(g => `<div class="ev-card ev-equipo">
+        <div class="ev-equipo-cab"><div><strong>${esc(g.nombre)}</strong>${g.id ? `<span class="ev-muted ev-small"> · ${esc(g.id)}</span>` : ''}</div>
+          <span class="ev-chip ${g.faltan ? 'ev-chip-warn' : 'ev-chip-ok'}">${g.hechas} de ${g.total} evaluados</span></div>
+        <div class="ev-tabla-wrap"><table class="ev-tabla"><thead><tr><th>Colaborador</th><th>Estado</th><th>${esc(etiquetaCorta(per))}</th><th>${esc(etiquetaCorta(ant))}</th></tr></thead>
+          <tbody>${g.miembros.map(miembro).join('')}</tbody></table></div>
+      </div>`).join('') || '<div class="ev-card ev-vacio">Ningún equipo para este filtro.</div>'}</div>`;
   }
 
   function historialHtml(st, e) {

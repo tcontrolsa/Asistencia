@@ -369,3 +369,11 @@
 .ev-acepta { max-width: 640px; margin: 0 auto; }
 .ev-acepta ul { margin: 8px 0 10px 18px; padding: 0; font-size: 13.5px; line-height: 1.5; }
 .ev-acepta li { margin-bottom: 4px; }
+
+/* Resultados → Equipos */
+.ev-equipos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 12px; align-items: start; }
+.ev-equipos .ev-card { margin: 0; }
+.ev-equipo { min-width: 0; }
+.ev-equipo-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.ev-equipo .ev-tabla th, .ev-equipo .ev-tabla td { padding: 6px 8px; font-size: 12px; }
+.ev-equipo tr.ev-eq-falta td { background: #fef2f2; }
