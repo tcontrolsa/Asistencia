@@ -2580,11 +2580,30 @@ function conTiempoLimite(promesa, ms) {
 
 // Bitácora inmutable de intentos (colección 'logs'). Si no hay red, queda en el teléfono y se sube después.
 const CLAVE_BITACORA = 'tcontrol_bitacora_pendiente';
+// La cola vive también en memoria: con el almacenamiento del teléfono lleno, guardar en localStorage falla y
+// antes la línea se perdía sin aviso. Cada línea se quita de la cola por su clave, solo después de enviarla.
+let _colaBitacora = [];
+const _bitacoraEnviada = new Set();
+const claveLineaBitacora = e => `${e.intento}|${e.fase}`;
+function leerColaBitacora() {
+    let guardada = [];
+    try { guardada = JSON.parse(localStorage.getItem(CLAVE_BITACORA) || '[]'); } catch (e) { }
+    const vistas = new Set();
+    return [...guardada, ..._colaBitacora].filter(e => {
+        const k = claveLineaBitacora(e);
+        if (vistas.has(k) || _bitacoraEnviada.has(k)) return false;
+        vistas.add(k);
+        return true;
+    }).slice(-200);
+}
+function guardarColaBitacora(cola) {
+    _colaBitacora = cola;
+    try { localStorage.setItem(CLAVE_BITACORA, JSON.stringify(cola)); return true; } catch (e) { return false; }
+}
 function bitacoraIntento(ev) {
-    let cola = [];
-    try { cola = JSON.parse(localStorage.getItem(CLAVE_BITACORA) || '[]'); } catch (e) { }
-    cola.push(ev);
-    try { localStorage.setItem(CLAVE_BITACORA, JSON.stringify(cola.slice(-200))); } catch (e) { }
+    const linea = { ...ev };
+    // Si el teléfono no deja guardar, queda anotado en la propia línea (para saber a quién le pasa)
+    if (!guardarColaBitacora([...leerColaBitacora(), linea])) linea.almacenamiento_lleno = true;
     enviarBitacoraPendiente();
 }
 let _enviandoBitacora = false;
@@ -2592,13 +2611,12 @@ async function enviarBitacoraPendiente() {
     if (_enviandoBitacora || !navigator.onLine || !window.FirebaseBackend || !window.FirebaseBackend.registrarIntentoMarcacion) return;
     _enviandoBitacora = true;
     try {
-        let cola = [];
-        try { cola = JSON.parse(localStorage.getItem(CLAVE_BITACORA) || '[]'); } catch (e) { }
-        while (cola.length) {
+        let cola;
+        while ((cola = leerColaBitacora()).length) {
             try { await conTiempoLimite(window.FirebaseBackend.registrarIntentoMarcacion(cola[0]), 15000); }
             catch (e) { if (!/permission|exists|PERMISSION/i.test(String(e && e.message))) break; }  // ya existía: se descarta
-            cola.shift();
-            try { localStorage.setItem(CLAVE_BITACORA, JSON.stringify(cola)); } catch (e) { }
+            _bitacoraEnviada.add(claveLineaBitacora(cola[0]));
+            guardarColaBitacora(leerColaBitacora());   // se relee: pudieron entrar líneas nuevas durante el envío
         }
     } finally { _enviandoBitacora = false; }
 }
