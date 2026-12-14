@@ -6539,6 +6539,15 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
       if (razonTextoFinal && !['vacación', 'vacacion', 'vacaciones', 'laboral'].includes(razonTextoFinal.toLowerCase())) {
         badgesNovedades.push(razonDisplayHtml);
       }
+      // Permisos por horas: no crean registro de asistencia, se leen de la solicitud (con su estado si no está aprobado)
+      solicitudesPermisoEmp.filter(s => s.modalidad === 'HORAS' && s.desde === f && !s.eliminada && s.estado !== 'CANCELADA').forEach(s => {
+        const [clase, icono, nombre] = s.tipo === 'PERMISO_MEDICO' ? ['badge-med', 'fa-briefcase-medical', 'Médico']
+          : s.tipo === 'CALAMIDAD' ? ['badge-just', 'fa-house', 'Calamidad'] : ['badge-pers', 'fa-user', 'Personal'];
+        const estado = /^PENDIENTE/.test(s.estado) ? 'pendiente' : /^(RECHAZADA|CADUCADA)$/.test(s.estado) ? 'no aprobado' : '';
+        const horario = `${s.hora_desde || ''}–${s.regreso_pendiente ? '?' : (s.hora_hasta || '')}`;
+        const detalle = `Permiso ${nombre.toLowerCase()} de ${horario}` + (estado ? ` · ${estado}` : s.resuelta_por ? ` · ${s.estado === 'REGISTRADA' ? 'registrado' : 'aprobado'} por ${s.resuelta_por}` : '');
+        badgesNovedades.push(`<span class="badge-tiempo ${clase}"${estado ? ' style="background:#f1f5f9; color:#64748b; border:1px dashed #94a3b8;"' : ''} title="${escapeHtml(detalle)}"><i class="fas ${icono}" style="font-size:9px;"></i> ${nombre} ${escapeHtml(horario)}${estado ? ` (${estado})` : ''}</span>`);
+      });
       const celdaNovedadesHtml = badgesNovedades.length > 0
         ? `<div style="display:flex; align-items:center; justify-content:center; gap:4px; flex-wrap:wrap;">${badgesNovedades.join(' ')}</div>`
         : '<span style="color:#94a3b8; font-size:11px;">Normal</span>';
