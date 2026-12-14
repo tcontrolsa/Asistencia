@@ -2352,8 +2352,30 @@ window.FirebaseBackend = {
         return { ok: true, cambios };
     },
 
+    // Permisos por horas aprobados o registrados, para no contar como atraso la hora del permiso.
+    // Gestores: los de todos; el resto: solo los suyos (lo que permiten las reglas).
+    async cargarPermisosHoras() {
+        try {
+            if (!firebase.auth) return;
+            const auth = firebase.auth();
+            const u = auth.currentUser || await new Promise(res => {
+                const fin = x => { clearTimeout(t); baja(); res(x); };
+                const t = setTimeout(() => fin(null), 2500);
+                const baja = auth.onAuthStateChanged(x => setTimeout(() => fin(x), 0));
+            });
+            if (!u || !window.ReglasJornada) return;
+            const rol = ((await u.getIdTokenResult()).claims || {}).rol;
+            const col = db.collection('solicitudes_permiso');
+            const snap = await (['master', 'admin', 'supervisor'].includes(rol)
+                ? col.where('modalidad', '==', 'HORAS') : col.where('empleadoId', '==', u.uid)).get();
+            window.ReglasJornada.registrarPermisosHoras(snap.docs.map(d => d.data()));
+        } catch (e) {
+            console.warn('No se pudieron leer los permisos por horas:', e.message || e);
+        }
+    },
+
     async cargarAjustesDescanso() {
-        await this.cargarToleranciaAtraso();
+        await Promise.all([this.cargarToleranciaAtraso(), this.cargarPermisosHoras()]);
         try {
             const snap = await db.collection('configuracion').doc('ajustes_descanso').get();
             window._ajustesDescanso = (snap.exists && snap.data().dias) || {};

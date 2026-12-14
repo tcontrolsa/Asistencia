@@ -830,7 +830,8 @@ function desgloseDescontarTexto(b, aDescontar) {
   if (b.tiempoJustificado) lineas.push(`Tiempo justificado ${t(b.tiempoJustificado)} (no se descuenta)`);
   if (b.tiempoPersonal) lineas.push(`Permiso personal ${t(b.tiempoPersonal)} (sí se descuenta)`);
   if (sinJustificar) lineas.push(`Sin justificar ${t(sinJustificar)}`);
-  if (b.atrasoMinsDia && b.atrasoMinsDia > (b.rawTJ || 0)) lineas.push(`Atraso ${t(b.atrasoMinsDia)}`);
+  const atrasoSinPermiso = (b.atrasoMinsDia || 0) - (b.atrasoConPermiso || 0);
+  if (atrasoSinPermiso > 0 && b.atrasoMinsDia > (b.rawTJ || 0)) lineas.push(`Atraso ${t(atrasoSinPermiso)}`);
   if (b.penalSinSalida) lineas.push(`No registró salida +${t(b.penalSinSalida)}`);
   lineas.push(`Descuento del día ${t(b.rawDescuento)}`);
   if (b.consumo4h) lineas.push(`Bolsa de 4 h usada hoy −${t(b.consumo4h)} (quedan ${t(b.saldoBolsa)} para el resto del período)`);
@@ -857,7 +858,8 @@ function motivosDescuento(b, { sinMarcas = false, conRegistros = false, pasante 
     return out;
   }
   agregar('sinsalida', 'No registró salida', b.penalSinSalida);
-  agregar('atraso', 'Atraso', b.atrasoMinsDia);
+  agregar('personal', 'Permiso personal', b.atrasoConPermiso);
+  agregar('atraso', 'Atraso', (b.atrasoMinsDia || 0) - (b.atrasoConPermiso || 0));
   agregar('anticipada', 'Salida anticipada', b.salidaTempMinsDia);
   agregar('faltante', pasante ? 'Entrada sin salida (pasante)' : 'Tiempo faltante sin justificar', resto);
   return out;
@@ -1833,7 +1835,7 @@ function cargarDashboard() {
     if (entr) {
       hoyP++;
       let m = obtenerMinutos(entr.hora);
-      if (m !== null && !esFestivoHoy && m > refEntradaDe(e, hoy) + window.ReglasJornada.toleranciaDe(hoy) && !esPas) hoyT++;   // sábado, domingo y feriado: sin atraso
+      if (!esFestivoHoy && window.ReglasJornada.atrasoNeto(e.id, hoy, m, refEntradaDe(e, hoy)) > 0 && !esPas) hoyT++;   // sábado, domingo y feriado: sin atraso
       if (sal) hoySalieron++;
     } else {
       hoyA++;
@@ -1863,7 +1865,7 @@ function cargarDashboard() {
         let m = obtenerMinutos(r.hora);
         const esFestivoR = esFeriadoODomingo(r.fecha) || (new Date(r.fecha + 'T12:00:00').getDay() === 6);
         const refEntradaR = esFestivoR ? 420 : refEntradaDe(e, r.fecha);
-        if (m !== null && !esFestivoR && m > refEntradaR + window.ReglasJornada.toleranciaDe(r.fecha)) tard++;
+        if (!esFestivoR && window.ReglasJornada.atrasoNeto(e.id, r.fecha, m, refEntradaR) > 0) tard++;
       });
 
       const resAlm = calcularAlmuerzosPeriodo(e, periodo.inicio, hoy_);
@@ -2127,9 +2129,10 @@ function cargarDashboard() {
           nE++;
           const esFestivoF = esFeriadoODomingo(fecha) || new Date(fecha + 'T12:00:00').getDay() === 6;
           const refEntF = refEntradaDe(e, fecha);
-          if (m > refEntF + window.ReglasJornada.toleranciaDe(fecha) && !esPasanteEmp && !esFestivoF) {
+          const netoF = window.ReglasJornada.atrasoNeto(e.id, fecha, m, refEntF);
+          if (netoF > 0 && !esPasanteEmp && !esFestivoF) {
             tardE++;
-            let diffMin = m - refEntF;
+            let diffMin = netoF;
             minutosTardE += diffMin;
             let fechaLegible = `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
             detallesTardanzas.push(`${fechaLegible} (${firstE.hora.slice(0, 5)})`);
@@ -2543,7 +2546,8 @@ function cargarAnalisisTardanzas() {
       sE += mins; nE++;
       const esFestivoR = esFeriadoODomingo(r.fecha) || (new Date(r.fecha + 'T12:00:00').getDay() === 6);
       const refEnt = esFestivoR ? 420 : refEntradaDe(e, r.fecha);
-      if (!esFestivoR && mins - refEnt > window.ReglasJornada.toleranciaDe(r.fecha)) { t++; m += mins - refEnt; }
+      const neto = esFestivoR ? 0 : window.ReglasJornada.atrasoNeto(e.id, r.fecha, mins, refEnt);
+      if (neto > 0) { t++; m += neto; }
     });
     salidas.forEach(r => {
       let mins = obtenerMinutos(r.hora);
@@ -3077,7 +3081,7 @@ function cargarAsistencia() {
     if (!e.entradaHoy) return false;
     if (typeof esEmpleadoPasante === 'function' && esEmpleadoPasante(e)) return false;
     let m = obtenerMinutos(e.horaEntradaMs);
-    return m !== null && !esFestivoHoy && m > refEntradaDe(e, hoy) + window.ReglasJornada.toleranciaDe(hoy);   // sábado, domingo y feriado: sin atraso
+    return !esFestivoHoy && window.ReglasJornada.atrasoNeto(e.id, hoy, m, refEntradaDe(e, hoy)) > 0;   // sábado, domingo y feriado: sin atraso
   }).length;
   let salieron = empCache.filter(e => {
     if (e.salidaHoy) return true;
@@ -3212,7 +3216,7 @@ function cargarAsistencia() {
     let horaV = e.horaEntradaMs || eReg?.hora || eReg?.timestamp;
     let mEnt = e.entradaHoy ? obtenerMinutos(horaV) : null;
     const refEntradaE = esFestivoHoy ? 420 : refEntradaDe(e, hoy), refSalidaE = esFestivoHoy ? JORNADA_FIN_SEMANA.salida : refSalidaDe(e, hoy);
-    let tard = !esPasante && !esFestivoHoy && (mEnt !== null && mEnt > refEntradaE + window.ReglasJornada.toleranciaDe(hoy));
+    let tard = !esPasante && !esFestivoHoy && window.ReglasJornada.atrasoNeto(e.id, hoy, mEnt, refEntradaE) > 0;
 
     let eHtml = '';
     if (e.entradaHoy) {
@@ -4344,9 +4348,7 @@ function cargarReportes() {
       if (primerReg && !esPasanteEmp && !esFestivo) {
         let mE = obtenerMinutos(primerReg.hora || primerReg.timestamp);
         let refEntrada = esFestivo ? 420 : refEntradaDe(e, fecha);
-        if (mE !== null && mE > refEntrada + window.ReglasJornada.toleranciaDe(fecha)) {
-          atrasoMinsHoy = mE - refEntrada;
-        }
+        atrasoMinsHoy = window.ReglasJornada.atrasoNeto(e.id, fecha, mE, refEntrada);
       }
 
       let periodosDia = [];

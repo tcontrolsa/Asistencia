@@ -333,6 +333,27 @@
   function minutosEnTolerancia(mE, ref, fecha) {
     return mE !== null && mE > ref && mE <= ref + toleranciaDe(fecha) ? mE - ref : 0;
   }
+  // ---------------------------------------------------------------- permiso por horas al ingreso
+  // El tiempo cubierto por un permiso aprobado o registrado no es atraso: no se muestra ni se cuenta como tardanza.
+  // El descuento no cambia (lo calcula calcularBolsa); esto solo evita llamar «atraso» a la hora del permiso.
+  let PERMISOS_INGRESO = {};
+  const permisoVigente = s => s && s.modalidad === 'HORAS' && !s.eliminada && s.desde && (s.estado === 'APROBADA' || s.estado === 'REGISTRADA');
+  function registrarPermisosHoras(lista) {
+    const mapa = {};
+    (lista || []).filter(permisoVigente).forEach(s => {
+      const a = obtenerMinutos(s.hora_desde), b = obtenerMinutos(s.hora_hasta);
+      if (a !== null && b !== null && b > a) (mapa[`${s.empleadoId}|${s.desde}`] = mapa[`${s.empleadoId}|${s.desde}`] || []).push({ a, b });
+    });
+    PERMISOS_INGRESO = mapa;
+  }
+  // Minutos de atraso que quedan tras el permiso (0 si llegó a tiempo o dentro de la tolerancia)
+  function atrasoNeto(empleadoId, fecha, mE, ref) {
+    if (mE === null || !(mE > ref + toleranciaDe(fecha))) return 0;
+    const cubierto = (PERMISOS_INGRESO[`${empleadoId}|${normalizarFechaStr(fecha)}`] || [])
+      .reduce((n, p) => n + Math.max(0, Math.min(p.b, mE) - Math.max(p.a, ref)), 0);
+    return Math.max(0, mE - ref - cubierto);
+  }
+
   // «10 min · hasta las 07:40» para mostrar en los detalles; `fin` es el final del período que se está viendo
   function textoTolerancia(ref, fin) {
     const hoy = hoyLocal(), f = normalizarFechaStr(fin);
@@ -504,6 +525,14 @@
   // tiempo médico; personal aprobado → bolsa / vacaciones / rol; pendiente, o rechazado cuando el permiso ya había
   // empezado → sin justificar (rechazado antes de la hora: no cuenta, se quedó trabajando).
   // Si el permiso llega al fin de la jornada, la salida autocompletada no lleva los 15 min de penalización.
+  // Minutos del atraso que caen dentro de un permiso personal por horas aprobado
+  function personalIngreso(solicitudes, fecha, ref, atraso) {
+    return (solicitudes || []).filter(s => permisoVigente(s) && s.tipo === 'PERMISO_PERSONAL' && s.desde === fecha)
+      .reduce((n, s) => {
+        const a = obtenerMinutos(s.hora_desde), b = obtenerMinutos(s.hora_hasta);
+        return a === null || b === null ? n : n + Math.max(0, Math.min(b, ref + atraso) - Math.max(a, ref));
+      }, 0);
+  }
   function calcularBolsa({ empleado, porDia, hoy, solicitudes }) {
     const justificadoVac = {}, medicoHoras = {}, sinJustificar = {}, marcacionRechazada = {}, permisoHoras = {};
     (solicitudes || []).forEach(s => {
@@ -695,6 +724,7 @@
         rawTJ,
         rawDescuento,
         atrasoMinsDia,
+        atrasoConPermiso: atrasoMinsDia ? Math.min(atrasoMinsDia, personalIngreso(solicitudes, f, horarioDe(e, f).entrada, atrasoMinsDia)) : 0,
         salidaTempMinsDia,
         faltante: (isJustificado && !tieneAsistencia) || esHoyOFuturo || esPrevioAlRegistro || esPasanteDet || esFestivo ? 0 : Math.max(0, 480 - netWorkedOrdinario),
         tiempoPersonal, tiempoMedico, tiempoJustificado,
@@ -752,7 +782,7 @@
   }
 
   window.ReglasJornada = {
-    HORA_ENTRADA_REF, registrarTolerancia, toleranciaDe, minutosEnTolerancia, textoTolerancia, HORA_SALIDA_REF, BOLSA_MIN, PENALIZACION_SIN_SALIDA_MIN, DESCANSOS_DESDE, DESCANSOS_LV,
+    HORA_ENTRADA_REF, registrarPermisosHoras, atrasoNeto, registrarTolerancia, toleranciaDe, minutosEnTolerancia, textoTolerancia, HORA_SALIDA_REF, BOLSA_MIN, PENALIZACION_SIN_SALIDA_MIN, DESCANSOS_DESDE, DESCANSOS_LV,
     obtenerMinutos, normalizarFechaStr, esFeriadoODomingo, obtenerDiasHabiles, periodoDe, esEmpleadoPasante,
     obtenerFechaInicioEfectivaEmpleado, ajusteDescansoDia, almorzoEnPlanta, almuerzoFinSemana, descansoDia,
     calcularNetWorkedOrdinario, esSalidaSinRegistrar, contarRegistrosInconclusos, recortarPeriodos, esCumpleanosEmpleadoEnFecha,

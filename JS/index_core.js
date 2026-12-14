@@ -5777,8 +5777,7 @@ function calcularMinutosAtraso(horaEntrada, fechaEntrada) {
         if (hp.especial) horaEsperada = hp.entrada;   // horario propio de la ficha
 
         if (fechaEntrada && esDiaSinAtraso(fechaEntrada)) return 0;
-        const diferencia = mEntrada - horaEsperada;
-        return diferencia > window.ReglasJornada.toleranciaDe(fechaEntrada) ? diferencia : 0;
+        return window.ReglasJornada.atrasoNeto(empleado.id, fechaEntrada, mEntrada, horaEsperada);
     } catch (e) {
         return 0;
     }
@@ -5969,9 +5968,10 @@ function calcularEstadisticas(offset = 0) {
             if (mEntrada !== null) {
                 const refEntrada = esFestivo ? 420 : horarioPropioApp(fechaKey).entrada;
                 const esPasanteLocal = (typeof esEmpleadoPasante === 'function') && esEmpleadoPasante(empleado);
-                if (mEntrada > refEntrada + window.ReglasJornada.toleranciaDe(fechaKey) && !esPasanteLocal && !esFestivo) { // fin de semana y feriado: sin atraso
+                const netoDia = window.ReglasJornada.atrasoNeto(empleado.id, fechaKey, mEntrada, refEntrada);
+                if (netoDia > 0 && !esPasanteLocal && !esFestivo) { // fin de semana y feriado: sin atraso
                     atrasos++;
-                    minutosAtrasoTotal += (mEntrada - refEntrada);
+                    minutosAtrasoTotal += netoDia;
                 }
             }
         }

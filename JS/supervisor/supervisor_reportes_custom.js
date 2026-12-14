@@ -866,7 +866,7 @@ window.exportarExcelDetalleEmpleado = function (empleadoId, indexPeriodo, custom
     if (primerReg && !esFestivo) { // sábado, domingo y feriado: sin atraso
       let mE = obtenerMinutos(primerReg.hora || primerReg.timestamp);
       let refEntrada = esFestivo ? 420 : refEntradaDe(e, f);
-      if (mE !== null && mE > refEntrada + window.ReglasJornada.toleranciaDe(f)) atrasoMins = mE - refEntrada;
+      atrasoMins = window.ReglasJornada.atrasoNeto(e.id, f, mE, refEntrada);
     }
 
     let razonAusenciaVal = '';

@@ -289,7 +289,7 @@ window.obtenerEstadoEmpleadoEnFecha = function (emp, fechaStr) {
     const mEnt = obtenerMinutos(horaE);
     // Sábado, domingo y feriado no tienen atraso; los pasantes tienen horario flexible
     const esPasante = typeof esEmpleadoPasante === 'function' && esEmpleadoPasante(emp);
-    const esTardanza = !esFinSemanaOFeriado && !esPasante && mEnt !== null && mEnt > refEntradaDe(emp, fechaStr) + window.ReglasJornada.toleranciaDe(fechaStr);
+    const esTardanza = !esFinSemanaOFeriado && !esPasante && window.ReglasJornada.atrasoNeto(emp.id, fechaStr, mEnt, refEntradaDe(emp, fechaStr)) > 0;
 
     if (esTardanza) {
       return {
