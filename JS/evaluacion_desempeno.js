@@ -1528,6 +1528,7 @@
     st.volverA = 'resultados';
     st.onClick = (a, b) => {
       if (a === 'exportar') exportarExcel(st, opts);
+      if (a === 'exportar-sin') exportarSinEvaluar(st, opts);
       if (a === 'r-actualizar') cargarTodas(st, opts);
       if (a === 'r-vista') { st.rVista = b.dataset.v; pintarResultados(st, opts); }
       // Ordenar por resultado: sin orden → mayor a menor → menor a mayor → sin orden
@@ -1919,6 +1920,7 @@
         <div class="ev-kpi"><span>Pendientes</span><strong class="ev-warn">${filas.filter(x => x.estado === 'pendiente').length}</strong><small>${filas.filter(x => x.estado === 'sin-evaluador').length} sin evaluador</small></div>
       </div>
       ${sinEvaluar.length ? `<div class="ev-card"><h4 class="ev-h4"><i class="fas fa-user-clock ev-warn"></i> Sin evaluar · ${esc(etiquetaPeriodo(f.periodo))} (${sinEvaluar.length})</h4>
+        <button class="ev-btn ev-btn-sm" data-ev="exportar-sin"><i class="fas fa-file-excel"></i> Exportar Excel</button>
         <div class="ev-tabla-wrap"><table class="ev-tabla"><thead><tr><th>Colaborador</th><th>Unidad / área</th><th>Evaluador</th><th>Estado</th></tr></thead>
         <tbody>${sinEvaluar.map(x => `<tr><td><strong>${esc(x.emp.nombre || x.emp.id)}</strong> <span class="ev-muted ev-small">${esc(x.emp.id)}</span></td>
           <td>${esc([unidadDe(x.emp), areaDe(x.emp)].filter(Boolean).join(' · ') || '—')}</td>
@@ -2000,6 +2002,35 @@
     // Si la evaluación que se veía ya no existe (eliminada), subir un nivel más
     if (st.vista === 'detalle' && (!st.sel || !buscarEval(st, st.sel.id))) return volver(st);
     pintar(st);
+  }
+
+  // La misma lista de la tarjeta «Sin evaluar» (período, unidad y área activos), con el resumen por evaluador
+  const ESTADO_SIN = { 'en-prueba': 'En período de prueba', pendiente: 'Pendiente', vencida: 'Plazo vencido', 'sin-evaluador': 'Sin evaluador' };
+  function exportarSinEvaluar(st, opts) {
+    const filas = filasResultados(st, opts).filter(x => !x.ev);
+    const tabla = (cols, datos) => `<table border="1"><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${
+      datos.map(f => `<tr>${f.map(v => `<td>${esc(v == null ? '' : v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    const lista = filas.map(x => [x.emp.id, x.emp.nombre || x.emp.id, unidadDe(x.emp), areaDe(x.emp), x.evaluador || '—', ESTADO_SIN[x.estado] || x.estado]);
+    const estados = Object.keys(ESTADO_SIN).filter(k => filas.some(x => x.estado === k));
+    const porEvaluador = new Map();
+    filas.forEach(x => {
+      const nombre = x.evaluador || 'Sin evaluador';
+      const n = porEvaluador.get(nombre) || { total: 0 };
+      n.total++; n[x.estado] = (n[x.estado] || 0) + 1;
+      porEvaluador.set(nombre, n);
+    });
+    const resumen = [...porEvaluador].sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0], 'es'))
+      .map(([nombre, n]) => [nombre, ...estados.map(k => n[k] || 0), n.total]);
+    const titulo = `Sin evaluar · ${etiquetaPeriodo(st.filtro.periodo)}` + [st.filtro.unidad, st.filtro.area].filter(Boolean).map(v => ` · ${v}`).join('');
+    const html = `<html><head><meta charset="utf-8"></head><body><h3>${esc(titulo)} (${filas.length})</h3>${
+      tabla(['ID', 'Colaborador', 'Unidad', 'Área', 'Evaluador', 'Estado'], lista)}<br><h3>Pendientes por evaluador</h3>${
+      tabla(['Evaluador', ...estados.map(k => ESTADO_SIN[k]), 'Total'], resumen)}</body></html>`;
+    const blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Sin_evaluar_${st.filtro.periodo}.xls`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
   function exportarExcel(st, opts) {
