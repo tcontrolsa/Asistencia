@@ -6540,3 +6540,39 @@
 i.vac-dia { width: 14px; height: 14px; padding: 0; border-radius: 4px; display: inline-block; }
 .vac-leyenda { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; padding-top: 10px; border-top: 1px solid #f1f5f9; font-size: 12px; color: #64748b; }
 .vac-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+
+    /* Mapa compacto (2026-12-14): más personas a la vista y menos ruido */
+    #subpanel-asistencia-mapa .mapa-kpi-grid { display: flex !important; flex-wrap: wrap; gap: 6px; margin-bottom: 8px !important; }
+    #subpanel-asistencia-mapa .mapa-kpi-grid .kpi-card { flex: 1 1 80px; min-width: 0; flex-direction: column; align-items: center; gap: 0; padding: 4px 4px; min-height: 0; text-align: center; }
+    #subpanel-asistencia-mapa .mapa-kpi-grid .kpi-header { margin: 0; max-width: 100%; justify-content: center; }
+    #subpanel-asistencia-mapa .mapa-kpi-grid .kpi-icon { display: none; }
+    #subpanel-asistencia-mapa .mapa-kpi-grid .kpi-label { font-size: 10px; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #subpanel-asistencia-mapa .mapa-kpi-grid .kpi-value { font-size: 14px; flex: 0 0 auto; }
+    #subpanel-asistencia-mapa .mapa-controls-card { padding: 10px 14px; margin-bottom: 8px; border-radius: 12px; }
+    #subpanel-asistencia-mapa .mapa-controls-card > div { margin-bottom: 7px !important; }
+    #subpanel-asistencia-mapa .mapa-controls-card > div:last-child { margin-bottom: 0 !important; }
+    #subpanel-asistencia-mapa .mapa-controls-card p { display: none; }
+    #subpanel-asistencia-mapa .mapa-controls-card h2 { font-size: 15px !important; }
+    #subpanel-asistencia-mapa .mapa-controls-card > div:nth-child(2) { padding: 5px 10px !important; }
+    #subpanel-asistencia-mapa .mapa-legend-bar { margin-top: 0; padding-top: 7px; gap: 5px; }
+    #subpanel-asistencia-mapa .legend-chip { padding: 2px 8px; font-size: 10.5px; }
+    #subpanel-asistencia-mapa .mapa-matrix-scroll-wrapper { max-height: calc(100vh - 90px); min-height: 480px; border-radius: 12px; }
+    #subpanel-asistencia-mapa .mapa-matrix-table th { padding: 5px 4px !important; }
+    #subpanel-asistencia-mapa .mapa-matrix-table td { padding-top: 2px; padding-bottom: 2px; }
+    #subpanel-asistencia-mapa .mapa-matrix-cell { height: 34px; }
+    #subpanel-asistencia-mapa .mapa-status-chip { flex-direction: row; gap: 5px; padding: 3px 7px; white-space: nowrap; }
+    #subpanel-asistencia-mapa .mapa-chip-sub { font-size: 9px; font-weight: 600; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62px; }
+    #subpanel-asistencia-mapa .mapa-quiet { color: #cbd5e1; font-weight: 800; cursor: pointer; line-height: 24px; border-radius: 6px; }
+    #subpanel-asistencia-mapa .mapa-quiet:hover { background: #f1f5f9; color: #64748b; }
+    #subpanel-asistencia-mapa .mapa-matrix-table tr.mapa-grupo td { background: #f1f5f9; font-size: 10.5px; font-weight: 800; color: #475569; text-transform: uppercase; padding-top: 4px; padding-bottom: 4px; }
+    #subpanel-asistencia-mapa .mapa-matrix-table tr.mapa-grupo-alerta td { background: #fff7ed; color: #c2410c; }
+    .mapa-orden { height: 34px; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0 8px; font-family: inherit; font-size: 12px; font-weight: 600; color: #334155; background: #fff; cursor: pointer; }
+    .mapa-btn-imprimir { background: #ffffff; border: 1px solid #cbd5e1; color: #334155; padding: 8px 14px; border-radius: 10px; font-weight: 700; font-size: 12px; cursor: pointer; }
+    #subpanel-asistencia-mapa .mapa-controls-card > div:nth-child(2) > div:first-child > span { display: none; }
+    #subpanel-asistencia-mapa .mapa-controls-card > div:nth-child(2) { gap: 8px !important; }
+    #subpanel-asistencia-mapa .mapa-range-btn { padding-left: 8px; padding-right: 8px; }
+    #subpanel-asistencia-mapa .mapa-date-input { width: 118px; font-size: 11px; }
+    #subpanel-asistencia-mapa .mapa-matrix-table th:not(.col-emp-sticky) { min-width: 68px !important; }
+    #subpanel-asistencia-mapa .mapa-matrix-cell { min-width: 68px; }
+    #subpanel-asistencia-mapa .mapa-matrix-table .col-emp-sticky { min-width: 205px; max-width: 225px; }
+    #subpanel-asistencia-mapa .mapa-matrix-table td.col-emp-sticky span { white-space: nowrap; }

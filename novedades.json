@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "id": "2026-12-14-mapa",
+      "fecha": "2026-12-14",
+      "titulo": "Mapa de Asistencia más claro",
+      "texto": "En el panel, el Mapa de Asistencia muestra más personas a la vez, pone primero a quienes requieren atención (o las agrupa por área) y permite imprimirlo o guardarlo en PDF.",
+      "para": "supervisores",
+      "tarjeta": false
+    },
+    {
       "id": "2026-12-14-arranque-permisos",
       "fecha": "2026-12-14",
       "titulo": "Atrasos y salidas sin marcar: ajuste por el arranque de los permisos",

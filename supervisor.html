@@ -9,7 +9,7 @@
     href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="./CSS/supervisor.css?v=20261202_det2">
+  <link rel="stylesheet" href="./CSS/supervisor.css?v=20261214_mapa">
   <link rel="stylesheet" href="./CSS/carga_global.css?v=20261202_c2">
   <link rel="stylesheet" href="./CSS/evaluacion.css?v=20261127_ev2">
   <link rel="stylesheet" href="./CSS/visitas.css?v=20261203_p1">
@@ -2301,6 +2301,9 @@
                 <button class="btn" onclick="exportarExcelMapaAsistencia()" style="background:#ffffff; border:1px solid #cbd5e1; color:#334155; padding:8px 14px; border-radius:10px; font-size:12px; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer;" title="Descargar vista actual en Excel">
                   <i class="fas fa-file-excel" style="color:#16a34a;"></i> Excel
                 </button>
+                <button class="btn mapa-btn-imprimir" onclick="imprimirMapaAsistencia()" title="Imprimir o guardar como PDF para compartir">
+                  <i class="fas fa-print"></i> PDF
+                </button>
                 <button class="btn btn-refresh-mapa" onclick="recargarDatosMapa()" style="background:#ffffff; border:1px solid #cbd5e1; color:#334155; padding:8px 12px; border-radius:10px; font-size:12px; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer;" title="Recargar datos desde Firebase">
                   <i class="fas fa-sync-alt"></i>
                 </button>
@@ -2348,6 +2351,11 @@
                     <option value="">Todas las Áreas</option>
                   </select>
                 </div>
+                <select id="mapaOrden" class="mapa-orden" onchange="cambiarOrdenMapa(this.value)" title="Orden de la matriz">
+                  <option value="atencion">Atención primero</option>
+                  <option value="area">Agrupar por área</option>
+                  <option value="nombre">Por nombre</option>
+                </select>
                 <div class="search-count-badge" id="searchCounterBadgeMapa" title="Colaboradores visibles en el mapa">
                   <i class="fas fa-users"></i> <span id="mapaResultCount">0</span>/<span id="mapaTotalCount">0</span>
                 </div>
@@ -5432,7 +5440,7 @@
   <script src="./JS/supervisor/supervisor_aviso_almuerzos.js?v=20261202_c2"></script>
   <script src="./JS/supervisor/supervisor_push.js?v=20261202_c2"></script>
   <script src="./JS/supervisor/supervisor_accesos.js?v=20261127_acc1"></script>
-  <script src="./JS/supervisor/supervisor_mapa.js?v=20261214_atp"></script>
+  <script src="./JS/supervisor/supervisor_mapa.js?v=20261214_mapa"></script>
   <script src="./JS/supervisor/supervisor_invitados.js?v=20260925_03"></script>
   <script src="./JS/supervisor/supervisor_emergencias.js?v=20261029_03"></script>
   <script src="./JS/evaluacion_desempeno.js?v=20261214_sin"></script>

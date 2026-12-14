@@ -377,6 +377,7 @@ window.obtenerEstadoEmpleadoEnFecha = function (emp, fechaStr) {
 };
 
 window.inicializarMapaAsistencia = function () {
+  if ($('mapaOrden')) $('mapaOrden').value = window._mapaOrden;
   // Poblar selector de áreas si está vacío
   const selArea = $('mapaFiltroArea');
   if (selArea && selArea.options.length <= 1 && empCache && empCache.length > 0) {
@@ -512,6 +513,64 @@ window.recargarDatosMapa = async function () {
   }
 };
 
+// ---------------------------------------------------------------- orden y grupos del mapa
+window._mapaOrden = (() => { try { return localStorage.getItem('mapaOrden') || 'atencion'; } catch (e) { return 'atencion'; } })();
+window.cambiarOrdenMapa = function (orden) {
+  window._mapaOrden = orden;
+  try { localStorage.setItem('mapaOrden', orden); } catch (e) { /* sin almacenamiento */ }
+  window.renderMapaAsistencia();
+};
+// 0: sin marcar o falta hoy · 1: tardanza hoy · 2: el resto
+function prioridadMapa(codigo) { return codigo === 'SIN_MARCAR' || codigo === 'FALTA' ? 0 : codigo === 'TARDANZA' ? 1 : 2; }
+function agruparMapa(empleados) {
+  const hoy = getLocalHoyStr();
+  const filas = empleados.map(e => ({ e, p: prioridadMapa(window.obtenerEstadoEmpleadoEnFecha(e, hoy).codigo) }))
+    .sort((a, b) => a.p - b.p || String(a.e.nombre || '').localeCompare(String(b.e.nombre || ''), 'es'));
+  if (window._mapaOrden === 'nombre') {
+    return [{ titulo: '', emps: empleados.slice().sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es')) }];
+  }
+  if (window._mapaOrden === 'area') {
+    const areas = {};
+    filas.forEach(x => { const a = x.e.area || 'Sin área'; (areas[a] = areas[a] || []).push(x.e); });
+    return Object.keys(areas).sort((a, b) => a.localeCompare(b, 'es')).map(a => ({ titulo: a, emps: areas[a] }));
+  }
+  const atencion = filas.filter(x => x.p < 2).map(x => x.e), resto = filas.filter(x => x.p === 2).map(x => x.e);
+  if (!atencion.length) return [{ titulo: '', emps: resto }];
+  return [{ titulo: 'Requieren atención hoy', emps: atencion, alerta: true }, { titulo: 'Resto del personal', emps: resto }].filter(g => g.emps.length);
+}
+
+// ---------------------------------------------------------------- imprimir / guardar como PDF (para compartir)
+// Datos mínimos: sin observaciones, y el permiso médico sale como «Permiso»
+window.imprimirMapaAsistencia = function () {
+  const emps = window._mapaFiltrados || [], rango = window.obtenerRangoFechasMapa();
+  if (!emps.length) { mostrarToast('No hay colaboradores para imprimir con estos filtros', 'error'); return; }
+  const w = window.open('', '_blank');
+  if (!w) { mostrarToast('El navegador bloqueó la ventana de impresión', 'error'); return; }
+  const celda = (e, f) => {
+    const st = window.obtenerEstadoEmpleadoEnFecha(e, f);
+    if (st.codigo === 'PROGRAMADO' || st.codigo === 'DESCANSO') return `<td class="v">${st.codigo === 'DESCANSO' ? '—' : ''}</td>`;
+    const hora = /^\d{2}:\d{2}$/.test(String(st.sub || '')) ? ' ' + st.sub : '';
+    return `<td style="background:${st.bg};color:${st.color}">${escapeHtml(st.codigo === 'PERMISO_MEDICO' ? 'Permiso' : st.label)}${hora}</td>`;
+  };
+  const cabeza = rango.fechas.map(f => `<th>${obtenerNombreDiaMapa(f)}<br>${f.slice(8, 10)}/${f.slice(5, 7)}</th>`).join('');
+  const cuerpo = agruparMapa(emps).map(g => (g.titulo ? `<tr><td class="g" colspan="${rango.fechas.length + 1}">${escapeHtml(g.titulo)} (${g.emps.length})</td></tr>` : '') +
+    g.emps.map(e => `<tr><td class="n">${escapeHtml(e.nombre || e.id)}</td>${rango.fechas.map(f => celda(e, f)).join('')}</tr>`).join('')).join('');
+  w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Mapa de asistencia ${rango.inicio} a ${rango.fin}</title><style>
+    @page { size: A4 landscape; margin: 8mm; }
+    body { font-family: Arial, sans-serif; margin: 0; color: #0f172a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    h1 { font-size: 14px; margin: 0 0 2px; } p { font-size: 9px; color: #64748b; margin: 0 0 6px; }
+    table { border-collapse: collapse; width: 100%; font-size: ${rango.fechas.length > 14 ? 6 : 9}px; }
+    th, td { border: 1px solid #cbd5e1; padding: 2px 3px; text-align: center; }
+    th { background: #f1f5f9; } thead { display: table-header-group; } tr { page-break-inside: avoid; }
+    .n { text-align: left; white-space: nowrap; font-weight: 700; } .g { text-align: left; background: #e2e8f0; font-weight: 700; } .v { color: #cbd5e1; }
+  </style></head><body><h1>Mapa de asistencia · ${escapeHtml(rango.label || '')}</h1>
+    <p>${emps.length} colaboradores · generado el ${new Date().toLocaleString('es-EC')} · uso interno</p>
+    <table><thead><tr><th>Colaborador</th>${cabeza}</tr></thead><tbody>${cuerpo}</tbody></table></body></html>`);
+  w.document.close();
+  w.focus();
+  setTimeout(() => w.print(), 300);
+};
+
 window.renderMapaAsistencia = function () {
   const empCache = window.personalDelGrupo ? window.personalDelGrupo() : (window.empCache || []);   // grupo elegido
   const rangoInfo = window.obtenerRangoFechasMapa();
@@ -635,6 +694,8 @@ window.renderMapaAsistencia = function () {
   if ($('mapaResultCount')) $('mapaResultCount').textContent = filtrados.length;
   if ($('mapaTotalCount')) $('mapaTotalCount').textContent = conAsistencia.length;
 
+  window._mapaFiltrados = filtrados;   // para imprimir lo mismo que se ve
+
   // Renderizar la vista activa
   if (window._mapaVistaActual === 'matriz') {
     window.renderMatrizMapa(filtrados, rangoInfo);
@@ -677,7 +738,7 @@ window.renderMatrizMapa = function (empleados, rangoInfo) {
   }).join('');
 
   // Filas de colaboradores
-  let rowsHtml = empleados.map(emp => {
+  const filaHtml = emp => {
     const fotoHtml = (typeof photoCell === 'function') ? photoCell(emp) : `
           <div style="width:30px; height:30px; border-radius:50%; background:#e0e7ff; color:#4338ca; font-weight:700; font-size:11px; display:inline-flex; align-items:center; justify-content:center; border:1px solid #c7d2fe; flex-shrink:0;">
             ${(emp.nombre || '').split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase() || 'TC'}
@@ -686,6 +747,12 @@ window.renderMatrizMapa = function (empleados, rangoInfo) {
     let cellsHtml = rangoInfo.fechas.map(f => {
       const esHoy = (f === hoyStr);
       const st = window.obtenerEstadoEmpleadoEnFecha(emp, f);
+      const accion = f >= hoyStr ? `window.mostrarModalFuturos('${emp.id}', '${f}')` : `mostrarDetalle('${emp.id}')`;
+
+      // Días sin novedad (por venir o de descanso): una marca suave, sin recuadro
+      if (st.codigo === 'PROGRAMADO' || st.codigo === 'DESCANSO') {
+        return `<td class="mapa-matrix-cell ${esHoy ? 'col-is-today' : ''}"><div class="mapa-quiet" title="${escapeHtml(emp.nombre)} [${f}]: ${st.label}" onclick="${accion}">${st.codigo === 'DESCANSO' ? '—' : '·'}</div></td>`;
+      }
 
       return `
             <td class="mapa-matrix-cell ${esHoy ? 'col-is-today' : ''}">
@@ -697,9 +764,7 @@ window.renderMatrizMapa = function (empleados, rangoInfo) {
                   <i class="${st.icono}"></i>
                   <span>${st.label}</span>
                 </div>
-                <div style="font-size:8.5px; font-weight:600; opacity:0.85; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:85px;">
-                  ${st.sub}
-                </div>
+                ${/\d{2}:\d{2}/.test(String(st.sub || '')) ? `<div class="mapa-chip-sub">${escapeHtml(st.sub)}</div>` : ''}
               </div>
             </td>`;
     }).join('');
@@ -733,7 +798,9 @@ window.renderMatrizMapa = function (empleados, rangoInfo) {
             </td>
             ${cellsHtml}
           </tr>`;
-  }).join('');
+  };
+  const rowsHtml = agruparMapa(empleados).map(g => (g.titulo ? `<tr class="mapa-grupo ${g.alerta ? 'mapa-grupo-alerta' : ''}"><td class="col-emp-sticky">${escapeHtml(g.titulo)} (${g.emps.length})</td><td colspan="${rangoInfo.fechas.length}"></td></tr>` : '') +
+    g.emps.map(filaHtml).join('')).join('');
 
   // Fila de resumen diario en pie de tabla
   let footerDailyCols = rangoInfo.fechas.map(f => {
