@@ -458,7 +458,7 @@
     const id = String(e.id || '');
     const porDia = {};
     [...(regs || [])].sort((a, b) => {
-      if (a.timestamp && b.timestamp) return String(a.timestamp).localeCompare(String(b.timestamp));
+      if (a.timestamp && b.timestamp) return (window.compararRegistros ? window.compararRegistros(a, b) : String(a.timestamp).localeCompare(String(b.timestamp)));
       return String(a.hora || '').localeCompare(String(b.hora || ''));
     }).forEach(r => {
       const fechaNorm = normalizarFechaStr(r.fecha);
@@ -610,7 +610,7 @@
         return;
       }
       const regsDia = [...d.registros].sort((a, b) => {
-        if (a.timestamp && b.timestamp) return String(a.timestamp).localeCompare(String(b.timestamp));
+        if (a.timestamp && b.timestamp) return (window.compararRegistros ? window.compararRegistros(a, b) : String(a.timestamp).localeCompare(String(b.timestamp)));
         return String(a.hora || '').localeCompare(String(b.hora || ''));
       });
       const dayOfWeek = new Date(f + 'T12:00:00').getDay();

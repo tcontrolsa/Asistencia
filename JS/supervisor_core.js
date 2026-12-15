@@ -1179,7 +1179,7 @@ window.esFinDeSemanaOFeriado = esFinDeSemanaOFeriado;
 // Registros del día en orden y sus tramos completos [{entrada, salida}]
 function periodosDeRegistros(registrosDia) {
   const regs = [...(registrosDia || [])].sort((a, b) => {
-    if (a.timestamp && b.timestamp) return String(a.timestamp).localeCompare(String(b.timestamp));
+    if (a.timestamp && b.timestamp) return (window.compararRegistros ? window.compararRegistros(a, b) : String(a.timestamp).localeCompare(String(b.timestamp)));
     return String(a.hora || '').localeCompare(String(b.hora || ''));
   });
   const periodos = [];
@@ -2314,7 +2314,7 @@ function cargarDashboard() {
           }
         } else {
           let sortedRegs = [...regsDia].sort((a, b) => {
-            if (a.timestamp && b.timestamp) return String(a.timestamp).localeCompare(String(b.timestamp));
+            if (a.timestamp && b.timestamp) return (window.compararRegistros ? window.compararRegistros(a, b) : String(a.timestamp).localeCompare(String(b.timestamp)));
             return String(a.hora || '').localeCompare(String(b.hora || ''));
           });
 
@@ -4355,7 +4355,7 @@ function cargarReportes() {
       let entradaPendiente = null;
 
       let sortedRegs = [...regsDia].sort((a, b) => {
-        if (a.timestamp && b.timestamp) return String(a.timestamp).localeCompare(String(b.timestamp));
+        if (a.timestamp && b.timestamp) return (window.compararRegistros ? window.compararRegistros(a, b) : String(a.timestamp).localeCompare(String(b.timestamp)));
         return String(a.hora || '').localeCompare(String(b.hora || ''));
       });
 
@@ -5639,7 +5639,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
     let porDia = {};
     // Asegurar que los registros estén ordenados cronológicamente para el emparejamiento
     [...regs].sort((a, b) => {
-      if (a.timestamp && b.timestamp) return String(a.timestamp).localeCompare(String(b.timestamp));
+      if (a.timestamp && b.timestamp) return (window.compararRegistros ? window.compararRegistros(a, b) : String(a.timestamp).localeCompare(String(b.timestamp)));
       return String(a.hora || '').localeCompare(String(b.hora || ''));
     }).forEach(r => {
       // Normalizar la fecha a YYYY-MM-DD para evitar fechas mal formateadas de Sheets
@@ -5807,7 +5807,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
       </tr>`;
       }
       let regsDia = [...d.registros].sort((a, b) => {
-        if (a.timestamp && b.timestamp) return String(a.timestamp).localeCompare(String(b.timestamp));
+        if (a.timestamp && b.timestamp) return (window.compararRegistros ? window.compararRegistros(a, b) : String(a.timestamp).localeCompare(String(b.timestamp)));
         return String(a.hora || '').localeCompare(String(b.hora || ''));
       });
       const dayOfWeek = new Date(f + 'T12:00:00').getDay();
@@ -14140,7 +14140,7 @@ window.abrirModalGestionJornada = function (empleadoId, fecha) {
     const fNorm = (typeof normalizarFechaStr === 'function') ? normalizarFechaStr(r.fecha) : r.fecha;
     return fNorm === fechaEfectiva;
   }).sort((a, b) => {
-    if (a.timestamp && b.timestamp) return String(a.timestamp).localeCompare(String(b.timestamp));
+    if (a.timestamp && b.timestamp) return (window.compararRegistros ? window.compararRegistros(a, b) : String(a.timestamp).localeCompare(String(b.timestamp)));
     return String(a.hora || '').localeCompare(String(b.hora || ''));
   });
 

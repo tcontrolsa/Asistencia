@@ -796,7 +796,7 @@ window.exportarExcelDetalleEmpleado = function (empleadoId, indexPeriodo, custom
 
   let porDia = {};
   [...regs].sort((a, b) => {
-    if (a.timestamp && b.timestamp) return String(a.timestamp).localeCompare(String(b.timestamp));
+    if (a.timestamp && b.timestamp) return (window.compararRegistros ? window.compararRegistros(a, b) : String(a.timestamp).localeCompare(String(b.timestamp)));
     return String(a.hora || '').localeCompare(String(b.hora || ''));
   }).forEach(r => {
     const fechaNorm = normalizarFechaStr(r.fecha);
@@ -836,7 +836,7 @@ window.exportarExcelDetalleEmpleado = function (empleadoId, indexPeriodo, custom
     let ultimoSalidaReg = null;
 
     let sortedRegs = [...regsDia].sort((a, b) => {
-      if (a.timestamp && b.timestamp) return String(a.timestamp).localeCompare(String(b.timestamp));
+      if (a.timestamp && b.timestamp) return (window.compararRegistros ? window.compararRegistros(a, b) : String(a.timestamp).localeCompare(String(b.timestamp)));
       return String(a.hora || '').localeCompare(String(b.hora || ''));
     });
 

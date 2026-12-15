@@ -455,6 +455,36 @@ function normalizarFechaStr(fecha) {
 }
 window.normalizarFechaStr = normalizarFechaStr;
 
+// Orden cronológico de dos registros. La marca de tiempo puede ser un Timestamp de Firestore (marcaciones del día), una fecha ISO
+// o un texto ("Mon Dec 14 2026 16:25:00 GMT-0500", lo archivado). Compararlas como texto mezclaba las fuentes y ponía una salida
+// antes de su entrada (caso 1058 del 14/12: «Sin salida» y 5 h de descuento con la salida registrada).
+window.registroMs = function (r) {
+    const t = r && r.timestamp;
+    if (t && typeof t === 'object') {
+        try {
+            if (typeof t.toMillis === 'function') return t.toMillis();
+            if (typeof t.toDate === 'function') return t.toDate().getTime();
+            if (t instanceof Date) return t.getTime();
+            if (typeof t.seconds === 'number') return t.seconds * 1000;
+            if (typeof t._seconds === 'number') return t._seconds * 1000;
+        } catch (e) { }
+    } else if (t) {
+        const ms = Date.parse(t);
+        if (!isNaN(ms)) return ms;
+    }
+    const f = String((r && r.fecha) || '').slice(0, 10), h = String((r && r.hora) || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(f) && /^\d{1,2}:\d{2}(:\d{2})?$/.test(h)) {
+        const ms = Date.parse(f + 'T' + (h.length <= 5 ? h + ':00' : h).padStart(8, '0'));
+        if (!isNaN(ms)) return ms;
+    }
+    return null;
+};
+window.compararRegistros = function (a, b) {
+    const x = window.registroMs(a), y = window.registroMs(b);
+    if (x !== null && y !== null && x !== y) return x - y;
+    return String((a && a.hora) || '').localeCompare(String((b && b.hora) || ''));
+};
+
 function generarDeviceToken(prefix = 'DEV') {
     return prefix + '_' + Math.random().toString(36).substr(2, 9).toUpperCase();
 }
