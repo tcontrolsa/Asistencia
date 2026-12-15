@@ -67,7 +67,11 @@ function emitirTokenEvaluacion(p) {
     return { ok: false, error: 'Contraseña incorrecta.' };
   }
   cache.remove(claveIntentos);
+  return emitirTokenEvaluacionPara_(id, emp);
+}
 
+/** Emite el token de lectura de un colaborador ya verificado (por contraseña, o por huella/rostro en biometria.gs). */
+function emitirTokenEvaluacionPara_(id, emp) {
   var secreto = PropertiesService.getScriptProperties().getProperty('PGRST_JWT_SECRET');
   if (!secreto) return { ok: false, error: 'PGRST_JWT_SECRET no configurado en Propiedades del script' };
 

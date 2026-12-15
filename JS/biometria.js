@@ -71,7 +71,7 @@
     } catch (e) { return { ok: false, error: mensajeDe(e), cancelado: e && e.name === 'NotAllowedError' }; }
   }
 
-  async function entrar(id) {
+  async function entrar(id, para) {
     id = String(id || '').trim();
     if (!id || !(await disponible())) return { ok: false, error: 'Este celular no admite biometría.' };
     try {
@@ -88,11 +88,12 @@
       });
       const r = a.response;
       const fin = await post({
-        accion: 'bioLoginFin', empleadoId: id, credentialId: b64u(a.rawId), clientDataJSON: b64u(r.clientDataJSON),
+        accion: 'bioLoginFin', empleadoId: id, para: para || '', credentialId: b64u(a.rawId), clientDataJSON: b64u(r.clientDataJSON),
         authenticatorData: b64u(r.authenticatorData), signature: b64u(r.signature)
       });
       if (!fin || !fin.ok || !fin.customToken) return { ok: false, error: (fin && fin.error) || 'No se pudo verificar.' };
       const abierto = window.SesionFirebase && await window.SesionFirebase.usarPermiso(fin.customToken, id);
+      if (para === 'evaluacion') return fin.token ? fin : { ok: false, error: 'No se pudo verificar.' };   // la sesión de seguridad es un extra
       return abierto ? { ok: true } : { ok: false, error: 'No se pudo abrir la sesión.' };
     } catch (e) { return { ok: false, error: mensajeDe(e), cancelado: e && e.name === 'NotAllowedError' }; }
   }
@@ -130,5 +131,68 @@
     dibujar();
   }
 
-  window.Biometria = { soportado, disponible, tieneLocal, registrar, entrar, quitar, estado, pintarPerfil };
+  // ---- «Usar huella o rostro» en las pantallas que piden la contraseña para ver datos (Desempeño, EPP, citas, exámenes, soporte, visitas)
+  // Esas pantallas llaman a tokenEvaluacion con la contraseña. Aquí se les agrega un botón que manda una marca en lugar de la
+  // contraseña; firebase_backend._post la detecta y pide la huella (tokenConHuella). El resto del código de cada pantalla no cambia.
+  const MARCA = '__huella__';
+  const CAMPOS_CLAVE = 'input[name="pin"], input[name="clave"][type="password"], #spPin, [data-ev="pin"] input[type="password"], [data-vs="pin"] input[type="password"], [data-pin] input[type="password"]';
+  const idDe = input => {
+    const ct = input.closest('form') || input.parentElement && input.parentElement.parentElement || document;
+    const campo = ct.querySelector('input[name="id"]') || document.getElementById('spId');
+    if (campo) return String(campo.value || '').trim();
+    try { const s = JSON.parse(localStorage.getItem('SESSION_DATA') || 'null'); if (s && (s.id || s.empleadoId)) return String(s.id || s.empleadoId); } catch (e) { }
+    try { const s = JSON.parse(localStorage.getItem('SUPERVISOR_SESSION') || 'null'); if (s && (s.id || s.empleadoId)) return String(s.id || s.empleadoId); } catch (e) { }
+    return '';
+  };
+  async function tokenConHuella(id) {
+    id = String(id || '').trim();
+    if (!id) return { ok: false, error: 'Escribe tu ID para usar la huella.' };
+    if (!tieneLocal(id)) return { ok: false, error: 'La huella no está activada en este celular. Actívala en tu perfil de la app o usa la contraseña.' };
+    const r = await entrar(id, 'evaluacion');
+    if (r && r.ok) return r;
+    return { ok: false, error: (r && r.cancelado ? 'No se confirmó con la huella. Puedes escribir tu contraseña.' : (r && r.error) || 'No se pudo usar la huella.') };
+  }
+  function decorarClave(input) {
+    if (!input || input.dataset.bio) return;
+    input.dataset.bio = '1';
+    const poner = async () => {
+      const id = idDe(input);
+      const hay = !!id && tieneLocal(id) && await disponible();
+      let b = input._bioBtn;
+      if (!hay) { if (b) b.hidden = true; return; }
+      if (!b) {
+        b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'tc-bio-btn';
+        b.style.cssText = 'display:block; width:100%; margin:6px 0 10px; padding:10px; border:1.5px solid #16a34a; border-radius:10px; background:#f0fdf4; color:#166534; font-size:14px; font-weight:700; cursor:pointer;';
+        b.innerHTML = '<i class="fas fa-fingerprint"></i> Usar huella o rostro';
+        b.addEventListener('click', () => {
+          input.value = MARCA;
+          const f = input.closest('form');
+          if (f && f.requestSubmit) f.requestSubmit();
+          else input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+          setTimeout(() => { if (input.value === MARCA) input.value = ''; }, 2500);   // si falla, no deja la marca en el campo
+        });
+        const caja = input.closest('.input-group') || input;
+        caja.parentNode.insertBefore(b, caja.nextSibling);
+        input._bioBtn = b;
+      }
+      b.hidden = false;
+    };
+    poner();
+    const campoId = (input.closest('form') || document).querySelector('input[name="id"]') || document.getElementById('spId');
+    if (campoId && !campoId.dataset.bioId) { campoId.dataset.bioId = '1'; campoId.addEventListener('input', poner); }
+  }
+  function revisarFormularios(raiz) {
+    try { (raiz || document).querySelectorAll(CAMPOS_CLAVE).forEach(decorarClave); } catch (e) { }
+  }
+  if (typeof MutationObserver !== 'undefined') {
+    const arrancar = () => {
+      revisarFormularios();
+      new MutationObserver(m => { if (m.some(x => x.addedNodes && x.addedNodes.length)) revisarFormularios(); }).observe(document.body, { childList: true, subtree: true });
+    };
+    if (document.body) arrancar(); else document.addEventListener('DOMContentLoaded', arrancar);
+  }
+
+  window.Biometria = { MARCA, tokenConHuella, soportado, disponible, tieneLocal, registrar, entrar, quitar, estado, pintarPerfil };
 })();

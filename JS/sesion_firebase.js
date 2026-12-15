@@ -11,7 +11,7 @@
   async function abrir(empleadoId, claveCifrada) {
     const a = auth();
     const id = String(empleadoId || '').trim();
-    if (!a || !id || !claveCifrada) return { ok: false, motivo: 'sin datos o sin Firebase Auth' };
+    if (!a || !id || !claveCifrada || claveCifrada === '__huella__') return { ok: false, motivo: 'sin datos o sin Firebase Auth' };
     try {
       if (a.currentUser && a.currentUser.uid === id) return { ok: true, motivo: 'ya tenía sesión' };
       const fb = window.FirebaseBackend;

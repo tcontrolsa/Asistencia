@@ -347,7 +347,15 @@ function bioLoginFin_(p) {
   var rol = rolSesionFirebase_(id, emp);
   var token = firmarTokenFirebase_(id, { empleadoId: id, rol: rol, externo: String(emp.tipo_personal || '').toUpperCase() === 'EXTERNO' });
   if (typeof registrarAcceso_ === 'function') registrarAcceso_(id, 'sesionBiometria', 'ok', rol);
-  return { ok: true, customToken: token, rol: rol };
+  var res = { ok: true, customToken: token, rol: rol };
+  // Pantallas que piden la contraseña para ver datos (Desempeño, EPP, citas, exámenes...): mismo token que tokenEvaluacion
+  if (String(p.para || '') === 'evaluacion') {
+    var ev = emitirTokenEvaluacionPara_(id, emp);
+    if (!ev || !ev.ok) return ev || { ok: false, error: 'No se pudo emitir el acceso.' };
+    Object.keys(ev).forEach(function (k) { res[k] = ev[k]; });
+    if (typeof registrarAcceso_ === 'function') registrarAcceso_(id, 'tokenBiometria', 'ok', '');
+  }
+  return res;
 }
 
 function bioQuitar_(p) {

@@ -24,6 +24,7 @@ function entorno() {
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null }) },
     SpreadsheetApp: { getActive: () => ({ getSheetByName: () => hoja, insertSheet: () => hoja }) },
     credQuienLlama_: t => t && t.startsWith('sesion-') ? { uid: t.slice(7), rol: t.slice(7) === '1058' ? 'master' : 'colaborador' } : null,
+    emitirTokenEvaluacionPara_: (id, emp) => ({ ok: true, token: 'tok-eval-' + id, exp: 123, rrhh: false, master: false, equipo: [] }),
     leerEmpleadoFirestore_: id => ({ id, nombre: 'Prueba ' + id, activo: id === '9999' ? 'NO' : 'SI' }),
     rolSesionFirebase_: () => 'colaborador',
     firmarTokenFirebase_: (id, c) => 'TOKEN.' + id + '.' + c.rol,
@@ -74,6 +75,9 @@ console.log('Registro');
 ok('sin sesión no registra', () => assert.strictEqual(B.bioAccion({ accion: 'bioRegistroInicio', idToken: 'x' }).ok, false));
 ok('usuario fuera del piloto no registra', () => assert.strictEqual(B.bioAccion({ accion: 'bioRegistroInicio', idToken: 'sesion-1234' }).ok, false));
 ok('registro correcto', () => { const r = reg('1058', a); assert.ok(r.fin.ok, JSON.stringify(r.fin)); assert.strictEqual(E.filas.length, 2); });
+ok('para=evaluacion devuelve el token de lectura además del permiso de Firebase', () => { const e = entrar('1058', a, {}, { para: 'evaluacion' }); assert.ok(e.fin.ok, JSON.stringify(e.fin)); assert.strictEqual(e.fin.token, 'tok-eval-1058'); assert.ok(e.fin.customToken); });
+ok('sin para=evaluacion no entrega el token de lectura', () => { const e = entrar('1058', a); assert.ok(e.fin.ok); assert.strictEqual(e.fin.token, undefined); });
+ok('para=evaluacion con firma mala no entrega nada', () => { const e = entrar('1058', a, { alterar: true }, { para: 'evaluacion' }); assert.strictEqual(e.fin.ok, false); assert.strictEqual(e.fin.token, undefined); });
 ok('desafío de registro no se reutiliza', () => { const ini = B.bioAccion({ accion: 'bioRegistroInicio', idToken: 'sesion-1058' }); const dat = autenticador().registro(ini.challenge); B.bioAccion(Object.assign({ accion: 'bioRegistroFin', idToken: 'sesion-1058' }, dat)); const otra = B.bioAccion(Object.assign({ accion: 'bioRegistroFin', idToken: 'sesion-1058' }, dat)); assert.strictEqual(otra.ok, false); });
 ok('registro con origen falso se rechaza', () => assert.strictEqual(reg('7', autenticador(), { origin: 'https://falso.com' }).fin.ok, false));
 ok('registro con otro dominio (rpId) se rechaza', () => assert.strictEqual(reg('7', autenticador(), { rp: 'otro.com' }).fin.ok, false));

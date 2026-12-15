@@ -4324,6 +4324,10 @@ window.FirebaseBackend = {
     // AUXILIARES
     // ==========================================
     async _post(params, _retryCount = 0) {
+        // Huella o rostro en lugar de la contraseña (JS/biometria.js): la pantalla manda una marca y aquí se pide la huella
+        if (params && params.accion === 'tokenEvaluacion' && params.pin === '__huella__') {
+            return window.Biometria ? window.Biometria.tokenConHuella(params.empleadoId) : { ok: false, error: 'La huella no está disponible aquí.' };
+        }
         const MAX_RETRIES = 3;
         const RETRY_DELAY_MS = [1000, 2000, 4000];
 
