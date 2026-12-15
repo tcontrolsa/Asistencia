@@ -332,6 +332,7 @@
         <select id="eppUsuario" aria-label="Colaborador de prueba">${D.COLABORADORES.map(c => `<option value="${c.id}" ${c.id === yo.id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select>
       </div>` : ''}
       <header class="epp-cab">
+        ${D.integrado ? '<button class="epp-inicio" data-a="inicio" aria-label="Volver al inicio"><i class="fas fa-chevron-left"></i> Inicio</button>' : ''}
         <span class="epp-avatar">${esc(yo.nombre.charAt(0))}</span>
         <div><b>${esc(yo.nombre)}</b><small>${esc(yo.cargo)} · ${esc(yo.area)}</small></div>
         <a class="epp-guia" href="guias/epp/guia-epp.html#colaborador" target="_blank" rel="noopener" aria-label="Guía de uso" title="Guía de uso"><i class="fas fa-circle-question"></i></a>
@@ -429,6 +430,7 @@
     if (a === 'atras') { w.paso = Math.max(puestosPlanos().length > 1 ? 1 : 2, w.paso - 1); pintar(); arriba(); }
     if (a === 'cancelar' && confirm(`¿Cancelar la solicitud ${id}?`)) intentar(() => D.cancelar(id, st.usuario), 'Solicitud cancelada');
     if (a === 'firmar') firmar(id);
+    if (a === 'inicio' && window.navigateTo) window.navigateTo('home');
     if (a === 'salir') D.salir();
   });
   app.addEventListener('input', ev => {

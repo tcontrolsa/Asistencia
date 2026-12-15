@@ -8466,6 +8466,9 @@ async function navigateTo(page) {
     if (btnMas) btnMas.classList.toggle('tiene-activa', !!document.querySelector(`#navMasHoja .nav-item[data-page="${page}"]`));
     cerrarMenuMas();
 
+    // EPP ocupa la pantalla completa: trae su propio menú y botón «Inicio»; el pie de la app se oculta
+    document.body.classList.toggle('epp-completa', page === 'epp' || page === 'eppdespacho');
+
     const fabWhatsApp = document.getElementById('fabWhatsApp');
     if (fabWhatsApp) {
         fabWhatsApp.style.display = (page === 'home' && isAuthenticated) ? 'flex' : 'none';

@@ -347,3 +347,10 @@ html:has(body.epp-solo) { min-height: 100%; }
   .epp-raiz .epp-cfg-barra .epp-acciones { margin-bottom: 12px; }
   .epp-raiz .epp-main .epp-campo:has([data-cfg="persona"]) { max-width: 520px; }
 }
+
+/* Dentro de la app: EPP a pantalla completa, sin el pie de la app; se vuelve con «Inicio» */
+body.epp-completa .bottom-nav { display: none !important; }
+.epp-inicio { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .14); color: #fff; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.epp-inicio:hover { background: rgba(255, 255, 255, .24); }
+.epp-cab .epp-inicio { margin-right: 4px; }
+.epp-marca .epp-inicio { margin-right: 2px; }

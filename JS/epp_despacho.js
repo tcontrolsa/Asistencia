@@ -214,7 +214,7 @@
     app.innerHTML = `
       ${barraDemo()}
       <header class="epp-top">
-        <div class="epp-marca"><span class="epp-ico"><i class="fas fa-hard-hat"></i></span><div><b>${bodega ? 'Despacho de EPP' : 'Configuración de EPP'}</b><small>${esc(quien())}</small></div><a class="epp-guia" href="guias/epp/guia-epp.html#bodega" target="_blank" rel="noopener" aria-label="Guía de uso" title="Guía de uso"><i class="fas fa-circle-question"></i></a>${D.demo ? '' : '<button class="epp-salir" data-a="salir" aria-label="Salir"><i class="fas fa-right-from-bracket"></i></button>'}</div>
+        <div class="epp-marca">${D.integrado ? '<button class="epp-inicio" data-a="inicio" aria-label="Volver al inicio"><i class="fas fa-chevron-left"></i> Inicio</button>' : ''}<span class="epp-ico"><i class="fas fa-hard-hat"></i></span><div><b>${bodega ? 'Despacho de EPP' : 'Configuración de EPP'}</b><small>${esc(quien())}</small></div><a class="epp-guia" href="guias/epp/guia-epp.html#bodega" target="_blank" rel="noopener" aria-label="Guía de uso" title="Guía de uso"><i class="fas fa-circle-question"></i></a>${D.demo ? '' : '<button class="epp-salir" data-a="salir" aria-label="Salir"><i class="fas fa-right-from-bracket"></i></button>'}</div>
         ${!bodega ? '' : `<div class="epp-kpis">
           ${kpi(cuenta.PENDIENTE || 0, 'Pendientes', 'solicitudes', 'PENDIENTE', true)}
           ${kpi(cuenta.PREPARADA || 0, 'Por retirar', 'solicitudes', 'PREPARADA')}
@@ -451,6 +451,7 @@
     if (a === 'directa') directa();
     if (a === 'firmarAqui') firmarAqui(id);
     if (a === 'verFirma') verFirma(id);
+    if (a === 'inicio' && window.navigateTo) window.navigateTo('home');
     if (a === 'salir') D.salir();
     if (a.startsWith('cfg')) window.EppConfig.clic(a, b.dataset);
     if (a === 'recordar') intentar(() => D.recordar(id), 'Recordatorio anotado');
