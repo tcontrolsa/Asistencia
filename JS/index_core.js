@@ -8444,7 +8444,12 @@ async function cerrarSesion() {
             } catch (e) { }
         }
         if (window.SesionFirebase) await window.SesionFirebase.cerrar();
+        // La marca de «huella activada en este celular» (tcontrol_bio_*) no es un dato de sesión: si se borra, el teléfono sigue
+        // teniendo su llave pero la app lo olvida y ya no deja usar ni volver a activar la huella.
+        const marcasHuella = [];
+        try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('tcontrol_bio_') === 0) marcasHuella.push([k, localStorage.getItem(k)]); } } catch (e) { }
         localStorage.clear();
+        marcasHuella.forEach(([k, v]) => { try { localStorage.setItem(k, v); } catch (e) { } });
         sessionStorage.removeItem('justificar_popup_saltado');
         sessionStorage.removeItem('tcontrol_sesion_eval');
         isAuthenticated = false;

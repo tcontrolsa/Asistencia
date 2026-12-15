@@ -110,7 +110,15 @@
       if (!fin || !fin.ok) return { ok: false, error: (fin && fin.error) || 'No se pudo guardar.' };
       try { localStorage.setItem(KEY(u.uid), b64u(cred.rawId)); } catch (e) { }
       return { ok: true };
-    } catch (e) { return { ok: false, error: mensajeDe(e), cancelado: e && e.name === 'NotAllowedError' }; }
+    } catch (e) {
+      if (e && e.name === 'InvalidStateError') {
+        // Este celular ya tiene su llave registrada y la app perdió la marca: se reconecta con una verificación en vez de crear otra
+        const r = await entrar(u.uid);
+        if (r && r.ok) return { ok: true, reconectado: true };
+        return { ok: false, error: r && r.cancelado ? 'Se canceló la verificación.' : 'Este celular ya tenía la huella registrada y no se pudo reconectar. Pide a Talento Humano o a un administrador que la quite y vuelve a activarla.', cancelado: !!(r && r.cancelado) };
+      }
+      return { ok: false, error: mensajeDe(e), cancelado: e && e.name === 'NotAllowedError' };
+    }
   }
 
   async function entrar(id, para) {
@@ -134,6 +142,7 @@
         authenticatorData: b64u(r.authenticatorData), signature: b64u(r.signature)
       });
       if (!fin || !fin.ok || !fin.customToken) return { ok: false, error: (fin && fin.error) || 'No se pudo verificar.' };
+      try { localStorage.setItem(KEY(id), b64u(a.rawId)); } catch (e) { }   // este celular reconoce su llave aunque se haya perdido la marca
       const abierto = window.SesionFirebase && await window.SesionFirebase.usarPermiso(fin.customToken, id);
       if (para === 'evaluacion') return fin.token ? fin : { ok: false, error: 'No se pudo verificar.' };   // la sesión de seguridad es un extra
       return abierto ? { ok: true } : { ok: false, error: 'No se pudo abrir la sesión.' };
