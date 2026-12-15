@@ -1103,10 +1103,12 @@ window.FirebaseBackend = {
 
             // Cache por 30 minutos (antes era 12 horas) para evitar falsas faltas tras archivar
             const horasArchivados = archivadosData.lastSync ? (new Date() - new Date(archivadosData.lastSync)) / (1000 * 60 * 60) : 999;
+            let _huboCambio = false;
             const _fetchArchivados = async () => {
                 try {
                     const resJson = await this._obtenerRegistrosArchivados({ empleadoId }, 2, 20000);
                     if (resJson.ok && resJson.registros) {
+                        _huboCambio = resJson.registros.length !== (archivadosData.registros || []).length;
                         archivadosData.registros = resJson.registros;
                         archivadosData.lastSync = new Date().toISOString();
                         try {
@@ -1120,6 +1122,7 @@ window.FirebaseBackend = {
             };
 
             const tieneSincronizacionPrevia = Boolean(archivadosData.lastSync);
+            const avisarCambio = ok => { if (ok && _huboCambio) { try { window.dispatchEvent(new CustomEvent('tcontrol:archivados', { detail: { empleadoId } })); } catch (e) { } } };
             // La caché no sirve si es anterior al último archivado automático (04:00 de Ecuador): ese día pasó de
             // Firestore al histórico y la caché vieja no lo tiene, así que todos aparecían con falta hasta recargar.
             // También se descarta la que se guardó antes de corregir el desfase entre el archivado y Postgres.
@@ -1134,7 +1137,7 @@ window.FirebaseBackend = {
             })();
             if (params.force || !tieneSincronizacionPrevia || cacheAnteriorAlArchivado) {
                 if (params.asyncSync && tieneSincronizacionPrevia && !cacheAnteriorAlArchivado) {
-                    _fetchArchivados();
+                    _fetchArchivados().then(avisarCambio);
                 } else {
                     console.log(`📥 Sincronizando registros archivados de Sheets para empleado ${empleadoId}...`);
                     // Si no se pudo leer el historial, las faltas calculadas con la caché no son fiables
@@ -1142,7 +1145,7 @@ window.FirebaseBackend = {
                 }
             } else if (horasArchivados > 4) {
                 // Sincronización en segundo plano sin congelar la interfaz
-                _fetchArchivados();
+                _fetchArchivados().then(avisarCambio);
             }
 
             // Filtrar archivados del empleado actual y mapearlos al formato esperado

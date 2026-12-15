@@ -4630,14 +4630,8 @@ function calcularStatusActual() {
     if (regsHoy.length === 0) return { label: 'Fuera de horario', icon: '🌙', color: '#64748b' };
 
     // Ordenar por hora/timestamp (el último manda)
-    const ultimo = [...regsHoy].sort((a, b) => {
-        const tsA = getVal(a, 'timestamp', 2) || a[2];
-        const tsB = getVal(b, 'timestamp', 2) || b[2];
-        if (tsA && tsB) return String(tsA).localeCompare(String(tsB));
-        const ha = getVal(a, 'hora', 5) || a[5];
-        const hb = getVal(b, 'hora', 5) || b[5];
-        return String(ha).localeCompare(String(hb));
-    }).pop();
+    // Orden por la hora real de cada marca: una puede traer la fecha como Date/ISO y otra como texto
+    const ultimo = [...regsHoy].sort((a, b) => window.compararRegistros ? window.compararRegistros(a, b) : String(getVal(a, 'hora', 5) || a[5]).localeCompare(String(getVal(b, 'hora', 5) || b[5]))).pop();
 
     const tipo = (getVal(ultimo, 'tipo', 3) || ultimo[3]).toUpperCase();
     const razon = String(getVal(ultimo, 'razon_salida', 17) || ultimo[17] || '').toLowerCase();
@@ -5825,12 +5819,9 @@ function esDiaTrabajadoApp(regs) {
 function netoDiaApp(fechaKey, registrosDia) {
     const dow = new Date(fechaKey + 'T12:00:00').getDay();
     const esFestivo = dow === 0 || dow === 6 || esFeriado(fechaKey);
-    const orden = [...registrosDia].sort((a, b) => {
-        const tsA = getVal(a, 'timestamp', 2) || a.timestamp || a[2];
-        const tsB = getVal(b, 'timestamp', 2) || b.timestamp || b[2];
-        if (tsA && tsB) return String(tsA).localeCompare(String(tsB));
-        return String(getVal(a, 'hora', 5) || a.hora || a[5]).localeCompare(String(getVal(b, 'hora', 5) || b.hora || b[5]));
-    });
+    // Orden por la hora real de cada marca (la entrada del día y la salida archivada guardan la fecha en formatos distintos)
+    const orden = [...registrosDia].sort((a, b) => window.compararRegistros ? window.compararRegistros(a, b)
+        : String(getVal(a, 'hora', 5) || a.hora || a[5]).localeCompare(String(getVal(b, 'hora', 5) || b.hora || b[5])));
     const periodos = [];
     let pendiente = null;
     orden.forEach(r => {
@@ -6435,6 +6426,20 @@ function histNombreSemana(clave) {
     if (clave === histIso(anterior)) return { titulo: 'Semana pasada', rango };
     return { titulo: rango, rango: '' };
 }
+
+// El archivo histórico se actualiza en segundo plano: si trajo marcas nuevas, se vuelven a leer y se repinta el Historial
+// (antes la pantalla seguía con la copia vieja, p. ej. «Sin salida» en un día cuya salida llegó después)
+let _repintandoArchivados = false;
+window.addEventListener('tcontrol:archivados', async ev => {
+    try {
+        if (_repintandoArchivados || !empleado || !empleado.id || String(ev.detail && ev.detail.empleadoId) !== String(empleado.id)) return;
+        _repintandoArchivados = true;
+        const lista = await obtenerRegistrosEmpleadoAPI(empleado.id, false);
+        if (Array.isArray(lista)) registrosCompletos = lista;
+        if (currentPage === 'history') actualizarHistorialAgrupado();
+    } catch (e) { console.warn('No se pudo actualizar el historial:', e); }
+    finally { _repintandoArchivados = false; }
+});
 
 function actualizarHistorialAgrupado() {
     const container = document.getElementById('historialAgrupado');
