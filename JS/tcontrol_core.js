@@ -465,6 +465,7 @@ window.TCONTROL_LEGAL = {
     EMPRESA: "TCONTROL S.A.",
     NORMATIVA: "Ley Orgánica de Protección de Datos Personales (LOPDP) - Registro Oficial Suplemento 459 (República del Ecuador)",
     FECHA_VIGENCIA: "2026",
+    RESPONSABLE_SOLICITUDES: "Talento Humano de TCONTROL S.A.",   // atiende las solicitudes de acceso, rectificación, eliminación y oposición
     FINALIDAD: "Control biométrico de asistencia, cumplimiento de jornada laboral, gestión de descansos y horas extraordinarias conforme al Código del Trabajo y la LOPDP.",
     
     // Descargo corto para pies de página, login y credenciales
@@ -579,6 +580,9 @@ window.abrirModalAvisoPrivacidad = function(seccion = 'general') {
                         <p style="margin:0; font-size:12px; color:#475569;">
                             El titular de los datos personales podrá ejercer en cualquier momento sus derechos de <strong>Acceso, Rectificación, Actualización, Eliminación y Oposición</strong> contemplados en la LOPDP mediante comunicación dirigida al departamento de Talento Humano o a través de los canales institucionales de TCONTROL S.A., salvaguardando los límites temporales que la ley laboral y tributaria obligue a conservar.
                         </p>
+                        <div style="margin-top:10px; padding:9px 12px; border-radius:8px; background:#fef2f2; border:1px solid #fecaca; color:#7f1d1d; font-size:12px;">
+                            <i class="fas fa-user-shield"></i> <strong>Responsable de atender tus solicitudes de datos personales:</strong> <strong>Talento Humano de TCONTROL S.A.</strong> Escríbele o acércate a su oficina para ejercer cualquiera de estos derechos y para retirar tu consentimiento.
+                        </div>
                     </div>
 
                     <!-- Cláusula 6 -->

@@ -62,7 +62,7 @@
           <div><b>Lo que sí se guarda:</b> una llave pública (no permite reconstruir tu huella ni tu rostro), el modelo de tu celular, las fechas de activación y último uso, y la constancia de este consentimiento.</div>
           <div><b>Para qué:</b> solo para entrar a la app y confirmar tu contraseña en las pantallas que la piden. No se usa para marcar asistencia, evaluarte ni vigilarte, y no se comparte con terceros.</div>
           <div><b>Es voluntario.</b> Si no la activas, sigues entrando con tu contraseña, sin ninguna consecuencia.</div>
-          <div><b>Puedes retirarla cuando quieras:</b> en Perfil → «Quitar de este celular», o pidiéndolo a Talento Humano. Al quitarla se borra la llave. Tus derechos de acceso, rectificación, eliminación y oposición se ejercen ante Talento Humano.</div>
+          <div><b>Puedes retirarla cuando quieras:</b> en Perfil → «Quitar de este celular», o pidiéndolo a Talento Humano. Al quitarla se borra la llave. Tus derechos de acceso, rectificación, eliminación y oposición se ejercen ante <b>Talento Humano de TCONTROL S.A.</b>, responsable de atender tus solicitudes.</div>
           <a href="javascript:void(0)" data-bio-aviso style="font-weight:700; color:#0284c7; font-size:12.5px;">Leer el aviso de privacidad completo</a>
           <label style="display:flex; gap:9px; align-items:flex-start; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:10px; font-size:12.5px; color:#14532d; cursor:pointer;">
             <input type="checkbox" data-bio-ok style="margin-top:3px; width:18px; height:18px; flex-shrink:0;">
