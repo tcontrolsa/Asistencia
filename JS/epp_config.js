@@ -29,9 +29,9 @@
         <td><span class="epp-chip ${i.tipo === 'Obligatorio' ? 'info' : 'neutro'}">${esc(i.tipo)}</span><small>Cada ${esc(i.texto || `${i.dias} días`)}</small></td>
         <td class="fin"><button class="epp-btn mini" data-a="cfgEditar" data-id="${esc(i.eppId)}" aria-label="Editar"><i class="fas fa-pen"></i></button>
           <button class="epp-btn mini" data-a="cfgQuitar" data-id="${esc(i.eppId)}" aria-label="Quitar"><i class="fas fa-trash"></i></button></td></tr>`).join('');
-    return `<label class="epp-campo">Puesto<select data-cfg="puesto">${st.datos.areas.map(a => `<optgroup label="${esc(a.nombre)}">${a.puestos.map(q =>
+    return `<div class="epp-cfg-barra"><label class="epp-campo">Puesto<select data-cfg="puesto">${st.datos.areas.map(a => `<optgroup label="${esc(a.nombre)}">${a.puestos.map(q =>
         `<option value="${esc(q.id)}" ${q.id === p.id ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}</optgroup>`).join('')}</select></label>
-      <div class="epp-acciones"><button class="epp-btn primario" data-a="cfgAgregar"><i class="fas fa-plus"></i> Agregar artículo</button></div>
+      <div class="epp-acciones"><button class="epp-btn primario" data-a="cfgAgregar"><i class="fas fa-plus"></i> Agregar artículo</button></div></div>
       ${p.items.length ? `<div class="epp-tabla-caja"><table class="epp-tabla"><thead><tr><th>Artículo</th><th>Entrega</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>`
         : '<div class="epp-vacio"><i class="fas fa-box-open"></i><b>Este puesto no tiene artículos</b></div>'}`;
   }

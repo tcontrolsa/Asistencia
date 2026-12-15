@@ -292,3 +292,58 @@ html:has(body.epp-solo) { min-height: 100%; }
 .epp-raiz .epp-main .epp-campo select, .epp-raiz .epp-main .epp-campo input { display: block; width: 100%; margin-top: 5px; padding: 10px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 16px; font-weight: 400; background: #fff; }
 .epp-raiz .epp-main .epp-tabla-caja { margin-top: 12px; }
 .epp-raiz .epp-main .epp-tabla .fin { white-space: nowrap; }
+
+/* ---------------------------------------------------------------- Computador y laptop (desde 1000 px)
+   El módulo usa el ancho disponible y las pestañas pasan a un menú lateral. En teléfono y tablet no cambia nada. */
+@media (min-width: 1000px) {
+  /* Dentro de la app: solo las pantallas de EPP se ensanchan */
+  .app-container:has(#eppHost) { max-width: min(1440px, calc(100vw - 32px)); }
+  .epp-integrado, .epp-integrado:has(.epp-main.ancho) { max-width: none; }
+
+  .epp-raiz:has(> .epp-main) { display: grid; grid-template-columns: 216px minmax(0, 1fr); align-content: start; align-items: start; }
+  .epp-raiz:has(> .epp-main) > * { grid-column: 1 / -1; }
+  .epp-raiz:has(> .epp-main) > .epp-demo { order: -1; }
+  .epp-raiz:has(> .epp-main) > .epp-cab, .epp-raiz:has(> .epp-main) > .epp-top { order: 0; }
+  .epp-raiz:has(> .epp-main) > .epp-aviso-firma { order: 1; }
+
+  /* Menú lateral */
+  .epp-raiz.epp-raiz:has(> .epp-main) > .epp-nav, .epp-raiz.epp-raiz:has(> .epp-main) > .epp-tabs {
+    order: 2; grid-column: 1; position: sticky; top: 12px; inset-inline: auto; bottom: auto; z-index: 6;
+    display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; overflow: visible;
+    margin: 12px 0 12px 12px; padding: 8px; background: var(--e-panel); border: 1px solid var(--e-borde); border-radius: 14px; box-shadow: 0 6px 18px rgba(15, 23, 42, .06);
+  }
+  .epp-raiz.epp-raiz:has(> .epp-main) > .epp-nav button, .epp-raiz.epp-raiz:has(> .epp-main) > .epp-tabs button {
+    flex: none; width: 100%; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 11px 12px;
+    border: 0; border-radius: 10px; font-size: 14px; font-weight: 700; text-align: left;
+  }
+  .epp-raiz.epp-raiz:has(> .epp-main) > .epp-nav button i, .epp-raiz.epp-raiz:has(> .epp-main) > .epp-tabs button i { width: 20px; font-size: 15px; text-align: center; }
+  .epp-raiz.epp-raiz:has(> .epp-main) > .epp-nav button:hover, .epp-raiz.epp-raiz:has(> .epp-main) > .epp-tabs button:hover { background: #f8fafc; }
+  .epp-raiz.epp-raiz:has(> .epp-main) > .epp-nav button.activo, .epp-raiz.epp-raiz:has(> .epp-main) > .epp-tabs button.activo { background: var(--e-marca-claro); color: var(--e-marca); }
+  .epp-raiz .epp-nav em { position: static; margin-left: auto; }
+
+  /* Contenido a todo el ancho que queda */
+  .epp-raiz.epp-raiz:has(> .epp-main) > .epp-main { order: 3; grid-column: 2; width: 100%; max-width: none; margin: 0; padding: 12px 20px 32px; background: none; border: 0; }
+  .epp-raiz .epp-kpis { max-width: 760px; }
+  .epp-raiz .epp-kpi { padding: 10px 14px; }
+  .epp-raiz .epp-kpi b { font-size: 24px; }
+  .epp-raiz .epp-kpi span { font-size: 12px; }
+
+  /* Listas y opciones en columnas */
+  .epp-raiz .epp-lista { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); align-items: start; }
+  .epp-raiz .epp-opciones { grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+  .epp-raiz .epp-rejilla { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+  .epp-raiz .epp-resumen-caja, .epp-raiz .epp-etiqueta { max-width: 720px; }
+  .epp-raiz .epp-relleno { display: none; }
+  .epp-raiz .epp-carrito { position: sticky; inset: auto; bottom: 0; padding: 12px 0; justify-content: flex-end; }
+  .epp-raiz .epp-carrito.epp-barra .epp-btn { flex: 0 1 320px; }
+
+  /* Horario y configuración */
+  .epp-raiz .epp-hdias { grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); }
+  .epp-raiz .epp-hor .epp-campo { max-width: 640px; }
+  .epp-raiz .epp-hor > .epp-btn { justify-self: start; }
+  .epp-raiz .epp-libres { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+  .epp-raiz .epp-cfg-barra { display: flex; align-items: flex-end; gap: 12px; }
+  .epp-raiz .epp-cfg-barra .epp-campo { flex: 0 1 520px; }
+  .epp-raiz .epp-cfg-barra .epp-acciones { margin-bottom: 12px; }
+  .epp-raiz .epp-main .epp-campo:has([data-cfg="persona"]) { max-width: 520px; }
+}
