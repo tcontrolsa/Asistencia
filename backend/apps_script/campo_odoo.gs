@@ -270,7 +270,9 @@ function planificarServicioCampo_(svc, doc, contexto) {
   ingOdoo = unicosCampo_(ingOdoo).sort();
   sinFicha = unicosCampo_(sinFicha).sort();
 
-  var cerrado = CO_CERRADOS_ODOO.indexOf(svc.estadoOdoo) >= 0 || (svc.hasta && svc.hasta < hoy);
+  // El fin efectivo es el mayor entre el de Odoo y el del proyecto (el encargado o TTHH pueden ampliarlo): si no, se cerraría de nuevo cada hora
+  var finEfectivo = svc.hasta; if (doc && doc.hasta && String(doc.hasta) > String(finEfectivo || '')) finEfectivo = String(doc.hasta);
+  var cerrado = CO_CERRADOS_ODOO.indexOf(svc.estadoOdoo) >= 0 || (finEfectivo && finEfectivo < hoy);
   var nombre = (svc.os ? svc.os + ' · ' : '') + svc.nombreServicio;
   var lugar = [svc.ubicacion, svc.cliente, svc.ov].filter(function (x) { return x; }).join(' · ');
   var plan = { accion: 'nada', motivo: '', campos: {}, resumen: { agregados: [], quitados: [] }, sinFicha: sinFicha, porNota: porNota, soloHospedaje: soloHosp };
@@ -574,7 +576,8 @@ function planificarPermisosCampo_(proyectos, emps, hoy, ahoraMs) {
     var vigente = (e.campo_autorizado === true || String(e.campo_autorizado || '').toUpperCase() === 'SI') && String(e.campo_hasta || '') >= hoy;
     var t = activo ? (tramos[id] || []).slice().sort(function (a, b) { return a.ini < b.ini ? -1 : a.ini > b.ini ? 1 : 0; }) : [];
     if (!t.length) {
-      if (propio && vigente) plan.push({ id: id, accion: 'revocar', hasta: ayer < String(e.campo_hasta) ? ayer : String(e.campo_hasta), limpiarVisto: !!e.campo_visto });
+      var autoactivado = !!(e.campo_solicitud && e.campo_solicitud.autoactivado === true);   // se activó solo: se respeta hasta su fecha
+      if (propio && vigente && !autoactivado) plan.push({ id: id, accion: 'revocar', hasta: ayer < String(e.campo_hasta) ? ayer : String(e.campo_hasta), limpiarVisto: !!e.campo_visto });
       else if (e.campo_visto) plan.push({ id: id, accion: 'limpiar' });
       return;
     }

@@ -131,6 +131,54 @@
     try { return (await proyectosDeEncargado(id)).length > 0; } catch (e) { return false; }
   }
 
+  // ---------------------------------------------------------------- seguir en un proyecto cuyas fechas quedaron cortas
+  // Pasa cuando el trabajo se alarga y nadie corrige las fechas: el proyecto se cierra solo y el permiso de campo termina.
+  //  · El ENCARGADO puede ampliar la fecha final (hasta 30 días desde hoy) y el proyecto vuelve a estar activo.
+  //  · Quien consta en la CUADRILLA puede activarse él mismo por 1 a 3 días (tope de 15 días por proyecto) mientras
+  //    el proyecto no lleve más de 14 días terminado. Se avisa al encargado y a TTHH.
+  const DIAS_GRACIA = 14, TOPE_AUTO = 15, MAX_POR_VEZ = 3, MAX_AMPLIAR = 30;
+  const sumaDias = (f, n) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return fechaStr(d); };
+  const externoReal = id => /^9\d{3}$/.test(String(id));
+  function recienTerminado(p) {
+    const hoy = hoyStr();
+    return !!p && !!p.hasta && String(p.hasta) < hoy && String(p.hasta) >= sumaDias(hoy, -DIAS_GRACIA);
+  }
+  // ¿Esta persona puede activarse sola en este proyecto? (la regla de Firestore vuelve a comprobarlo)
+  function puedeSeguir(p) {
+    const hoy = hoyStr();
+    if (!p || !p.desde || !p.hasta || String(p.desde) > hoy) return false;   // aún no empieza: el permiso llega solo desde Odoo
+    if (String(p.hasta) >= hoy) return p.estado !== 'CERRADO';
+    return recienTerminado(p);
+  }
+  async function proyectosCuadrilla(id) {
+    const snap = await db().collection(COL_P).where('cuadrilla_ids', 'array-contains', String(id)).get();
+    return snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+  }
+  async function terminadosDeEncargado(id) {
+    const snap = await db().collection(COL_P).where('encargado_id', '==', String(id)).get();
+    return snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(recienTerminado);
+  }
+  async function extrasCampo(id) {
+    const [cua, term, ficha] = await Promise.all([proyectosCuadrilla(id), terminadosDeEncargado(id), leerEmpleado(id)]);
+    const FB = window.FirebaseBackend;
+    const vigente = !!(ficha && FB && FB._campoVigente && FB._campoVigente(ficha));
+    const activo = !!ficha && String(ficha.activo == null ? 'SI' : ficha.activo).toUpperCase() !== 'NO' && String(ficha.estado || '').toUpperCase() !== 'INACTIVO';
+    const mios = (!vigente && activo && !externoReal(id)) ? cua.filter(puedeSeguir) : [];
+    return { terminados: term, mios, ficha, vigente };
+  }
+  // El botón «Campo» de la app: encargados y quien necesita seguir en un proyecto
+  async function tieneAcceso(id) {
+    if ((await proyectosDeEncargado(id)).length) return true;
+    const x = await extrasCampo(id);
+    return x.terminados.length > 0 || x.mios.length > 0;
+  }
+  async function idsTTHH() {
+    try {
+      const s = await db().collection('configuracion').doc('permisos').get();
+      return (s.exists && Array.isArray(s.data().tthh) ? s.data().tthh : []).map(x => String(x && x.id)).filter(Boolean);
+    } catch (e) { return []; }
+  }
+
   // ---------------------------------------------------------------- avisos (mínimos: nombre corto + ID, sin teléfonos)
   async function campana(para, titulo, texto, proyectoId, sufijo) {
     const FB = window.FirebaseBackend;
@@ -757,12 +805,102 @@
       if (navigator.onLine) { try { ps = await proyectosDeEncargado(emp.id); } catch (e) { ps = null; } }
       if (!ps) ps = cacheEncargado(emp.id);   // sin señal: los últimos proyectos guardados en el teléfono
       if (!ps) { cont.innerHTML = '<div class="cp-vacio cp-mal">Sin conexión y todavía no hay datos guardados de tus proyectos. Abre esta sección una vez con señal.</div>'; return; }
-      if (!ps.length) { cont.innerHTML = '<div class="cp-vacio">No tienes proyectos de campo asignados. Los asigna TTHH.</div>'; return; }
-      if (ps.length === 1) return proyecto(ps[0], false);
-      cont.innerHTML = `<div class="cp-cab"><h3><i class="fas fa-helmet-safety"></i> Mis proyectos de campo</h3></div><div class="cp-grid">${ps.map(p => `
-        <button type="button" class="cp-tarjeta" data-abrir="${esc(p.id)}"><div class="cp-tit">${esc(p.nombre)}</div><div class="cp-sub">${esc(p.lugar || '')}</div>
-        <div class="cp-meta"><span><i class="fas fa-calendar"></i> ${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</span><span><i class="fas fa-users"></i> ${(p.cuadrilla || []).length}</span></div></button>`).join('')}</div>`;
+      let ex = { terminados: [], mios: [] };
+      if (navigator.onLine) { try { ex = await extrasCampo(emp.id); } catch (e) { /* sin esto la pantalla funciona como antes */ } }
+      if (!ps.length && !ex.terminados.length && !ex.mios.length) { cont.innerHTML = '<div class="cp-vacio">No tienes proyectos de campo asignados. Los asigna TTHH.</div>'; return; }
+      if (ps.length === 1 && !ex.terminados.length && !ex.mios.length) return proyecto(ps[0], false);
+      const meta = p => `<div class="cp-meta"><span><i class="fas fa-calendar"></i> ${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</span><span><i class="fas fa-users"></i> ${(p.cuadrilla || []).length}</span></div>`;
+      cont.innerHTML = `<div class="cp-cab"><h3><i class="fas fa-helmet-safety"></i> Campo</h3></div>
+        ${ps.length ? `<h4 class="cp-h4">Mis proyectos de campo</h4><div class="cp-grid">${ps.map(p => `
+          <button type="button" class="cp-tarjeta" data-abrir="${esc(p.id)}"><div class="cp-tit">${esc(p.nombre)}</div><div class="cp-sub">${esc(p.lugar || '')}</div>${meta(p)}</button>`).join('')}</div>` : ''}
+        ${ex.terminados.length ? `<h4 class="cp-h4">Terminaron hace poco</h4>
+          <div class="cp-aviso">Las fechas de estos proyectos ya vencieron. Si el trabajo sigue, amplía la fecha final: tu cuadrilla vuelve a poder registrar en modo Campo (en la próxima sincronización, hasta 1 hora).</div>
+          <div class="cp-grid">${ex.terminados.map(p => `<div class="cp-tarjeta"><div class="cp-tit">${esc(p.nombre)}</div><div class="cp-sub">${esc(p.lugar || '')}</div>${meta(p)}
+            <button type="button" class="cp-btn cp-btn-pri" data-ampliar="${esc(p.id)}"><i class="fas fa-calendar-plus"></i> Ampliar fechas</button></div>`).join('')}</div>` : ''}
+        ${ex.mios.length ? `<h4 class="cp-h4">Mi asistencia en campo</h4>
+          <div class="cp-aviso">Hoy no tienes permiso de campo vigente. Si sigues trabajando en uno de estos proyectos (las fechas no se actualizaron), actívate tú mismo por unos días.</div>
+          <div class="cp-grid">${ex.mios.map(p => `<div class="cp-tarjeta"><div class="cp-tit">${esc(p.nombre)}</div><div class="cp-sub">${esc(p.lugar || '')}</div>${meta(p)}
+            <button type="button" class="cp-btn cp-btn-ok" data-seguir="${esc(p.id)}"><i class="fas fa-person-digging"></i> Sigo en este proyecto</button></div>`).join('')}</div>` : ''}`;
       cont.querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => proyecto(ps.find(p => p.id === b.dataset.abrir), true));
+      cont.querySelectorAll('[data-ampliar]').forEach(b => b.onclick = () => ampliar(ex.terminados.find(p => p.id === b.dataset.ampliar), lista));
+      cont.querySelectorAll('[data-seguir]').forEach(b => b.onclick = () => seguir(ex.mios.find(p => p.id === b.dataset.seguir), ex.ficha, lista));
+    }
+
+    // ---- el encargado amplía la fecha final (y reabre el proyecto si ya se había cerrado por vencimiento)
+    function ampliar(p, alTerminar) {
+      if (!p) return;
+      const hoy = hoyStr(), min = String(p.hasta) > hoy ? String(p.hasta) : hoy, max = sumaDias(hoy, MAX_AMPLIAR);
+      const ov = document.createElement('div'); ov.className = 'cp-modal';
+      ov.innerHTML = `<div class="cp-modal-caja" role="dialog" aria-modal="true"><h3>Ampliar las fechas del proyecto</h3>
+        <p class="cp-peq"><b>${esc(p.nombre)}</b> · hoy figura del ${fechaCorta(p.desde)} al ${fechaCorta(p.hasta)}.</p>
+        <label>Nueva fecha final<input type="date" class="cp-input" id="cpAmpHasta" min="${min}" max="${max}" value="${min}"></label>
+        <div class="cp-aviso">Hasta ${MAX_AMPLIAR} días desde hoy. Tu cuadrilla recupera el permiso de campo en la próxima sincronización (hasta 1 hora) o puede pulsar «Sigo en este proyecto». TTHH recibe un aviso.</div>
+        <div class="cp-modal-pie"><button type="button" class="cp-btn" data-x>Cancelar</button><button type="button" class="cp-btn cp-btn-pri" data-ok><i class="fas fa-calendar-plus"></i> Ampliar</button></div></div>`;
+      document.body.appendChild(ov);
+      ov.querySelector('[data-x]').onclick = () => ov.remove();
+      const ok = ov.querySelector('[data-ok]');
+      ok.onclick = async () => {
+        const hasta = ov.querySelector('#cpAmpHasta').value;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(hasta) || hasta < min || hasta > max) return toast(`Elige una fecha entre el ${fechaCorta(min)} y el ${fechaCorta(max)}`, 'warning');
+        ok.disabled = true; ok.textContent = 'Guardando…';
+        try {
+          await db().collection(COL_P).doc(p.id).update({ hasta, estado: 'ACTIVO', ampliado_hasta: hasta, hasta_anterior: p.hasta_anterior || p.hasta,
+            ampliado_por: String(emp.id), ampliado_en: window.firebase.firestore.FieldValue.serverTimestamp() });
+          for (const t of (await idsTTHH()).filter(x => x !== String(emp.id))) campana(t, 'Proyecto de campo ampliado', `${p.nombre} · ${nombreCorto(emp.nombre)} (${emp.id}) lo amplió hasta el ${fechaCorta(hasta)}`, p.id, 'amplia_' + hasta).catch(() => { });
+          ov.remove(); toast('Fechas ampliadas. La cuadrilla recupera su permiso en la próxima sincronización.', 'success');
+          if (alTerminar) alTerminar();
+        } catch (e) {
+          ok.disabled = false; ok.innerHTML = '<i class="fas fa-calendar-plus"></i> Ampliar';
+          const permiso = e && (e.code === 'permission-denied' || /permission/i.test(e.message || ''));
+          toast(permiso ? 'Firestore no lo permite todavía: falta publicar las reglas nuevas de Campo. Avisa a Sistemas.' : 'No se pudo ampliar: ' + (e.message || e), 'error');
+        }
+      };
+    }
+
+    // ---- la persona de la cuadrilla se activa sola por 1 a 3 días (máximo 15 por proyecto)
+    async function seguir(p, ficha, alTerminar) {
+      if (!p || !ficha) return;
+      const previos = (ficha.campo_solicitud && ficha.campo_solicitud.proyecto === p.id) ? Number(ficha.campo_solicitud.dias_auto_total || 0) : 0;
+      const quedan = Math.min(MAX_POR_VEZ, TOPE_AUTO - previos);
+      if (quedan <= 0) return toast(`Ya usaste los ${TOPE_AUTO} días que puedes activarte solo en este proyecto. Pide a tu encargado que amplíe las fechas o a TTHH que lo corrija.`, 'warning');
+      const ov = document.createElement('div'); ov.className = 'cp-modal';
+      ov.innerHTML = `<div class="cp-modal-caja" role="dialog" aria-modal="true"><h3>Sigo en este proyecto</h3>
+        <p class="cp-peq"><b>${esc(p.nombre)}</b> · figura del ${fechaCorta(p.desde)} al ${fechaCorta(p.hasta)}.</p>
+        <label>¿Por cuántos días? (desde hoy)<select class="cp-input" id="cpSegDias">${Array.from({ length: quedan }, (_, i) => `<option value="${i + 1}">${i + 1} día${i ? 's' : ''} (hasta el ${fechaCorta(sumaDias(hoyStr(), i))})</option>`).join('')}</select></label>
+        <label class="cp-check"><input type="checkbox" id="cpSegOk"> Confirmo que sigo trabajando en este proyecto y que las fechas todavía no se actualizaron.</label>
+        <div class="cp-aviso">Podrás registrar tu asistencia en modo Campo. Se avisa a tu encargado y a TTHH. Máximo ${TOPE_AUTO} días por proyecto (te quedan ${TOPE_AUTO - previos}).</div>
+        <div class="cp-modal-pie"><button type="button" class="cp-btn" data-x>Cancelar</button><button type="button" class="cp-btn cp-btn-ok" data-ok disabled><i class="fas fa-check"></i> Activarme</button></div></div>`;
+      document.body.appendChild(ov);
+      const ok = ov.querySelector('[data-ok]'), chk = ov.querySelector('#cpSegOk');
+      chk.onchange = () => { ok.disabled = !chk.checked; };
+      ov.querySelector('[data-x]').onclick = () => ov.remove();
+      ok.onclick = async () => {
+        const n = Math.max(1, Math.min(quedan, Number(ov.querySelector('#cpSegDias').value) || 1));
+        ok.disabled = true; ok.textContent = 'Activando…';
+        try {
+          // se vuelve a leer el proyecto: pudo cerrarse a mano o cambiar mientras la pantalla estaba abierta
+          const fresco = await db().collection(COL_P).doc(p.id).get();
+          const pf = fresco.exists ? Object.assign({ id: p.id }, fresco.data()) : null;
+          if (!pf || !(pf.cuadrilla_ids || []).map(String).includes(String(emp.id))) throw new Error('Ya no constas en la cuadrilla de este proyecto');
+          if (!puedeSeguir(pf)) throw new Error('Este proyecto ya no permite activarte solo (terminó hace más de ' + DIAS_GRACIA + ' días o lo cerró TTHH)');
+          const hoy = hoyStr(), hasta = sumaDias(hoy, n - 1);
+          const etiqueta = String(pf.os || String(pf.nombre || '').split(' · ')[0] || pf.id);
+          const motivo = ('Proyecto de campo: ' + etiqueta + ' (activado por el propio colaborador)').slice(0, 120);
+          await db().collection('empleados').doc(String(emp.id)).set({ id: String(emp.id), campo_autorizado: true, campo_desde: hoy, campo_hasta: hasta, campo_motivo: motivo,
+            campo_solicitud: { desde: hoy, hasta, motivo, estado: 'APROBADA', automatica: true, autoactivado: true, proyecto: pf.id, proyecto_nombre: String(pf.nombre || '').slice(0, 80),
+              dias_auto_total: previos + n, resuelta_por: 'Activado por el propio colaborador', resuelta_en: new Date().toISOString() } }, { merge: true });
+          const texto = `${nombreCorto(emp.nombre)} (${emp.id}) se activó en modo Campo ${n} día(s) en ${pf.nombre}: sus fechas ya vencieron o no se actualizaron`;
+          const dest = [String(pf.encargado_id || ''), ...(await idsTTHH())].filter(x => x && x !== String(emp.id));
+          for (const t of [...new Set(dest)]) campana(t, 'Activación en Campo por el propio colaborador', texto, pf.id, `auto_${emp.id}_${hoy}`).catch(() => { });
+          if (typeof opts.alActivar === 'function') { try { opts.alActivar({ desde: hoy, hasta }); } catch (e) { } }
+          ov.remove(); toast(`Listo: puedes registrar en modo Campo hasta el ${fechaCorta(hasta)}. Vuelve a Inicio para marcar.`, 'success');
+          if (alTerminar) alTerminar();
+        } catch (e) {
+          ok.disabled = !chk.checked; ok.innerHTML = '<i class="fas fa-check"></i> Activarme';
+          const permiso = e && (e.code === 'permission-denied' || /permission/i.test(e.message || ''));
+          toast(permiso ? 'No se pudo activar: Firestore no lo permite (revisa que sigas en la cuadrilla y que el proyecto no lleve más de ' + DIAS_GRACIA + ' días terminado).' : (e.message || 'No se pudo activar'), 'error');
+        }
+      };
     }
 
     async function proyecto(p, conVolver) {
@@ -891,5 +1029,5 @@
   }
 
   arrancarSync();
-  window.Campo = { montarPanel, montarApp, puedeGestionar, esEncargado, proyectosDeEncargado, cacheEncargado, sincronizarPendientes };
+  window.Campo = { montarPanel, montarApp, puedeGestionar, esEncargado, tieneAcceso, proyectosDeEncargado, cacheEncargado, sincronizarPendientes };
 })();

@@ -8647,10 +8647,12 @@ function renderCampoPage() {
         cont.innerHTML = '<div class="glass-card text-center" style="background:white; border-radius:20px; padding:30px;">No se pudo cargar esta sección. Recarga la app.</div>';
         return;
     }
-    window.Campo.montarApp(cont, { empleado: { id: String(empleado.id), nombre: empleado.nombre } });
+    window.Campo.montarApp(cont, { empleado: { id: String(empleado.id), nombre: empleado.nombre },
+        // quien se activa solo en un proyecto puede marcar en modo Campo sin recargar la app
+        alActivar: p => { empleado.campoAutorizado = true; empleado.campoHasta = p.hasta; } });
 }
 
-// El botón «Campo» solo existe para quien TTHH designó encargado de un proyecto activo
+// El botón «Campo» existe para el encargado de un proyecto y para quien necesita seguir en uno cuyas fechas vencieron
 function actualizarAccesoCampo() {
     // Citas médicas: solo personal de la empresa
     const navCitas = document.getElementById('navItemCitas');
@@ -8669,8 +8671,8 @@ function actualizarAccesoCampo() {
     if (window.Campo.sincronizarPendientes) window.Campo.sincronizarPendientes().catch(() => { });
     // Al arrancar la sesión de Firebase puede no estar lista: si la consulta falla se reintenta (3 s, 8 s, 20 s)
     const intentar = (n) => {
-        window.Campo.proyectosDeEncargado(empleado.id)
-            .then(ps => { nav.style.display = ps.length ? 'flex' : 'none'; ajustarLayout(); })
+        window.Campo.tieneAcceso(empleado.id)
+            .then(si => { nav.style.display = si ? 'flex' : 'none'; ajustarLayout(); })
             .catch(() => { if (n < 3) setTimeout(() => intentar(n + 1), [3000, 8000, 20000][n]); });
     };
     intentar(0);

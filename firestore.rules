@@ -28,16 +28,24 @@ service cloud.firestore {
       let p = s.split('-');
       return timestamp.date(int(p[0]), int(p[1]), int(p[2]));
     }
-    // Permiso de campo que la app aprueba sola (firebase_backend.solicitarCampo): hasta 15 días, que no empiece
-    // en el pasado y nunca para personal externo. Lo más largo lo aprueba un supervisor admin.
+    // Permiso de campo que la persona se activa sola (JS/campo.js, «Sigo en este proyecto»): solo si consta en la cuadrilla
+    // del proyecto, que no lleve más de 14 días terminado ni esté cerrado a propósito, de 1 a 3 días desde hoy, con tope de
+    // 15 días por proyecto y nunca para personal externo. Lo demás lo aprueba un supervisor admin.
     function campoAutomaticoValido(d) {
       return request.auth.token.get('externo', false) != true
         && d.campo_autorizado == true
         && d.campo_solicitud.get('automatica', false) == true
+        && d.campo_solicitud.get('autoactivado', false) == true
+        && d.campo_solicitud.get('dias_auto_total', 99) <= 15
         && fechaIso(d.campo_desde) && fechaIso(d.campo_hasta)
         && aFecha(d.campo_hasta) >= aFecha(d.campo_desde)
-        && aFecha(d.campo_hasta) - aFecha(d.campo_desde) <= duration.value(14, 'd')
-        && aFecha(d.campo_desde) >= request.time - duration.value(2, 'd');
+        && aFecha(d.campo_hasta) - aFecha(d.campo_desde) <= duration.value(2, 'd')
+        && aFecha(d.campo_desde) >= request.time - duration.value(2, 'd')
+        && aFecha(d.campo_desde) <= request.time + duration.value(1, 'd')
+        && d.campo_solicitud.get('proyecto', '') is string && d.campo_solicitud.get('proyecto', '') != ''
+        && exists(/databases/$(database)/documents/campo_proyectos/$(d.campo_solicitud.proyecto))
+        && get(/databases/$(database)/documents/campo_proyectos/$(d.campo_solicitud.proyecto)).data.cuadrilla_ids.hasAny([request.auth.uid])
+        && aFecha(get(/databases/$(database)/documents/campo_proyectos/$(d.campo_solicitud.proyecto)).data.hasta) >= request.time - duration.value(15, 'd');
     }
 
     // Colección 'empleados'
@@ -272,6 +280,13 @@ service cloud.firestore {
     match /campo_proyectos/{proyectoId} {
       allow read: if conSesion();
       allow create, update: if esGestor() && request.resource.data.keys().hasAll(['nombre', 'encargado_id', 'cuadrilla_ids', 'estado']);
+      // El encargado amplía la fecha final de su proyecto (hasta 30 días desde hoy) y lo reactiva; nada más
+      allow update: if conSesion() && resource.data.get('encargado_id', '') == request.auth.uid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hasta', 'estado', 'ampliado_hasta', 'hasta_anterior', 'ampliado_por', 'ampliado_en'])
+                    && request.resource.data.estado == 'ACTIVO'
+                    && fechaIso(request.resource.data.hasta)
+                    && aFecha(request.resource.data.hasta) >= aFecha(resource.data.hasta)
+                    && aFecha(request.resource.data.hasta) <= request.time + duration.value(30, 'd');
       allow delete: if esAdmin();
     }
     match /campo_fotos/{fotoId} {
