@@ -526,8 +526,17 @@ window.FirebaseBackend = {
             }
             if (doc && doc.exists) {
                 const data = doc.data();
-                // Seguridad: la contraseña la comprueba el servidor (y abre la sesión de Firebase)
-                const srv = await this._credServidor({ accion: 'sesionFirebase', empleadoId: doc.id, pin });
+                // Huella o rostro (piloto): la firma del celular reemplaza a la contraseña y abre la misma sesión de Firebase
+                let srv = null;
+                if (pin === '__huella__') {
+                    const bio = window.Biometria ? await window.Biometria.entrar(doc.id) : { ok: false, error: 'La huella no está disponible.' };
+                    if (!bio || !bio.ok) return { error: (bio && bio.error) || 'No se pudo verificar la huella.', valido: false, huella: true };
+                    empDoc = doc;
+                    empData = data;
+                } else {
+                    // Seguridad: la contraseña la comprueba el servidor (y abre la sesión de Firebase)
+                    srv = await this._credServidor({ accion: 'sesionFirebase', empleadoId: doc.id, pin });
+                }
                 if (srv && srv.ok) {
                     await this._usarPermiso(srv, doc.id);
                     empDoc = doc;

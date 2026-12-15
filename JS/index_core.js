@@ -3052,9 +3052,10 @@ function extraerPrimerNombre(nombreCompleto) {
 window.extraerPrimerNombre = extraerPrimerNombre;
 
 // ========== VERIFICACIÓN DE CONTRASEÑA ENCRIPTADA ==========
-async function verificarPIN() {
+async function verificarPIN(porHuella) {
+    porHuella = porHuella === true;   // huella o rostro: la firma del celular reemplaza a la contraseña
     const empleadoId = document.getElementById('loginEmployeeId')?.value.trim();
-    const rawPass = document.getElementById('pinInput')?.value.trim();
+    const rawPass = porHuella ? '__huella__' : document.getElementById('pinInput')?.value.trim();
 
     if (!empleadoId) {
         mostrarToast('Ingresa tu ID / Cédula de empleado', 'warning');
@@ -3069,12 +3070,12 @@ async function verificarPIN() {
     }
 
     try {
-        const passHash = await hashPassword(rawPass);
+        const passHash = porHuella ? '__huella__' : await hashPassword(rawPass);
         // 1. Probar validación con Hash Criptográfico
         let res = await verificarPINAPI(passHash, deviceToken, empleadoId);
 
         // 2. Fallback de retrocompatibilidad para usuarios antiguos con PIN plano
-        if ((!res || !res.valido) && !res?.debeRegistrarPin && (!res?.error || res?.error === "Contraseña incorrecta")) {
+        if (!porHuella && (!res || !res.valido) && !res?.debeRegistrarPin && (!res?.error || res?.error === "Contraseña incorrecta")) {
             const resPlain = await verificarPINAPI(rawPass, deviceToken, empleadoId);
             if (resPlain && resPlain.valido) {
                 res = resPlain;
@@ -3082,7 +3083,7 @@ async function verificarPIN() {
         }
 
         if (res.error) {
-            const error = /contraseña incorrecta/i.test(res.error) ? 'Contraseña incorrecta. Revísala o toca «¿Olvidaste tu contraseña?».' : res.error;
+            const error = (!porHuella && /contraseña incorrecta/i.test(res.error)) ? 'Contraseña incorrecta. Revísala o toca «¿Olvidaste tu contraseña?».' : res.error;
             const pinResult = document.getElementById('pinResult');
             if (pinResult) {
                 pinResult.classList.remove('hidden');
@@ -3099,7 +3100,7 @@ async function verificarPIN() {
 
         if (res.valido) {
             // Seguridad etapa 1: sesión de Firebase Auth en segundo plano (si falla, no cambia nada)
-            if (window.SesionFirebase) window.SesionFirebase.abrir(res.empleado.id, passHash);
+            if (window.SesionFirebase && !porHuella) window.SesionFirebase.abrir(res.empleado.id, passHash);   // con huella la sesión ya quedó abierta
             localStorage.setItem('SESSION_DATA', JSON.stringify({
                 empleadoId: res.empleado.id,
                 token: deviceToken,
@@ -3985,6 +3986,9 @@ function renderAuthScreen() {
                         <button class="btn btn-primary btn-lg w-100" id="btnAuthIngresar" onclick="authIngresar()" style="border-radius: 12px; font-weight: 700;">
                             <i class="fas fa-right-to-bracket me-1"></i> Ingresar
                         </button>
+                        <button class="btn btn-outline-success btn-lg w-100 mt-2 hidden" id="btnAuthHuella" type="button" onclick="authIngresarHuella()" style="border-radius: 12px; font-weight: 700;">
+                            <i class="fas fa-fingerprint me-1"></i> Usar huella o rostro
+                        </button>
                     </div>
 
                     <!-- Paso 2b: primera vez, crear contraseña -->
@@ -4146,6 +4150,7 @@ function authMostrarPaso(paso) {
     const guardia = document.getElementById('authGuardia');
     guardia?.classList.toggle('hidden', paso === 'cargando');
     guardia?.classList.remove('destacado');
+    if (paso === 'pass') authPintarHuella();
     const foco = { id: 'authId', pass: 'pinInput', crear: 'registroPasswordInput' }[paso];
     if (foco) setTimeout(() => document.getElementById(foco)?.focus(), 50);
     ajustarLayout();
@@ -4206,6 +4211,24 @@ window.authContinuarId = async function () {
     } finally {
         if (btn) { btn.disabled = false; btn.innerHTML = 'Continuar <i class="fas fa-arrow-right ms-1"></i>'; }
     }
+};
+
+// Huella o rostro (piloto): el botón solo aparece si este celular la tiene activada para ese ID
+async function authPintarHuella() {
+    const btn = document.getElementById('btnAuthHuella');
+    if (!btn) return;
+    btn.classList.add('hidden');
+    const id = String(document.getElementById('loginEmployeeId')?.value || (_authEmpleado && _authEmpleado.id) || '').trim();
+    try {
+        if (id && window.Biometria && window.Biometria.tieneLocal(id) && await window.Biometria.disponible()) btn.classList.remove('hidden');
+    } catch (e) { /* sin huella: queda la contraseña */ }
+}
+
+window.authIngresarHuella = async function () {
+    const btn = document.getElementById('btnAuthHuella'), normal = document.getElementById('btnAuthIngresar');
+    if (btn) btn.disabled = true;
+    if (normal) normal.disabled = true;
+    try { await verificarPIN(true); } finally { if (btn) btn.disabled = false; if (normal) normal.disabled = false; }
 };
 
 window.authIngresar = async function () {
