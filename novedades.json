@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "id": "2026-12-15-reabrir-vencidos",
+      "fecha": "2026-12-15",
+      "titulo": "Reabrir evaluaciones vencidas de una vez",
+      "texto": "En Desempeño → Configuración, «Reabrir todos los vencidos de un mes» reabre el plazo hasta la fecha que elijas y avisa a los evaluadores por campana y WhatsApp.",
+      "para": "admin",
+      "tarjeta": false
+    },
+    {
       "id": "2026-12-15-campo-unirse",
       "fecha": "2026-12-15",
       "titulo": "Campo: pide unirte a un proyecto desde la app",

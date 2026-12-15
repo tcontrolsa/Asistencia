@@ -2367,7 +2367,7 @@
   // recomendaciones. Cada guardado crea una versión nueva (las evaluaciones hechas no cambian).
   function montarConfig(cont, opts) {
     const st = montar(cont, { empleado: opts.empleado, embebido: true, diferido: true });
-    st.empleados = opts.empleados;
+    st.empleados = opts.empleados; st.opts = opts;
     st.cfg = null; st.versiones = []; st.cfgError = ''; st.dirty = false; st.guardandoCfg = false; st.cfgComentario = '';
     st.alIniciar = async () => {
       st.vista = 'cfg';
@@ -2405,6 +2405,10 @@
   }
 
   function cambioConfig(st, a, el, final) {
+    if (a === 'rv-per') { const rv = rvEstado(st); rv.per = el.value; rv.lista = null; return repintarSinSalto(st); }
+    if (a === 'rv-hasta') { rvEstado(st).hasta = el.value; return; }
+    if (a === 'rv-wa') { rvEstado(st).wa = el.checked; return; }
+    if (a === 'rv-cam') { rvEstado(st).cam = el.checked; return; }
     if (a === 'cfg-interv') { st.cfg.niveles[Number(el.dataset.i)].i = el.checked; st.dirty = true; return repintarSinSalto(st); }
     if (a === 'cfg-comentario') { st.cfgComentario = el.value; return; }
     if (a === 'cfg-oblig') {
@@ -2464,6 +2468,8 @@
     else if (a === 'cfg-del-esc') { if (g.escala.length <= 2) return toast('La escala necesita al menos 2 valores.', 'warning'); const v = g.escala.pop().v; g.obligatoriaObs = (g.obligatoriaObs || []).filter(x => Number(x) !== Number(v)); }
     else if (a === 'cfg-guardar') { cambio = false; await guardarConfig(st, b); return; }
     else if (a === 'cfg-reabrir') { cambio = false; await reabrirEvaluar(st, b); return; }
+    else if (a === 'rv-buscar') { cambio = false; await rvBuscar(st, b); return; }
+    else if (a === 'rv-ejecutar') { cambio = false; await rvEjecutar(st, b); return; }
     else cambio = false;
     if (cambio) { st.dirty = true; repintarSinSalto(st); }
   }
@@ -2488,6 +2494,136 @@
       toast(e.message || String(e), 'error');
       repintarSinSalto(st);
     }
+  }
+
+  // ---- Reabrir de una vez todos los vencidos de un mes y avisar a sus evaluadores (2026-12-15)
+  const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  function rvEstado(st) {
+    if (!st.rv) {
+      const d = new Date();
+      do { d.setDate(d.getDate() + 1); } while (d.getDay() !== 1);   // por defecto: el próximo lunes
+      st.rv = { per: periodoPorDefecto(), hasta: ymdLocal(d), lista: null, wa: true, cam: true, busy: false, informe: null };
+    }
+    return st.rv;
+  }
+  const diaLargo = f => { const d = new Date(f + 'T12:00:00'); return `${d.toLocaleDateString('es-EC', { weekday: 'long' })} ${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()}`; };
+  const primerNombreEv = nombre => { const p = String(nombre || '').trim().split(/\s+/); const n = p.length >= 3 ? p[2] : (p[1] || p[0] || ''); return n.charAt(0).toUpperCase() + n.slice(1).toLowerCase(); };
+
+  function rvHtml(st) {
+    const rv = rvEstado(st), L = rv.lista;
+    const informe = rv.informe ? `<div class="ev-aviso-ok"><strong>Listo.</strong><ul class="ev-cfg-ul">${rv.informe.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
+    const detalle = !L ? '' : (!L.vencidas.length
+      ? `<p class="ev-muted ev-mt">No hay evaluaciones vencidas en ${esc(etiquetaPeriodo(rv.per))}.</p>${L.inactivos.length ? `<p class="ev-muted ev-small">Hay ${L.inactivos.length} sin evaluador activo: reasigna su evaluador en «Evaluadores y evaluados».</p>` : ''}`
+      : `<p class="ev-mt"><strong>${L.vencidas.length}</strong> evaluación(es) vencida(s) de <strong>${L.evs.length}</strong> evaluador(es). Se reabrirán hasta el <strong>${esc(diaLargo(rv.hasta))}</strong>.</p>
+        <div class="ev-tabla-wrap"><table class="ev-tabla"><thead><tr><th>Evaluador</th><th>Vencidas</th><th>Pendientes en total</th><th>WhatsApp</th></tr></thead><tbody>
+          ${L.evs.map(e => `<tr><td>${esc(e.nombre)}</td><td class="ev-num">${e.venc}</td><td class="ev-num">${e.pend}</td><td>${e.tel ? 'Sí' : '<span class="ev-chip ev-chip-warn">Sin teléfono</span>'}</td></tr>`).join('')}
+        </tbody></table></div>
+        ${L.inactivos.length ? `<p class="ev-muted ev-small">${L.inactivos.length} persona(s) con evaluador inactivo no se incluyen: reasigna su evaluador.</p>` : ''}
+        <div class="ev-filtros ev-mt">
+          <label class="ev-small"><input type="checkbox" data-ev="rv-cam" ${rv.cam ? 'checked' : ''}> Aviso en la campana de la app</label>
+          <label class="ev-small"><input type="checkbox" data-ev="rv-wa" ${rv.wa ? 'checked' : ''}> WhatsApp (uno por evaluador, sin nombres)</label>
+          <button type="button" class="ev-btn ev-btn-primary" data-ev="rv-ejecutar" ${rv.busy ? 'disabled' : ''}><i class="fas fa-unlock"></i> Reabrir ${L.vencidas.length} y avisar a ${L.evs.length}</button>
+        </div>`);
+    return `<div class="ev-card"><h4 class="ev-h4"><i class="fas fa-unlock-alt"></i> Reabrir todos los vencidos de un mes</h4>
+      <p class="ev-muted ev-small">Busca a quienes siguen sin evaluación con el plazo vencido, reabre el plazo hasta la fecha que elijas y avisa a sus evaluadores. Primero muestra el resumen; nada cambia hasta que pulses «Reabrir».</p>
+      <div class="ev-filtros">
+        <select class="ev-select" data-ev="rv-per">${periodosDisponibles(6).map(m => `<option value="${m}" ${m === rv.per ? 'selected' : ''}>${etiquetaPeriodo(m)}</option>`).join('')}</select>
+        <label class="ev-small">hasta el <input type="date" class="ev-select ev-select-sm" data-ev="rv-hasta" value="${esc(rv.hasta)}" min="${hoyLocal()}"></label>
+        <button type="button" class="ev-btn" data-ev="rv-buscar" ${rv.busy ? 'disabled' : ''}><i class="fas fa-search"></i> Buscar vencidos</button>
+      </div>
+      <p class="ev-muted ev-small" data-rv-estado></p>
+      ${detalle}${informe}</div>`;
+  }
+
+  async function rvBuscar(st, boton) {
+    const rv = rvEstado(st);
+    if (rv.busy) return;
+    rv.busy = true; boton.disabled = true; rv.informe = null;
+    const est = st.cont.querySelector('[data-rv-estado]'); if (est) est.textContent = 'Buscando…';
+    try {
+      await cargarConfig(st.ses, true);
+      const r = await rpc(st.ses, 'eval_listar', { modo: 'todas', desde: mesAnterior(mesPorDefecto(), 12) });
+      if (!r.ok) throw new Error(r.error);
+      const opts = st.opts, activos = new Map((opts.empleados() || []).filter(e => String(e.activo || 'SI').toUpperCase() !== 'NO' && !e.esEliminado).map(e => [String(e.id), e]));
+      const filas = filasResultados({ filtro: { periodo: rv.per, unidad: '', area: '' }, todas: r.evaluaciones || [] }, opts);
+      const evs = new Map(), vencidas = [], inactivos = [];
+      filas.forEach(f => {
+        if (f.estado !== 'vencida' && f.estado !== 'pendiente') return;
+        const evId = String(f.emp.evaluador_id || ''), ev = activos.get(evId);
+        if (!ev) { if (f.estado === 'vencida') inactivos.push(String(f.emp.id)); return; }
+        const g = evs.get(evId) || { id: evId, nombre: ev.nombre || evId, tel: !!ev.telefono, venc: 0, pend: 0 };
+        g.pend++;
+        if (f.estado === 'vencida') { g.venc++; vencidas.push({ id: String(f.emp.id), ev: evId }); }
+        evs.set(evId, g);
+      });
+      rv.lista = { vencidas, inactivos, evs: [...evs.values()].filter(g => g.venc).sort((a, b) => b.venc - a.venc || a.nombre.localeCompare(b.nombre, 'es')) };
+    } catch (e) {
+      toast(e.message || String(e), 'error');
+    }
+    rv.busy = false;
+    pintarConfig(st);
+  }
+
+  async function rvEjecutar(st, boton) {
+    const rv = rvEstado(st), L = rv.lista;
+    if (rv.busy || !L || !L.vencidas.length) return;
+    const hoy = hoyLocal();
+    const dias = Math.round((new Date(rv.hasta + 'T12:00:00') - new Date(hoy + 'T12:00:00')) / 86400000);
+    if (!rv.hasta || !(dias >= 1 && dias <= 60)) return toast('Elige una fecha límite entre mañana y 60 días.', 'warning');
+    rv.busy = true; boton.disabled = true;
+    const est = st.cont.querySelector('[data-rv-estado]'), dec = s => { if (est) est.textContent = s; };
+    const informe = [], ok = new Set(), fallos = [];
+    try {
+      for (let i = 0; i < L.vencidas.length; i++) {
+        const v = L.vencidas[i];
+        dec(`Reabriendo ${i + 1} de ${L.vencidas.length}…`);
+        try {
+          const res = await rpc(st.ses, 'eval_reabrir', { tipo: 'evaluar', empleadoId: v.id, periodo: rv.per, dias, motivo: `Reapertura general de ${etiquetaPeriodo(rv.per)} hasta el ${fechaCorta(rv.hasta)}` });
+          if (!res.ok) throw new Error(res.error);
+          ok.add(v.id);
+        } catch (e) { if (e.sesion) throw e; fallos.push(`${v.id}: ${e.message || e}`); }
+      }
+      informe.push(`${ok.size} de ${L.vencidas.length} evaluaciones reabiertas hasta el ${fechaCorta(rv.hasta)}.`);
+      fallos.forEach(f => informe.push('No se pudo reabrir ' + f));
+      if (rv.cam || rv.wa) {
+        const WA = window.OpenWAService, fb = window.FirebaseBackend;
+        const a = { cam: 0, camMal: 0, wa: 0, waMal: 0, sinTel: [] };
+        const conExito = L.evs.filter(g => L.vencidas.some(v => v.ev === g.id && ok.has(v.id)));
+        for (let i = 0; i < conExito.length; i++) {
+          const g = conExito[i], emp = (st.opts.empleados() || []).find(e => String(e.id) === g.id) || {};
+          dec(`Avisando a ${g.nombre} (${i + 1} de ${conExito.length})…`);
+          const cuantas = g.pend === 1 ? 'Tienes 1 evaluación pendiente' : `Tienes ${g.pend} evaluaciones pendientes`;
+          const mes = etiquetaPeriodo(rv.per).toLowerCase();
+          if (rv.cam && fb && fb.crearAvisoCampana) {
+            try { await fb.crearAvisoCampana({ para: g.id, tipo: 'evaluacion_plazo', titulo: 'Plazo de evaluaciones reabierto', texto: `${etiquetaPeriodo(rv.per)} queda abierto hasta el ${diaLargo(rv.hasta)}. ${cuantas} en tu equipo.`, enlace: { modulo: 'desempeno', vista: 'equipo' }, clave: `eval_reabierta_${rv.per}_${g.id}_${rv.hasta}` }); a.cam++; } catch (e) { a.camMal++; }
+          }
+          if (rv.wa) {
+            if (!emp.telefono) a.sinTel.push(g.nombre);
+            else if (!WA || !WA.enviarMensajeTexto) a.waMal++;
+            else {
+              try {
+                const r = await WA.enviarMensajeTexto(emp.telefono, `Hola ${primerNombreEv(g.nombre)}, se reabrió hasta el ${diaLargo(rv.hasta)} el plazo para registrar las evaluaciones de desempeño de ${mes}. ${cuantas} en tu equipo. Regístralas en la app TCONTROL → Desarrollo: https://asistencia.tcontrolsa.com`);
+                if (r && r.ok !== false) a.wa++; else a.waMal++;
+              } catch (e) { a.waMal++; }
+              await new Promise(r => setTimeout(r, 3500));   // sin ráfagas hacia WhatsApp
+            }
+          }
+        }
+        if (rv.cam) informe.push(`Campana: ${a.cam} enviada(s)${a.camMal ? `, ${a.camMal} con error` : ''}.`);
+        if (rv.wa) informe.push(`WhatsApp: ${a.wa} enviado(s)${a.waMal ? `, ${a.waMal} con error` : ''}${a.sinTel.length ? `; sin teléfono: ${a.sinTel.join(', ')}` : ''}.`);
+      }
+      rv.informe = informe; rv.lista = null;
+      configCargada = 0;
+      await cargarConfig(st.ses, true);
+      toast('Plazos reabiertos', 'success');
+    } catch (e) {
+      if (e.sesion) st.ses = null;
+      toast(e.message || String(e), 'error');
+      informe.push('Se interrumpió: ' + (e.message || e));
+      rv.informe = informe;
+    }
+    rv.busy = false;
+    pintarConfig(st);
   }
 
   async function reabrirEvaluar(st, boton) {
@@ -2634,6 +2770,8 @@
         </div>
         ${reabiertasHtml ? `<p class="ev-muted ev-small ev-mt">Plazos reabiertos vigentes:</p><ul class="ev-cfg-ul">${reabiertasHtml}</ul>` : ''}
       </div>
+
+      ${rvHtml(st)}
 
       <div class="ev-card"><h4 class="ev-h4"><i class="fas fa-history"></i> Historial de versiones</h4>
         ${st.versiones.length ? `<ul class="ev-cfg-ul">${st.versiones.map(v => `<li><strong>Versión ${v.version}</strong> · ${fechaCorta(v.creadoEn)} · ${esc(v.creadoPor)} · ${v.preguntas} preguntas${v.comentario ? ` — ${esc(v.comentario)}` : ''}</li>`).join('')}</ul>` : '<p class="ev-muted">Sin versiones.</p>'}
