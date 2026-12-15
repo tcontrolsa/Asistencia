@@ -354,3 +354,24 @@ body.epp-completa .bottom-nav { display: none !important; }
 .epp-inicio:hover { background: rgba(255, 255, 255, .24); }
 .epp-cab .epp-inicio { margin-right: 4px; }
 .epp-marca .epp-inicio { margin-right: 2px; }
+
+/* Menú con insignias y grupos; inventario por artículo; entregas por secciones */
+.epp-insignia { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #e2e8f0; color: #334155; font-style: normal; font-size: 11.5px; font-weight: 800; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; }
+.epp-insignia.alerta { background: #dc2626; color: #fff; }
+.epp-tabs > .epp-grupo { display: none !important; }
+.epp-seccion { margin-bottom: 18px; }
+.epp-sub em { font-style: normal; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #e2e8f0; font-size: 12px; }
+.epp-sub.alerta em { background: #fee2e2; color: #b91c1c; }
+.epp-sub i { margin-right: 4px; color: var(--e-suave); }
+.epp-tabla tr.epp-grupo-fila td { display: flex; align-items: center; gap: 10px; background: #f8fafc; padding: 10px 12px; border-top: 1px solid var(--e-borde); }
+.epp-tabla tr.epp-grupo-fila td > span:nth-child(2) { flex: 1 1 auto; }
+.epp-tabla tr.epp-grupo-fila small { display: block; font-weight: 400; color: var(--e-suave); }
+.epp-tabla td.talla { display: flex; align-items: baseline; gap: 6px; padding-left: 28px; }
+.epp-tabla td.talla small { color: var(--e-suave); font-weight: 400; }
+@media (min-width: 1000px) {
+  .epp-raiz.epp-raiz:has(> .epp-main) > .epp-tabs > .epp-grupo { display: block !important; margin: 10px 12px 2px; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--e-suave); }
+  .epp-raiz.epp-raiz:has(> .epp-main) > .epp-tabs .epp-grupo:first-child { margin-top: 2px; }
+}
+@media (max-width: 999px) {
+  .epp-tabs button .epp-insignia { margin-left: 2px; min-width: 18px; height: 18px; font-size: 10.5px; }
+}

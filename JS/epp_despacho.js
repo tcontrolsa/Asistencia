@@ -91,27 +91,32 @@
   function vistaInventario(db) {
     const q = st.busca.trim().toLowerCase();
     const filas = [];
-    D.CATALOGO.forEach(e => e.tallas.forEach(t => {
+    D.CATALOGO.forEach(e => { const antes = filas.length; e.tallas.forEach(t => {
       const clave = `${e.id}|${t}`, s = db.stock[clave] || { cant: 0, min: 0 };
       const bajo = s.cant <= s.min;
       if (st.soloBajo && !bajo) return;
       if (q && !`${e.nombre} ${e.categoria} ${t}`.toLowerCase().includes(q)) return;
       filas.push(`<tr>
-        <td data-l="Artículo"><span class="epp-ico mini"><i class="fas ${e.icono}"></i></span><span><b>${esc(e.nombre)}</b><small>${esc(e.categoria)}</small></span></td>
-        <td data-l="Talla">${esc(t)}</td>
+        <td data-l="Talla" class="talla"><small>Talla</small> <b>${esc(t)}</b></td>
         <td data-l="Stock" class="num">${s.cant}</td>
         <td data-l="Mínimo" class="num">${s.min}</td>
         <td data-l="Estado"><span class="epp-chip ${s.cant === 0 ? 'error' : bajo ? 'alerta' : 'ok'}">${s.cant === 0 ? 'Agotado' : bajo ? 'Stock bajo' : 'Disponible'}</span></td>
         <td class="fin">${conOdoo() ? '' : `<button class="epp-btn mini" data-a="ingreso" data-c="${esc(clave)}"><i class="fas fa-plus"></i> Ingreso</button>`}</td>
       </tr>`);
-    }));
+    });
+    if (filas.length > antes) {
+      const ss = e.tallas.map(t => db.stock[`${e.id}|${t}`] || { cant: 0, min: 0 });
+      const total = ss.reduce((a, x) => a + x.cant, 0), bajas = ss.filter(x => x.cant <= x.min).length;
+      filas.splice(antes, 0, `<tr class="epp-grupo-fila"><td colspan="5"><span class="epp-ico mini"><i class="fas ${e.icono}"></i></span><span><b>${esc(e.nombre)}</b><small>${esc(e.categoria)} · ${e.tallas.length} ${e.tallas.length === 1 ? 'talla' : 'tallas'} · ${total} en total</small></span>${bajas ? `<span class="epp-chip alerta">${bajas} por reponer</span>` : ''}</td></tr>`);
+    }
+    });
     const avisoOdoo = !conOdoo() ? '' : D.errorOdoo() ? `<div class="epp-banda alerta"><i class="fas fa-plug-circle-xmark"></i><span>No pudimos leer las existencias de Odoo<small>${esc(D.errorOdoo())}</small></span></div>`
       : '<p class="epp-legal">Existencias de Odoo (bodega de EPP). Los ingresos y devoluciones se registran en Odoo.</p>';
     return `${avisoOdoo}<div class="epp-herr">
         <label class="epp-busca"><i class="fas fa-search"></i><input id="eppBusca" type="search" placeholder="Buscar artículo o talla" aria-label="Buscar en inventario" value="${esc(st.busca)}"></label>
         <label class="epp-check"><input id="eppBajo" type="checkbox" ${st.soloBajo ? 'checked' : ''}> Solo stock bajo</label>
       </div>
-      ${filas.length ? `<div class="epp-tabla-caja"><table class="epp-tabla"><thead><tr><th>Artículo</th><th>Talla</th><th class="num">Stock</th><th class="num">Mínimo</th><th>Estado</th><th></th></tr></thead><tbody>${filas.join('')}</tbody></table></div>`
+      ${filas.length ? `<div class="epp-tabla-caja"><table class="epp-tabla"><thead><tr><th>Talla</th><th class="num">Stock</th><th class="num">Mínimo</th><th>Estado</th><th></th></tr></thead><tbody>${filas.join('')}</tbody></table></div>`
         : '<div class="epp-vacio"><i class="fas fa-box"></i><b>Sin resultados</b></div>'}`;
   }
 
@@ -180,9 +185,10 @@
     const lista = db.solicitudes.filter(s => (st.soloSinFirma ? ['ENTREGADA'] : ['ENTREGADA', 'CONFIRMADA']).includes(s.estado))
       .filter(s => !q || `${D.colaborador(s.empleadoId).nombre} ${s.id} ${s.items.map(i => D.eppDe(i.eppId).nombre).join(' ')}`.toLowerCase().includes(q))
       .sort((a, b) => b.entregadaEn.localeCompare(a.entregadaEn));
-    return `<div class="epp-herr"><label class="epp-busca"><i class="fas fa-search"></i><input id="eppBusca" type="search" placeholder="Buscar colaborador, EPP o número" aria-label="Buscar entregas" value="${esc(st.busca)}"></label>
-        <label class="epp-check"><input id="eppSinFirma" type="checkbox" ${st.soloSinFirma ? 'checked' : ''}> Solo sin firma</label></div>
-      ${lista.length ? `<div class="epp-rejilla">${lista.map(s => tarjeta(db, s)).join('')}</div>` : '<div class="epp-vacio"><i class="fas fa-clipboard-check"></i><b>Sin entregas</b></div>'}`;
+    const seccion = (titulo, ico, arr, alerta) => arr.length ? `<section class="epp-seccion"><h3 class="epp-sub${alerta ? ' alerta' : ''}"><i class="fas ${ico}"></i> ${titulo} <em>${arr.length}</em></h3><div class="epp-rejilla">${arr.map(s => tarjeta(db, s)).join('')}</div></section>` : '';
+    const porFirmar = lista.filter(s => s.estado === 'ENTREGADA'), firmadas = lista.filter(s => s.estado !== 'ENTREGADA');
+    return `<div class="epp-herr"><label class="epp-busca"><i class="fas fa-search"></i><input id="eppBusca" type="search" placeholder="Buscar colaborador, EPP o número" aria-label="Buscar entregas" value="${esc(st.busca)}"></label></div>
+      ${lista.length ? `${seccion('Por firmar', 'fa-signature', porFirmar, true)}${seccion('Firmadas', 'fa-circle-check', firmadas, false)}` : '<div class="epp-vacio"><i class="fas fa-clipboard-check"></i><b>Sin entregas</b></div>'}`;
   }
 
   const barraDemo = () => !D.demo ? '' : `<div class="epp-demo"><i class="fas fa-flask"></i> Demostración
@@ -208,24 +214,18 @@
     const bajos = Object.values(db.stock).filter(s => s.cant <= s.min).length;
     const vencidas = db.solicitudes.filter(s => s.estado === 'ENTREGADA' && D.firmaPendiente(s).vencida).length;
     const kpi = (n, t, v, f, alerta) => `<button class="epp-kpi${alerta && n ? ' alerta' : ''}" data-a="vista" data-v="${v}" ${f ? `data-f="${f}"` : ''}><b>${n}</b><span>${t}</span></button>`;
-    const tab = (v, ico, t) => `<button class="${st.vista === v ? 'activo' : ''}" data-a="vista" data-v="${v}" ${st.vista === v ? 'aria-current="page"' : ''}><i class="fas ${ico}"></i><span>${t}</span></button>`;
+    const tab = (v, ico, t, n, alerta, grupo) => `${grupo ? `<small class="epp-grupo">${grupo}</small>` : ''}<button class="${st.vista === v ? 'activo' : ''}" data-a="vista" data-v="${v}" ${st.vista === v ? 'aria-current="page"' : ''}><i class="fas ${ico}"></i><span>${t}</span>${n ? `<em class="epp-insignia${alerta ? ' alerta' : ''}" aria-label="${n} por atender">${n}</em>` : ''}</button>`;
     const cuerpo = st.vista === 'configurar' ? window.EppConfig.html() : st.vista === 'solicitudes' ? vistaSolicitudes(db, cuenta) : st.vista === 'inventario' ? vistaInventario(db) : st.vista === 'horario' ? vistaHorario() : vistaEntregas(db);
     const claveVista = st.vista + '|' + st.filtro;
     app.innerHTML = `
       ${barraDemo()}
       <header class="epp-top">
         <div class="epp-marca">${D.integrado ? '<button class="epp-inicio" data-a="inicio" aria-label="Volver al inicio"><i class="fas fa-chevron-left"></i> Inicio</button>' : ''}<span class="epp-ico"><i class="fas fa-hard-hat"></i></span><div><b>${bodega ? 'Despacho de EPP' : 'Configuración de EPP'}</b><small>${esc(quien())}</small></div><a class="epp-guia" href="guias/epp/guia-epp.html#bodega" target="_blank" rel="noopener" aria-label="Guía de uso" title="Guía de uso"><i class="fas fa-circle-question"></i></a>${D.demo ? '' : '<button class="epp-salir" data-a="salir" aria-label="Salir"><i class="fas fa-right-from-bracket"></i></button>'}</div>
-        ${!bodega ? '' : `<div class="epp-kpis">
-          ${kpi(cuenta.PENDIENTE || 0, 'Pendientes', 'solicitudes', 'PENDIENTE', true)}
-          ${kpi(cuenta.PREPARADA || 0, 'Por retirar', 'solicitudes', 'PREPARADA')}
-          ${kpi(cuenta.ENTREGADA || 0, vencidas ? `Sin firma (${vencidas} fuera de plazo)` : 'Sin firma', 'solicitudes', 'ENTREGADA', vencidas > 0)}
-          ${kpi(bajos, 'Stock bajo', 'inventario', '', true)}
-        </div>`}
       </header>
-      <nav class="epp-tabs" aria-label="Secciones">${bodega ? `${tab('solicitudes', 'fa-clipboard-list', 'Solicitudes')}${tab('inventario', 'fa-boxes-stacked', 'Inventario')}${tab('entregas', 'fa-clipboard-check', 'Entregas')}${tab('horario', 'fa-clock', 'Horario')}` : ''}${configura ? tab('configurar', 'fa-sliders', 'Configurar') : ''}</nav>
+      <nav class="epp-tabs" aria-label="Secciones">${bodega ? `${tab('solicitudes', 'fa-clipboard-list', 'Solicitudes', (cuenta.PENDIENTE || 0) + (cuenta.PREPARADA || 0), (cuenta.PENDIENTE || 0) > 0, 'Operación')}${tab('entregas', 'fa-clipboard-check', 'Entregas', cuenta.ENTREGADA || 0, vencidas > 0)}${tab('inventario', 'fa-boxes-stacked', 'Inventario', bajos, true, 'Stock')}${tab('horario', 'fa-clock', 'Horario', 0, false, 'Ajustes')}` : ''}${configura ? tab('configurar', 'fa-sliders', 'Configurar', 0, false, bodega ? '' : 'Ajustes') : ''}</nav>
       <main class="epp-main ancho">${cuerpo}</main>`;
     if (claveVista !== st.clave) {
-      const orden = ['solicitudes', 'inventario', 'entregas', 'horario', 'configurar'], a = orden.indexOf(st.vistaAnt), b = orden.indexOf(st.vista);
+      const orden = ['solicitudes', 'entregas', 'inventario', 'horario', 'configurar'], a = orden.indexOf(st.vistaAnt), b = orden.indexOf(st.vista);
       st.clave = claveVista; st.vistaAnt = st.vista;
       app.querySelector('.epp-main')?.classList.add(a !== -1 && b !== -1 && a !== b ? (b > a ? 'epp-cambio-d' : 'epp-cambio-i') : 'epp-cambio');
     }
