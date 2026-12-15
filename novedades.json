@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "id": "2026-12-15-campo-unirse",
+      "fecha": "2026-12-15",
+      "titulo": "Campo: pide unirte a un proyecto desde la app",
+      "texto": "En Más → Campo, si trabajas en un proyecto activo en el que no figuras, pulsa «Solicitar unirme a un proyecto». Tu encargado o TTHH lo aprueba y recibes un aviso. Si las fechas del proyecto vencieron, usa «Sigo en este proyecto»; los encargados pueden ampliar las fechas desde la misma pantalla.",
+      "para": "todos",
+      "tarjeta": true
+    },
+    {
       "id": "2026-12-14-equipos-desempeno",
       "fecha": "2026-12-14",
       "titulo": "Equipos en Desempeño",
