@@ -48,8 +48,8 @@
       clearTimeout(tLiberar);
       asegurarUI();
       if (barra) barra.classList.add('activa');   // el retardo lo da la transición CSS, no un temporizador (la página puede estar ocupada)
-      tAviso1 = setTimeout(() => mostrarAviso(`<span class="tc-giro"></span> ${textoActual ? textoActual.replace(/…?$/, '') + '…' : 'Sigue procesando…'} <small>un momento</small>`), AVISO_1_MS);
-      tAviso2 = setTimeout(() => mostrarAviso('<i class="fas fa-triangle-exclamation"></i> Está tardando más de lo normal. <small>Revisa tu conexión; si no avanza, vuelve a intentarlo.</small>', 'lento'), AVISO_2_MS);
+      tAviso1 = setTimeout(() => mostrarAviso(`<span class="tc-giro"></span><span>${textoActual ? textoActual.replace(/…?$/, '') + '…' : 'Sigue procesando…'} <small>un momento</small></span>`), AVISO_1_MS);
+      tAviso2 = setTimeout(() => mostrarAviso('<i class="fas fa-triangle-exclamation"></i><span>Está tardando más de lo normal. <small>Revisa tu conexión; si no avanza, vuelve a intentarlo.</small></span>', 'lento'), AVISO_2_MS);
     }
     // El botón que originó la acción queda ocupado (solo si la acción empezó justo después del clic)
     if (botonPendiente && ahora() - botonPendienteEn < 600 && botonPendiente.isConnected) marcarBoton(botonPendiente);

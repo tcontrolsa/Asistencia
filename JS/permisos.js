@@ -1165,9 +1165,9 @@
       const v = fin ? s.cargo_vacaciones_min : (s.plan_bolsa || {}).vacaciones_min || 0;
       const r = fin ? s.descuento_rol_min : (s.plan_bolsa || {}).rol_min || 0;
       const t = [];
-      if (b) t.push(`bolsa de 4 h ${durTxt(b)}`);
-      if (v) t.push(`vacaciones ${durTxt(v)}`);
-      if (r) t.push(`rol ${durTxt(r)}`);
+      if (b) t.push(`bolsa de 4 h: ${durTxt(b)}`);
+      if (v) t.push(`vacaciones: ${durTxt(v)}`);
+      if (r) t.push(`rol: ${durTxt(r)}`);
       if (t.length) lineas.push(`<div class="${v || r ? 'pm-alerta' : 'pm-sub'}"><i class="fas fa-piggy-bank"></i> ${fin ? 'Se cargó a' : 'Se cargaría a'}: ${t.join(' · ')}${v || r ? (s.acepta_cargo ? ' · el colaborador aceptó el cargo' : '') : ''}</div>`);
     }
     if (s.acepta_descuento) lineas.push(`<div class="pm-alerta"><i class="fas fa-exclamation-triangle"></i> Sin saldo suficiente: aceptó el descuento al rol de ${s.dias_sin_saldo} día(s).</div>`);

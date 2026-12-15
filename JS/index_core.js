@@ -1508,11 +1508,13 @@ function verificarDistanciaEmpresa(silencioso = false) {
     const indicator = document.getElementById('distanceIndicator');
     if (indicator) {
         indicator.textContent = `📍 ${distanciaLegible(u.dist)} ±${u.acc} m / ${RADIO_METROS} m`;
-        indicator.classList.remove('hidden');
+        // Dentro del área no hace falta mostrarlo de continuo: solo se enseña la primera vez
+        if (u.estado === 'DENTRO' && window._indDentroVisto) indicator.classList.add('hidden');
+        else indicator.classList.remove('hidden');
     }
 
     if (u.estado === 'DENTRO') {
-        if (indicator) setTimeout(() => indicator.classList.add('hidden'), 3000);
+        if (indicator && !window._indDentroVisto) { window._indDentroVisto = true; setTimeout(() => indicator.classList.add('hidden'), 3000); }
         window._estaFueraArea = false;
         mostrarCard(false);
         return true;
@@ -5487,7 +5489,7 @@ function renderHistoryPage() {
                     <div class="rs-tiles">
                         <div class="rs-tile rs-azul"><i class="fas fa-bolt" aria-hidden="true"></i><b>${horasTxt(stats.horas_extras_50)}</b><span>Extras 50 %</span><small>Lunes a viernes, autorizadas</small></div>
                         <div class="rs-tile rs-violeta"><i class="fas fa-fire" aria-hidden="true"></i><b>${horasTxt(stats.horas_extras_100)}</b><span>Extras 100 %</span><small>Fin de semana, feriados y 00:00 a 06:00</small></div>
-                        <div class="rs-tile rs-naranja"><i class="fas fa-helmet-safety" aria-hidden="true"></i><b>${horasTxt(stats.horas_campo)}</b><span>En campo</span><small>Sus extras también están en 50 % y 100 %</small></div>
+                        <div class="rs-tile rs-naranja"><i class="fas fa-helmet-safety" aria-hidden="true"></i><b>${horasTxt(stats.horas_campo)}</b><span>En campo</span><small>Tus extras también están en 50 % y 100 %</small></div>
                     </div>
 
                     <div class="rs-grupos">
@@ -5551,17 +5553,6 @@ function renderHistoryPage() {
 
     window.TcPestanas.montar(mainContent, 'resumen');
     actualizarHistorialAgrupado();
-
-    if (entrada && !salida) {
-        const btnContainer = document.createElement('div');
-        btnContainer.className = 'mt-3';
-        btnContainer.innerHTML = `
-                <button class="btn btn-danger btn-lg w-100" onclick="iniciarRegistro('SALIDA')" style="font-size: clamp(14px, 4.2vw, 16px); padding: clamp(12px, 3.5vw, 14px);">
-                    <i class="fas fa-sign-out-alt"></i> REGISTRAR SALIDA
-                </button>
-            `;
-        document.querySelector('.glass-card:first-child')?.appendChild(btnContainer);
-    }
 
     ajustarLayout();
 }
@@ -6714,7 +6705,7 @@ async function renderProfilePage() {
                         </div>
                         <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(248,250,252,0.8); padding: 10px 14px; border-radius: 10px; border: 1px solid #f1f5f9; box-shadow: inset 0 1px 2px rgba(0,0,0,0.02);">
                             <span style="font-size: 11px; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;"><i class="fas fa-location-crosshairs me-1"></i> Mi ubicación:</span>
-                            <span style="font-size: 11px; color: #334155; font-weight: 700;">${gpsActivo && posicion.lat ? `<i class="fas fa-circle text-success me-1" style="font-size: 8px;"></i> ${posicion.lat.toFixed(6)}, ${posicion.lng.toFixed(6)}` : '<span style="color:#ef4444;"><i class="fas fa-triangle-exclamation me-1"></i> No disponible</span>'}</span>
+                            <span style="font-size: 11px; color: #334155; font-weight: 700;">${gpsActivo && posicion.lat ? `<i class="fas fa-circle text-success me-1" style="font-size: 8px;"></i> Activa` : '<span style="color:#ef4444;"><i class="fas fa-triangle-exclamation me-1"></i> No disponible</span>'}</span>
                         </div>
                     </div>
                 </div>
@@ -7541,6 +7532,8 @@ function renderAlmuerzoPage() {
                         ${avisoAlmuerzoFindeHtml()}
                     </div>
                     `;
+        } else if (entregaHoy && entregaHoy.estado === 'entregado') {
+            accionesAlmuerzoHTML = avisoAlmuerzoFindeHtml();   // ya lo recibió: no hace falta recordar que los cambios se cerraron
         } else {
             accionesAlmuerzoHTML = `${avisoAlmuerzoFindeHtml()}
                     <div style="font-size: 11px; text-align: center; color: #64748b; font-weight: 600; margin-bottom: 15px; background: #f8fafc; padding: 8px; border-radius: 10px; border: 1px solid #e2e8f0;">
@@ -8485,6 +8478,7 @@ function ordenPagina(p) {
 async function navigateTo(page) {
     const anterior = currentPage;
     currentPage = page;
+    document.body.dataset.pagina = page;   // los elementos flotantes (p. ej. la distancia) se ocultan fuera de Inicio
 
     document.querySelectorAll('.nav-item').forEach(item => {
         if (item.dataset.page === page) {
