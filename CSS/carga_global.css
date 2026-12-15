@@ -45,3 +45,10 @@ html .tc-cargando.btn-primary::after, html .tc-cargando.btn-success::after, html
 }
 .tc-esq-tr td { padding: 12px 10px; border-bottom: 1px solid #f1f5f9; }
 .tc-esq-tr .tc-esq-l { margin: 0; }
+
+/* Arranque de la app: silueta de Inicio + texto por etapas */
+.tc-arranque { display: grid; gap: 14px; padding: 12px 4px; }
+.tc-arranque-txt { display: flex; align-items: center; justify-content: center; gap: 9px; margin-top: 6px; color: #64748b; font-size: 13px; font-weight: 600; }
+.tc-giro-osc { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid #e2e8f0; border-top-color: #dc2626; animation: tc-giro-osc .8s linear infinite; }
+@keyframes tc-giro-osc { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .tc-giro-osc { animation-duration: 2.4s; } }

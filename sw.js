@@ -4,7 +4,7 @@
 //             Cache Only como fallback offline
 // =====================================================
 
-const CACHE_NAME = 'tcontrol-v2.03';
+const CACHE_NAME = 'tcontrol-v2.04';
 const OFFLINE_URL = './offline.html';
 
 // Recursos a pre-cachear en la instalación (app shell)
@@ -146,6 +146,28 @@ self.addEventListener('fetch', event => {
         return cachedResponse || fetchPromise;
       })
     );
+    return;
+  }
+
+  // ── 4b. JS y CSS propios con ?v=: salen de la caché al instante y se refrescan en segundo plano ──
+  // (cada versión es otra URL, así que un cambio publicado con ?v= nuevo llega de inmediato; si alguien olvida subir ?v=, llega en la siguiente apertura)
+  const esVersionado = url.origin === self.location.origin && /\.(js|css)$/.test(url.pathname) && url.searchParams.has('v');
+  if (esVersionado) {
+    event.respondWith(caches.open(CACHE_NAME).then(async cache => {
+      const guardado = await cache.match(event.request);
+      const red = fetch(event.request).then(async resp => {
+        if (resp && resp.status === 200) {
+          try {
+            const claves = await cache.keys();   // quita versiones viejas del mismo archivo
+            await Promise.all(claves.filter(k => { const u = new URL(k.url); return u.pathname === url.pathname && u.search !== url.search; }).map(k => cache.delete(k)));
+            await cache.put(event.request, resp.clone());
+          } catch (e) { /* sin espacio: se sirve igual */ }
+        }
+        return resp;
+      }).catch(() => guardado || new Response('', { status: 503, statusText: 'Service Unavailable' }));
+      if (guardado) { event.waitUntil(red.catch(() => { })); return guardado; }
+      return red;
+    }));
     return;
   }
 

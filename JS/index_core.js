@@ -8806,8 +8806,22 @@ function renderAdminPage() {
 }
 
 // ========== VERIFICACIÓN INICIAL (OPTIMIZADA - CARGA EN PARALELO) ==========
+// Arranque: en vez de un cuadro «Procesando…» que tapa todo, se ve la silueta de Inicio, una barra de avance y un texto por etapas
+function mostrarEsqueletoArranque() {
+    const mc = document.getElementById('mainContent');
+    if (!mc || !window.TcCarga) return false;
+    mc.innerHTML = '<div class="tc-arranque"><div class="tc-arranque-txt" id="tcArranqueTxt" role="status"><span class="tc-giro-osc"></span><span id="tcArranqueMsg">Conectando…</span></div>' +
+        window.TcCarga.html('perfil') + window.TcCarga.html('tarjetas', 2) + '</div>';
+    [[1200, 'Cargando tu información…'], [4000, 'Casi listo…'], [9000, 'Está tardando más de lo normal. Revisa tu conexión.']].forEach(([ms, txt]) => {
+        setTimeout(() => { const m = document.getElementById('tcArranqueMsg'); if (m) m.textContent = txt; }, ms);
+    });
+    return true;
+}
+
 async function verificarEstadoInicial() {
-    // Ocultar splash tras dar tiempo a visualizar la pantalla de carga (+1 segundo adicional)
+    // El splash es una marca de ~1,5 s desde que abre la app; se quita antes si los datos ya llegaron (más abajo), y a los 2,8 s como tope
+    // performance.now() cuenta desde que el teléfono empezó a abrir la página
+    const quitarSplashPronto = () => setTimeout(hideSplash, Math.max(0, 1500 - (typeof performance !== 'undefined' ? performance.now() : 1500)));
     setTimeout(hideSplash, 2800);
 
     // Inicializar token y GPS inmediatamente (no bloquean)
@@ -8826,25 +8840,30 @@ async function verificarEstadoInicial() {
             if (data.empleadoId && data.token === deviceToken) {
                 // Sin internet: abrir directo la credencial de campo guardada en el teléfono
                 if (!navigator.onLine && abrirCarneSinConexion(data.empleadoId)) return;
-                showLoading(true);
+                if (!mostrarEsqueletoArranque()) showLoading(true);
+                const finBarra = window.TcCarga ? window.TcCarga.iniciar('Cargando tu información') : () => { };
 
-                // ✨ PARALELO: config + estado + verificación de PIN activo al mismo tiempo
-                const [configRes, estadoRes, checkPinRes] = await Promise.all([
+                // ✨ PARALELO: config + estado + verificación de PIN activo al mismo tiempo.
+                // La verificación de contraseña ya no frena la pantalla: corre a la par y, si falla, cierra la sesión al llegar.
+                const pinP = jsonpRequest({ accion: 'verificarEmpleadoTienePin', empleadoId: data.empleadoId }).catch(() => null);
+                const [configRes, estadoRes] = await Promise.all([
                     cargarConfiguracionesSistema().catch(() => null),
-                    obtenerEstado(data.empleadoId, null).catch(e => ({ error: e.message })),
-                    jsonpRequest({ accion: 'verificarEmpleadoTienePin', empleadoId: data.empleadoId }).catch(() => null)
+                    obtenerEstado(data.empleadoId, null).catch(e => ({ error: e.message }))
                 ]);
 
                 showLoading(false);
+                finBarra();
+                quitarSplashPronto();
 
-                // Si el usuario no tiene contraseña registrada en la base de datos, invalidar sesión de inmediato
-                if (checkPinRes && checkPinRes.ok && !checkPinRes.tienePin) {
-                    console.warn("⚠️ Usuario sin contraseña registrada. Se invalida la sesión activa.");
-                    localStorage.removeItem('SESSION_DATA');
-                    isAuthenticated = false;
-                    renderAuthScreen();
-                    return;
-                }
+                // Si el usuario no tiene contraseña registrada en la base de datos, invalidar sesión (apenas responda el servidor)
+                pinP.then(checkPinRes => {
+                    if (checkPinRes && checkPinRes.ok && !checkPinRes.tienePin) {
+                        console.warn("⚠️ Usuario sin contraseña registrada. Se invalida la sesión activa.");
+                        localStorage.removeItem('SESSION_DATA');
+                        isAuthenticated = false;
+                        renderAuthScreen();
+                    }
+                });
 
                 if (estadoRes && !estadoRes.error) {
                     // La ficha cambió de ID (migración): la sesión pasa al ID nuevo con el mismo dispositivo
