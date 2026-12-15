@@ -6336,6 +6336,14 @@ function resumenDiaHistorial(fecha, regs) {
     const poner = (lista, texto, clase, icono) => { if (texto && !lista.some(x => x.texto === texto)) lista.push({ texto, clase, icono }); };
     if (atraso) poner(etiquetas, `Atraso ${histDur(atraso)}`, 'mal', 'fa-clock');
     if (tolerado) poner(etiquetas, `${histDur(tolerado)} dentro de la tolerancia`, 'bien', 'fa-check');
+    // Si pasó la tolerancia, el atraso se cuenta completo desde la hora de entrada: se le explica en palabras simples
+    if (atraso) {
+        const tol = window.ReglasJornada.toleranciaDe(String(fecha).slice(0, 10));
+        if (tol > 0) {
+            const ent = horarioPropioApp(fecha).entrada, hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+            poner(notas, `Pasaste los ${tol} min de tolerancia (hasta las ${hm(ent + tol)}). Por eso el atraso se cuenta completo desde las ${hm(ent)}, no solo lo que pasó de las ${hm(ent + tol)}.`);
+        }
+    }
     if (sinSalida && !esHoy) poner(etiquetas, 'Sin salida marcada', 'ojo', 'fa-triangle-exclamation');
     if (sinEntrada) poner(etiquetas, 'Sin entrada marcada', 'ojo', 'fa-triangle-exclamation');
     if (regs.some(r => String(getVal(r, 'tipo_salida', 18) || r[18] || '').includes('SALIDA_TEMPRANA'))) poner(etiquetas, 'Salida anticipada', 'ojo', 'fa-person-walking-arrow-right');
