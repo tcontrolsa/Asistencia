@@ -47,6 +47,8 @@
 .cp-lightbox img { max-width: 96vw; max-height: 94vh; border-radius: 8px; }
 .cp-lista { max-height: 260px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; }
 .cp-lista-app { max-height: none; }
+/* en pantallas bajas la lista de personas se encogía a 0 px dentro del cuadro flexible: se mantiene su altura y el cuadro se desplaza */
+.cp-modal-caja .cp-lista { flex: none; }
 .cp-item { display: flex; align-items: flex-start; gap: 9px; padding: 9px 11px; border-bottom: 1px solid #f1f5f9; font-size: 13px; cursor: pointer; }
 .cp-item input { margin-top: 3px; width: 18px; height: 18px; }
 .cp-cerrados { margin-top: 18px; }
