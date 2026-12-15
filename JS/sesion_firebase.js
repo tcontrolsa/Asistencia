@@ -153,6 +153,29 @@
     };
     setTimeout(() => input.focus(), 50);
 
+    // Piloto de biometría: si este celular ya está activado, se puede confirmar con huella, rostro o bloqueo de pantalla
+    if (!terminal && window.Biometria && window.Biometria.tieneLocal(id)) {
+      window.Biometria.disponible().then(si => {
+        if (!si || !fondo.isConnected) return;
+        const bio = document.createElement('button');
+        bio.type = 'button';
+        bio.style.cssText = 'width:100%; margin:0 0 12px; padding:12px; border:1.5px solid #16a34a; border-radius:10px; background:#f0fdf4; color:#166534; font-size:15px; font-weight:700; cursor:pointer;';
+        bio.innerHTML = '<i class="fas fa-fingerprint"></i> Usar huella o rostro';
+        bio.addEventListener('click', async () => {
+          bio.disabled = true; msg.style.color = '#475569'; msg.textContent = 'Confirma con tu huella o rostro…';
+          const r = await window.Biometria.entrar(id);
+          if (r.ok) {
+            cerrarModal(true);
+            if (typeof window.mostrarToast === 'function') window.mostrarToast('Listo, gracias. Tu acceso quedó protegido.', 'success');
+            return;
+          }
+          bio.disabled = false; msg.style.color = '#b91c1c';
+          msg.textContent = (r.cancelado ? 'No se confirmó con la huella. ' : (r.error || 'No se pudo con la huella. ')) + ' Puedes escribir tu contraseña.';
+        });
+        form.insertBefore(bio, form.querySelector('label'));
+      });
+    }
+
     fondo.querySelector('[data-sfb-recuperar]')?.addEventListener('click', () => {
       cerrarModal(false, { recuperar: true });
       window.recuperarClaveDesdeApp();

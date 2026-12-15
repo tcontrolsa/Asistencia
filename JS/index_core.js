@@ -6644,6 +6644,8 @@ async function renderProfilePage() {
 
                         <hr style="margin: 8px 0; border-color: #e2e8f0;">
 
+                        <div id="profBiometria"></div>
+
                         <div style="font-size: 12px; font-weight: 700; color: #3b82f6; display: flex; align-items: center; gap: 6px;">
                             <i class="fas fa-key"></i> Cambiar Contraseña (Opcional)
                         </div>
@@ -6727,6 +6729,8 @@ async function renderProfilePage() {
             `;
 
     window.TcPestanas.montar(mainContent, 'perfil');
+    // Piloto de biometría (JS/biometria.js): la tarjeta solo aparece si el celular la admite y el piloto está habilitado
+    try { if (window.Biometria) window.Biometria.pintarPerfil(document.getElementById('profBiometria'), String(empleado.id)); } catch (e) { }
 
     // Ponytail: Cargar saldo de vacaciones en segundo plano para no demorar la visualización del perfil
     jsonpRequest({ accion: 'obtenerVacacionesEmpleado', empleadoId: empleado.id }).then(function (vacRes) {
