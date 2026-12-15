@@ -98,11 +98,15 @@
     } catch (e) { return { ok: false, error: mensajeDe(e), cancelado: e && e.name === 'NotAllowedError' }; }
   }
 
-  async function quitar() {
+  // Sin argumento quita la de la propia persona; con el ID de otra, solo lo permite el servidor a master y admin
+  async function quitar(objetivo) {
     const t = await idToken(), u = usuario();
     if (!t) return { ok: false, error: 'Primero confirma tu contraseña.' };
-    const r = await post({ accion: 'bioQuitar', idToken: t });
-    if (r && r.ok && u) { try { localStorage.removeItem(KEY(u.uid)); } catch (e) { } }
+    const otro = !!(objetivo && u && String(objetivo).trim() !== String(u.uid));
+    const p = { accion: 'bioQuitar', idToken: t };
+    if (otro) p.empleadoId = String(objetivo).trim();
+    const r = await post(p);
+    if (r && r.ok && u && !otro) { try { localStorage.removeItem(KEY(u.uid)); } catch (e) { } }
     return r || { ok: false, error: 'Sin respuesta.' };
   }
 

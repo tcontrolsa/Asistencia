@@ -7012,6 +7012,8 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
               <button class="btn" onclick="window.verBitacoraMarcaciones('${e.id}')" style="font-size:12px; padding:6px 12px; height:auto; display:inline-flex; align-items:center; gap:6px;"><i class="fas fa-clipboard-list"></i> Abrir bitácora</button></div>
             <div class="det-accion"><div class="det-accion-txt"><b>Resetear contraseña</b><span>Permite que vuelva a vincular su dispositivo. Pide confirmación.</span></div>
               <button type="button" class="btn-action-detail btn-action-reset" onclick="window.resetearPasswordEmpleado(${jsAttr(e.id)}, ${jsAttr(e.nombre)})" title="Resetear contraseña para permitir que el colaborador vuelva a vincular su dispositivo"><i class="fas fa-key"></i> <span>Resetear</span></button></div>
+            ${tienePermisoAdmin() ? `<div class="det-accion"><div class="det-accion-txt"><b>Huella o rostro</b><span>Quita la huella activada en sus celulares (piloto). Podrá activarla otra vez desde su perfil. Pide confirmación.</span></div>
+              <button type="button" class="btn-action-detail btn-action-reset" onclick="window.quitarHuellaEmpleado(${jsAttr(e.id)}, ${jsAttr(e.nombre)})" title="Quitar la huella o el rostro activados en los celulares de este colaborador"><i class="fas fa-fingerprint"></i> <span>Quitar</span></button></div>` : ''}
           </article>
         </div>
       </div>
@@ -8668,6 +8670,24 @@ async function guardarRegistroManual() {
     mostrarLoader(false);
   }
 }
+
+// Quita la huella o el rostro de otra persona (solo master y admin; lo valida el servidor). La persona entra con su contraseña y puede volver a activarla.
+window.quitarHuellaEmpleado = async function (empleadoId, nombreEmpleado) {
+  if (!empleadoId) return;
+  if (!confirm(`👆 QUITAR HUELLA O ROSTRO\n\nColaborador: ${nombreEmpleado}\nID: ${empleadoId}\n\nSe quitará en todos sus celulares. Seguirá entrando con su contraseña y podrá activarla otra vez desde su perfil.\n\n¿Quitarla?`)) return;
+  mostrarLoader(true);
+  try {
+    if (!window.Biometria) throw new Error('La biometría no está cargada. Recarga el panel.');
+    const r = await window.Biometria.quitar(String(empleadoId));
+    if (!r || !r.ok) mostrarToast((r && r.error) || 'No se pudo quitar la huella.', 'error');
+    else if (!r.quitadas) mostrarToast('Esa persona no tenía huella activada.', 'info');
+    else mostrarToast(`Se quitó la huella de ${r.quitadas} celular${r.quitadas === 1 ? '' : 'es'} de ${nombreEmpleado}.`, 'success');
+  } catch (e) {
+    mostrarToast('No se pudo quitar: ' + (e.message || e), 'error');
+  } finally {
+    mostrarLoader(false);
+  }
+};
 
 window.resetearPasswordEmpleado = async function (empleadoId, nombreEmpleado) {
   if (!empleadoId) return;
