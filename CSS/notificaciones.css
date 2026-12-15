@@ -46,14 +46,16 @@
 .nt-link[hidden] { display: none; }
 
 /* App del colaborador: botón flotante arriba a la derecha */
-.nt-host-app { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 12px; z-index: 1200; }
-.nt-host-app .nt-btn { width: 40px; height: 40px; box-shadow: 0 4px 14px rgba(15, 23, 42, .12); }
+.nt-host-app { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 6px); right: 10px; z-index: 1200; }
+.nt-host-app .nt-btn { width: 36px; height: 36px; box-shadow: 0 3px 10px rgba(15, 23, 42, .12); }
 @media (max-width: 600px) {
-  .nt-host-app .nt-panel { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 58px); right: 12px; left: 12px; width: auto; max-width: none; }
+  .nt-host-app .nt-panel { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 48px); right: 12px; left: 12px; width: auto; max-width: none; }
 }
 .nt-badge[hidden], .nt-panel[hidden], .nt-host-app[hidden] { display: none !important; }
 /* Con la campana activa, el contenido de la app deja una franja libre arriba */
-body.nt-app-activa .main-content { padding-top: 58px; }
+body.nt-app-activa .main-content { padding-top: 46px; }
+/* El primer bloque de cada pantalla no suma su propio margen a la franja de la campana */
+body.nt-app-activa .main-content > .page > :first-child:is(.mt-1, .mt-2, .mt-3, .mt-4, .mt-5) { margin-top: 0 !important; }
 .nt-guia { text-align: left; font-size: 12.5px; line-height: 1.45; color: #334155; background: #f8fafc; border-radius: 8px; padding: 8px 12px; margin-top: 6px; }
 .nt-guia p { margin: 0 0 6px; }
 .nt-guia ol { margin: 0 0 6px; padding-left: 18px; }
