@@ -474,6 +474,10 @@ function mantenimientoDiario() {
   if (typeof sincronizarFichasEnEmpleados === 'function') {
     try { sincronizarFichasEnEmpleados(); } catch (e) { Logger.log('Fichas → EMPLEADOS: ' + e); }
   }
+  // LOPDP: se borran las llaves de huella o rostro de quien ya no es colaborador activo (biometria.gs)
+  if (typeof bioPurgarInactivos === 'function') {
+    try { bioPurgarInactivos(); } catch (e) { Logger.log('Purga de biometría: ' + e); }
+  }
 }
 
 /**

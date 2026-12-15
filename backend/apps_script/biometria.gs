@@ -22,7 +22,10 @@
 var BIO_RP_ID = 'asistencia.tcontrolsa.com';
 var BIO_ORIGEN = 'https://asistencia.tcontrolsa.com';
 var HOJA_BIOMETRIA = 'BIOMETRIA';
-var COLS_BIO = ['ID', 'CRED_ID', 'LLAVE_PUBLICA', 'CONTADOR', 'CREADA', 'ULTIMO_USO', 'DISPOSITIVO', 'ACTIVA'];
+var COLS_BIO = ['ID', 'CRED_ID', 'LLAVE_PUBLICA', 'CONTADOR', 'CREADA', 'ULTIMO_USO', 'DISPOSITIVO', 'ACTIVA', 'CONSENTIMIENTO', 'REVOCADA'];
+// LOPDP: versión del aviso que la persona acepta antes de activar la huella o el rostro (se guarda como constancia).
+// Si cambia el texto del aviso (JS/biometria.js, AVISO_VERSION), cambia también esta fecha.
+var BIO_AVISO_VERSION = '2026-12-15';
 var BIO_MAX_LLAVES = 3;
 var BIO_MAX_FALLOS = 8;
 var BIO_VENTANA_SEG = 900;
@@ -197,6 +200,8 @@ function hojaBiometria_() {
     hoja.appendRow(COLS_BIO);
     hoja.setFrozenRows(1);
     hoja.hideSheet();
+  } else if (hoja.getLastColumn && hoja.getLastColumn() < COLS_BIO.length) {
+    hoja.getRange(1, 9, 1, 2).setValues([[COLS_BIO[8], COLS_BIO[9]]]);   // hoja creada antes del consentimiento
   }
   return hoja;
 }
@@ -283,6 +288,8 @@ function bioRegistroFin_(p) {
   var q = credQuienLlama_(p.idToken);
   if (!q) return { ok: false, error: 'Sesión no válida.' };
   if (!bioHabilitado_(q.uid)) return { ok: false, error: 'La biometría aún no está habilitada para tu usuario.' };
+  // LOPDP: sin aceptar el aviso vigente no se guarda nada
+  if (String(p.consentimiento || '') !== BIO_AVISO_VERSION) return { ok: false, error: 'Para activar la huella o el rostro debes leer y aceptar el aviso de privacidad. Actualiza la app e inténtalo de nuevo.' };
   var cache = CacheService.getScriptCache(), ch = cache.get('bio_reg_' + q.uid);
   cache.remove('bio_reg_' + q.uid);
   var auth = bioLeerAuthData_(bioDecB64u_(p.authenticatorData));
@@ -296,7 +303,7 @@ function bioRegistroFin_(p) {
   if (actuales.some(function (l) { return l.credId === credId; })) return { ok: false, error: 'Este celular ya está registrado.' };
   if (actuales.length >= BIO_MAX_LLAVES) return { ok: false, error: 'Ya tienes el máximo de dispositivos.' };
   var disp = String(p.dispositivo || '').replace(/[^\w .\-()\/;,]/g, '').slice(0, 80);
-  hojaBiometria_().appendRow([q.uid, credId, String(p.publicKey), auth.contador, new Date(), '', disp, 'SI']);
+  hojaBiometria_().appendRow([q.uid, credId, String(p.publicKey), auth.contador, new Date(), '', disp, 'SI', 'aviso ' + BIO_AVISO_VERSION + ' · aceptado ' + new Date().toISOString(), '']);
   if (typeof registrarAcceso_ === 'function') registrarAcceso_(q.uid, 'bioRegistro', 'ok', disp);
   return { ok: true };
 }
@@ -364,9 +371,34 @@ function bioQuitar_(p) {
   var objetivo = String(p.empleadoId || q.uid).trim();
   if (objetivo !== q.uid && ['master', 'admin'].indexOf(q.rol) === -1) return { ok: false, error: 'No tienes permiso para quitar la biometría de otra persona.' };
   var hoja = hojaBiometria_(), n = 0;
-  bioLlavesDe_(objetivo).forEach(function (l) { hoja.getRange(l.fila, 8).setValue('NO'); n++; });
+  bioLlavesDe_(objetivo).forEach(function (l) { bioBorrarLlave_(hoja, l.fila); n++; });
   if (typeof registrarAcceso_ === 'function') registrarAcceso_(objetivo, 'bioQuitar', 'ok', 'por ' + q.uid + ' (' + n + ')');
   return { ok: true, quitadas: n };
+}
+
+// LOPDP (eliminación): al quitar una llave se borran la llave pública, su identificador, el contador y el modelo del celular.
+// Queda solo la constancia: quién, cuándo aceptó el aviso y cuándo se revocó.
+function bioBorrarLlave_(hoja, fila) {
+  hoja.getRange(fila, 2, 1, 3).setValues([['', '', 0]]);
+  hoja.getRange(fila, 7).setValue('');
+  hoja.getRange(fila, 8).setValue('NO');
+  hoja.getRange(fila, 10).setValue(new Date());
+}
+
+/** Borra las llaves de quien ya no es colaborador activo (sin ficha, inactivo o desvinculado). Se llama desde el mantenimiento nocturno. */
+function bioPurgarInactivos() {
+  var hoja = hojaBiometria_(), datos = hoja.getDataRange().getValues(), vistos = {}, n = 0;
+  for (var i = 1; i < datos.length; i++) {
+    var id = String(datos[i][0]).trim();
+    if (!id || String(datos[i][7]).toUpperCase() === 'NO') continue;
+    if (!(id in vistos)) {
+      var emp = null; try { emp = leerEmpleadoFirestore_(id); } catch (e) { vistos[id] = true; continue; }   // si no se puede leer, no se borra nada
+      vistos[id] = !emp || String(emp.activo || 'SI').toUpperCase() === 'NO' || emp.activo === false;
+    }
+    if (vistos[id] === true) { bioBorrarLlave_(hoja, i + 1); n++; }
+  }
+  if (n && typeof registrarAcceso_ === 'function') registrarAcceso_('sistema', 'bioPurgar', 'ok', n + ' llaves de personas inactivas');
+  return n;
 }
 
 // ---------------------------------------------------------------- editor (▶)

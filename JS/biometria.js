@@ -11,6 +11,8 @@
 // =====================================================================
 (function () {
   const KEY = id => 'tcontrol_bio_' + id;
+  // LOPDP: versión del aviso que se acepta al activar (debe coincidir con BIO_AVISO_VERSION de backend/apps_script/biometria.gs)
+  const AVISO_VERSION = '2026-12-15';
   const b64u = buf => btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const deb64u = s => { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -42,9 +44,49 @@
     return post({ accion: 'bioEstado', idToken: t });
   }
 
+  // Aviso de privacidad y consentimiento (LOPDP). Devuelve true solo si la persona lo lee y lo acepta.
+  function pedirConsentimiento() {
+    return new Promise(resolve => {
+      const prev = document.getElementById('tcBioConsent'); if (prev) prev.remove();
+      const ov = document.createElement('div');
+      ov.id = 'tcBioConsent';
+      ov.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.72); z-index:99990; display:flex; align-items:center; justify-content:center; padding:14px;';
+      ov.innerHTML = `<div role="dialog" aria-modal="true" aria-labelledby="tcBioConsentT" style="background:#fff; border-radius:18px; width:100%; max-width:460px; max-height:92vh; display:flex; flex-direction:column; box-shadow:0 25px 50px -12px rgba(0,0,0,.3);">
+        <div style="padding:16px 18px; border-bottom:1px solid #e2e8f0; display:flex; gap:10px; align-items:center;">
+          <span style="width:36px; height:36px; border-radius:10px; background:#dcfce7; color:#15803d; display:flex; align-items:center; justify-content:center; font-size:17px; flex-shrink:0;"><i class="fas fa-fingerprint"></i></span>
+          <div><div id="tcBioConsentT" style="font-weight:800; font-size:15px; color:#0f172a;">Huella o rostro: tus datos</div><div style="font-size:11.5px; color:#64748b;">Aviso de privacidad · LOPDP Ecuador</div></div>
+        </div>
+        <div style="padding:14px 18px; overflow-y:auto; font-size:12.5px; line-height:1.5; color:#334155; display:flex; flex-direction:column; gap:9px;">
+          <div><b>¿Qué es?</b> Una forma <b>opcional</b> de confirmar que eres tú con el desbloqueo de tu celular, en lugar de escribir la contraseña.</div>
+          <div><b>Tu huella o tu rostro no salen de tu celular.</b> Los verifica el teléfono; TCONTROL S.A. nunca los recibe ni los guarda.</div>
+          <div><b>Lo que sí se guarda:</b> una llave pública (no permite reconstruir tu huella ni tu rostro), el modelo de tu celular, las fechas de activación y último uso, y la constancia de este consentimiento.</div>
+          <div><b>Para qué:</b> solo para entrar a la app y confirmar tu contraseña en las pantallas que la piden. No se usa para marcar asistencia, evaluarte ni vigilarte, y no se comparte con terceros.</div>
+          <div><b>Es voluntario.</b> Si no la activas, sigues entrando con tu contraseña, sin ninguna consecuencia.</div>
+          <div><b>Puedes retirarla cuando quieras:</b> en Perfil → «Quitar de este celular», o pidiéndolo a Talento Humano. Al quitarla se borra la llave. Tus derechos de acceso, rectificación, eliminación y oposición se ejercen ante Talento Humano.</div>
+          <a href="javascript:void(0)" data-bio-aviso style="font-weight:700; color:#0284c7; font-size:12.5px;">Leer el aviso de privacidad completo</a>
+          <label style="display:flex; gap:9px; align-items:flex-start; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:10px; font-size:12.5px; color:#14532d; cursor:pointer;">
+            <input type="checkbox" data-bio-ok style="margin-top:3px; width:18px; height:18px; flex-shrink:0;">
+            <span>He leído esta información y <b>acepto</b> activar la huella o el rostro en este celular (Arts. 7 y 25 LOPDP).</span>
+          </label>
+        </div>
+        <div style="padding:12px 18px; border-top:1px solid #e2e8f0; display:flex; gap:10px; justify-content:flex-end;">
+          <button type="button" data-bio-no class="btn btn-outline-secondary">Cancelar</button>
+          <button type="button" data-bio-si class="btn btn-primary" disabled>Aceptar y activar</button>
+        </div></div>`;
+      document.body.appendChild(ov);
+      const cerrar = v => { ov.remove(); resolve(v); };
+      const chk = ov.querySelector('[data-bio-ok]'), si = ov.querySelector('[data-bio-si]');
+      chk.addEventListener('change', () => { si.disabled = !chk.checked; });
+      si.addEventListener('click', () => { if (chk.checked) cerrar(true); });
+      ov.querySelector('[data-bio-no]').addEventListener('click', () => cerrar(false));
+      ov.querySelector('[data-bio-aviso]').addEventListener('click', () => { if (typeof window.abrirModalAvisoPrivacidad === 'function') window.abrirModalAvisoPrivacidad('biometria'); });
+    });
+  }
+
   async function registrar() {
     const u = usuario();
     if (!u) return { ok: false, error: 'Primero confirma tu contraseña.' };
+    if (!(await pedirConsentimiento())) return { ok: false, error: 'No se activó: no aceptaste el aviso de privacidad.', cancelado: true };
     try {
       const t = await u.getIdToken();
       const ini = await post({ accion: 'bioRegistroInicio', idToken: t });
@@ -62,7 +104,7 @@
       });
       const r = cred.response;
       const fin = await post({
-        accion: 'bioRegistroFin', idToken: t, credentialId: b64u(cred.rawId), clientDataJSON: b64u(r.clientDataJSON),
+        accion: 'bioRegistroFin', idToken: t, consentimiento: AVISO_VERSION, credentialId: b64u(cred.rawId), clientDataJSON: b64u(r.clientDataJSON),
         authenticatorData: b64u(r.getAuthenticatorData()), publicKey: b64u(r.getPublicKey()), dispositivo: String(navigator.userAgent || '').slice(0, 120)
       });
       if (!fin || !fin.ok) return { ok: false, error: (fin && fin.error) || 'No se pudo guardar.' };
@@ -198,5 +240,5 @@
     if (document.body) arrancar(); else document.addEventListener('DOMContentLoaded', arrancar);
   }
 
-  window.Biometria = { MARCA, tokenConHuella, soportado, disponible, tieneLocal, registrar, entrar, quitar, estado, pintarPerfil };
+  window.Biometria = { AVISO_VERSION, MARCA, tokenConHuella, soportado, disponible, tieneLocal, registrar, entrar, quitar, estado, pintarPerfil };
 })();

@@ -581,6 +581,25 @@ window.abrirModalAvisoPrivacidad = function(seccion = 'general') {
                         </p>
                     </div>
 
+                    <!-- Cláusula 6 -->
+                    <div style="border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; background:#ffffff;">
+                        <h4 style="margin:0 0 8px; font-size:13px; font-weight:800; color:#0f172a; display:flex; align-items:center; gap:8px;">
+                            <span style="width:22px; height:22px; border-radius:6px; background:#dcfce7; color:#15803d; display:inline-flex; align-items:center; justify-content:center; font-size:11px;">6</span>
+                            Huella o Rostro del Celular (Acceso Opcional con Biometría)
+                        </h4>
+                        <p style="margin:0 0 6px; font-size:12px; color:#475569;">
+                            La app permite, <strong>de forma voluntaria</strong>, confirmar tu identidad con la huella, el rostro o el bloqueo de pantalla de tu celular en lugar de escribir la contraseña. La base es tu <strong>consentimiento libre, específico, informado e inequívoco</strong> (Arts. 7 y 25 LOPDP), que das al activarla y puedes retirar cuando quieras.
+                        </p>
+                        <ul style="margin:0; padding-left:18px; font-size:12px; color:#475569; display:flex; flex-direction:column; gap:3px;">
+                            <li><strong>Tu huella o tu rostro no salen de tu celular.</strong> Los verifica el propio teléfono; TCONTROL S.A. no los recibe, no los copia ni guarda imagen ni plantilla biométrica.</li>
+                            <li><strong>Lo único que se guarda en el servidor:</strong> una llave pública (un código que no permite reconstruir tu huella ni tu rostro), su identificador, el modelo del celular, las fechas de activación y de último uso, y la constancia del aviso que aceptaste.</li>
+                            <li><strong>Finalidad:</strong> solo entrar a la app y confirmar tu contraseña en las pantallas que la piden. No se usa para registrar asistencia, evaluarte, vigilarte ni se comparte con terceros.</li>
+                            <li><strong>Es opcional:</strong> la contraseña siempre sigue disponible y no activarla no tiene ninguna consecuencia laboral.</li>
+                            <li><strong>Retiro y eliminación:</strong> en <em>Perfil → Quitar de este celular</em>, o pidiéndolo a Talento Humano o a un administrador. Al quitarla se borran la llave y los datos del celular; solo queda la constancia de la aceptación y de la revocación. Las llaves de quien deja de ser colaborador activo se eliminan de forma automática.</li>
+                            <li><strong>Tus derechos</strong> de acceso, rectificación, eliminación y oposición (cláusula 5) se ejercen igual ante Talento Humano.</li>
+                        </ul>
+                    </div>
+
                 </div>
 
                 <!-- Footer del Modal -->

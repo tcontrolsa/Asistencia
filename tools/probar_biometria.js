@@ -5,11 +5,11 @@ const b64u = b => Buffer.from(b).toString('base64url');
 const sha = d => crypto.createHash('sha256').update(d).digest();
 
 function entorno() {
-  const cache = new Map(), filas = [['ID', 'CRED_ID', 'LLAVE_PUBLICA', 'CONTADOR', 'CREADA', 'ULTIMO_USO', 'DISPOSITIVO', 'ACTIVA']];
+  const cache = new Map(), filas = [['ID', 'CRED_ID', 'LLAVE_PUBLICA', 'CONTADOR', 'CREADA', 'ULTIMO_USO', 'DISPOSITIVO', 'ACTIVA', 'CONSENTIMIENTO', 'REVOCADA']];
   const props = { BIO_PILOTO: '1058,7' };  // la lista de Firestore se prueba aparte
   const hoja = {
     appendRow: f => filas.push(f), getDataRange: () => ({ getValues: () => filas.map(f => f.slice()) }),
-    getRange: (r, c) => ({ setValue: v => { filas[r - 1][c - 1] = v; } }), setFrozenRows() { }, hideSheet() { }
+    getRange: (r, c, nf, nc) => ({ setValue: v => { filas[r - 1][c - 1] = v; }, setValues: m => { m[0].forEach((v, k) => { filas[r - 1][c - 1 + k] = v; }); } }), getLastColumn: () => 10, setFrozenRows() { }, hideSheet() { }
   };
   const signed = buf => Array.from(buf).map(b => b > 127 ? b - 256 : b);
   const ctx = {
@@ -68,22 +68,25 @@ let n = 0;
 const ok = (nombre, f) => { try { f(); n++; console.log('  ✓', nombre); } catch (e) { console.log('  ✗', nombre, '\n    ', e.message); process.exitCode = 1; } };
 
 const E = entorno(), B = E.ctx, a = autenticador();
-const reg = (id, auth, opc) => { const ini = B.bioAccion({ accion: 'bioRegistroInicio', idToken: 'sesion-' + id }); return { ini, fin: ini.ok ? B.bioAccion(Object.assign({ accion: 'bioRegistroFin', idToken: 'sesion-' + id }, auth.registro(ini.challenge, opc))) : null }; };
+const reg = (id, auth, opc) => { const ini = B.bioAccion({ accion: 'bioRegistroInicio', idToken: 'sesion-' + id }); return { ini, fin: ini.ok ? B.bioAccion(Object.assign({ accion: 'bioRegistroFin', consentimiento: B.BIO_AVISO_VERSION, idToken: 'sesion-' + id }, auth.registro(ini.challenge, opc))) : null }; };
 const entrar = (id, auth, opc, cred) => { const ini = B.bioAccion({ accion: 'bioLoginInicio', empleadoId: id }); return { ini, fin: ini.ok ? B.bioAccion(Object.assign({ accion: 'bioLoginFin', empleadoId: id }, auth.login(ini.challenge, opc), cred || {})) : null }; };
 
 console.log('Registro');
 ok('sin sesión no registra', () => assert.strictEqual(B.bioAccion({ accion: 'bioRegistroInicio', idToken: 'x' }).ok, false));
 ok('usuario fuera del piloto no registra', () => assert.strictEqual(B.bioAccion({ accion: 'bioRegistroInicio', idToken: 'sesion-1234' }).ok, false));
 ok('registro correcto', () => { const r = reg('1058', a); assert.ok(r.fin.ok, JSON.stringify(r.fin)); assert.strictEqual(E.filas.length, 2); });
+ok('sin aceptar el aviso (LOPDP) no se registra', () => { const ini = B.bioAccion({ accion: 'bioRegistroInicio', idToken: 'sesion-7' }); const dat = autenticador().registro(ini.challenge); const r = B.bioAccion(Object.assign({ accion: 'bioRegistroFin', idToken: 'sesion-7' }, dat)); assert.strictEqual(r.ok, false); assert.ok(/aviso/i.test(r.error)); assert.strictEqual(E.filas.filter(f => f[0] === '7').length, 0); });
+ok('con un aviso de otra versión tampoco', () => { const ini = B.bioAccion({ accion: 'bioRegistroInicio', idToken: 'sesion-7' }); const dat = autenticador().registro(ini.challenge); assert.strictEqual(B.bioAccion(Object.assign({ accion: 'bioRegistroFin', idToken: 'sesion-7', consentimiento: '2000-01-01' }, dat)).ok, false); });
+ok('el registro deja constancia del aviso aceptado', () => { const f = E.filas.find(x => x[0] === '1058'); assert.ok(/aviso 2026-12-15 · aceptado /.test(f[8]), String(f[8])); });
 ok('para=evaluacion devuelve el token de lectura además del permiso de Firebase', () => { const e = entrar('1058', a, {}, { para: 'evaluacion' }); assert.ok(e.fin.ok, JSON.stringify(e.fin)); assert.strictEqual(e.fin.token, 'tok-eval-1058'); assert.ok(e.fin.customToken); });
 ok('sin para=evaluacion no entrega el token de lectura', () => { const e = entrar('1058', a); assert.ok(e.fin.ok); assert.strictEqual(e.fin.token, undefined); });
 ok('para=evaluacion con firma mala no entrega nada', () => { const e = entrar('1058', a, { alterar: true }, { para: 'evaluacion' }); assert.strictEqual(e.fin.ok, false); assert.strictEqual(e.fin.token, undefined); });
-ok('desafío de registro no se reutiliza', () => { const ini = B.bioAccion({ accion: 'bioRegistroInicio', idToken: 'sesion-1058' }); const dat = autenticador().registro(ini.challenge); B.bioAccion(Object.assign({ accion: 'bioRegistroFin', idToken: 'sesion-1058' }, dat)); const otra = B.bioAccion(Object.assign({ accion: 'bioRegistroFin', idToken: 'sesion-1058' }, dat)); assert.strictEqual(otra.ok, false); });
+ok('desafío de registro no se reutiliza', () => { const ini = B.bioAccion({ accion: 'bioRegistroInicio', idToken: 'sesion-1058' }); const dat = autenticador().registro(ini.challenge); B.bioAccion(Object.assign({ accion: 'bioRegistroFin', consentimiento: B.BIO_AVISO_VERSION, idToken: 'sesion-1058' }, dat)); const otra = B.bioAccion(Object.assign({ accion: 'bioRegistroFin', consentimiento: B.BIO_AVISO_VERSION, idToken: 'sesion-1058' }, dat)); assert.strictEqual(otra.ok, false); });
 ok('registro con origen falso se rechaza', () => assert.strictEqual(reg('7', autenticador(), { origin: 'https://falso.com' }).fin.ok, false));
 ok('registro con otro dominio (rpId) se rechaza', () => assert.strictEqual(reg('7', autenticador(), { rp: 'otro.com' }).fin.ok, false));
 ok('registro sin verificación biométrica se rechaza', () => assert.strictEqual(reg('7', autenticador(), { flags: 0x41 }).fin.ok, false));
-ok('llave que no es P-256 válida se rechaza', () => { const ini = B.bioAccion({ accion: 'bioRegistroInicio', idToken: 'sesion-7' }); const dat = autenticador().registro(ini.challenge); const x = Buffer.from(dat.publicKey, 'base64url'); x[60] ^= 1; dat.publicKey = b64u(x); assert.strictEqual(B.bioAccion(Object.assign({ accion: 'bioRegistroFin', idToken: 'sesion-7' }, dat)).ok, false); });
-ok('el mismo celular no se registra dos veces', () => { const ini = B.bioAccion({ accion: 'bioRegistroInicio', idToken: 'sesion-1058' }); assert.strictEqual(B.bioAccion(Object.assign({ accion: 'bioRegistroFin', idToken: 'sesion-1058' }, a.registro(ini.challenge))).ok, false); });
+ok('llave que no es P-256 válida se rechaza', () => { const ini = B.bioAccion({ accion: 'bioRegistroInicio', idToken: 'sesion-7' }); const dat = autenticador().registro(ini.challenge); const x = Buffer.from(dat.publicKey, 'base64url'); x[60] ^= 1; dat.publicKey = b64u(x); assert.strictEqual(B.bioAccion(Object.assign({ accion: 'bioRegistroFin', consentimiento: B.BIO_AVISO_VERSION, idToken: 'sesion-7' }, dat)).ok, false); });
+ok('el mismo celular no se registra dos veces', () => { const ini = B.bioAccion({ accion: 'bioRegistroInicio', idToken: 'sesion-1058' }); assert.strictEqual(B.bioAccion(Object.assign({ accion: 'bioRegistroFin', consentimiento: B.BIO_AVISO_VERSION, idToken: 'sesion-1058' }, a.registro(ini.challenge))).ok, false); });
 ok('límite de 3 dispositivos', () => { while (E.filas.filter(f => f[0] === '1058' && f[7] !== 'NO').length < 3) assert.ok(reg('1058', autenticador()).fin.ok); const r = reg('1058', autenticador()); assert.strictEqual(r.ini.ok, false); });
 
 console.log('Ingreso');
@@ -103,6 +106,8 @@ ok('tras varios fallos se bloquea', () => { for (let i = 0; i < 9; i++) entrar('
 ok('colaborador no quita la de otro', () => assert.strictEqual(B.bioAccion({ accion: 'bioQuitar', idToken: 'sesion-7', empleadoId: '1058' }).ok, false));
 ok('admin quita la de otro y ya no entra', () => { const q = B.bioAccion({ accion: 'bioQuitar', idToken: 'sesion-1058', empleadoId: '7' }); assert.ok(q.ok && q.quitadas >= 1); assert.strictEqual(B.bioAccion({ accion: 'bioLoginInicio', empleadoId: '7' }).ok, false); });
 ok('persona quita la suya', () => { const q = B.bioAccion({ accion: 'bioQuitar', idToken: 'sesion-1058' }); assert.ok(q.ok); assert.strictEqual(B.bioAccion({ accion: 'bioLoginInicio', empleadoId: '1058' }).ok, false); });
+ok('al quitar se borra la llave y queda solo la constancia (LOPDP)', () => { const o = autenticador(); assert.ok(reg('7', o).fin.ok); const fila = E.filas.filter(f => f[0] === '7').pop(); assert.ok(fila[2]); B.bioAccion({ accion: 'bioQuitar', idToken: 'sesion-1058', empleadoId: '7' }); assert.strictEqual(fila[1], ''); assert.strictEqual(fila[2], ''); assert.strictEqual(fila[6], ''); assert.strictEqual(fila[7], 'NO'); assert.ok(fila[8] && fila[9], 'sin constancia'); });
+ok('las llaves de personas inactivas se purgan', () => { const o = autenticador(); E.props.BIO_PILOTO = '9999,1058,7'; E.cache.clear(); const ini = B.bioAccion({ accion: 'bioRegistroInicio', idToken: 'sesion-9999' }); assert.ok(ini.ok); assert.ok(B.bioAccion(Object.assign({ accion: 'bioRegistroFin', idToken: 'sesion-9999', consentimiento: B.BIO_AVISO_VERSION }, o.registro(ini.challenge))).ok); const antes = E.filas.filter(f => f[7] !== 'NO' && f[0] === '9999').length; const n = B.bioPurgarInactivos(); assert.ok(n >= 1 && antes >= 1); assert.strictEqual(E.filas.filter(f => f[7] !== 'NO' && f[0] === '9999').length, 0); E.props.BIO_PILOTO = '1058,7'; E.cache.clear(); });
 ok('sin piloto nadie entra', () => { E.props.BIO_PILOTO = ''; E.cache.clear(); assert.strictEqual(B.bioAccion({ accion: 'bioLoginInicio', empleadoId: '1058' }).ok, false); });
 ok('el piloto también se lee de Firestore (configuracion/biometria)', () => { B.__fsPiloto = [{ stringValue: '1058' }]; E.cache.clear(); assert.strictEqual(B.bioHabilitado_('1058'), true); assert.strictEqual(B.bioHabilitado_('7'), false); });
 ok('si Firestore falla, nadie entra', () => { B.__fsCodigo = 500; E.cache.clear(); assert.strictEqual(B.bioHabilitado_('1058'), false); B.__fsCodigo = 200; });
