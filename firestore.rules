@@ -287,6 +287,39 @@ service cloud.firestore {
                     && fechaIso(request.resource.data.hasta)
                     && aFecha(request.resource.data.hasta) >= aFecha(resource.data.hasta)
                     && aFecha(request.resource.data.hasta) <= request.time + duration.value(30, 'd');
+      // El encargado añade a su cuadrilla a quien ya tiene una solicitud APROBADA para este proyecto (getAfter: la aprobación va en el mismo lote)
+      allow update: if conSesion() && resource.data.get('encargado_id', '') == request.auth.uid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cuadrilla', 'cuadrilla_ids'])
+                    && request.resource.data.cuadrilla_ids.size() == resource.data.cuadrilla_ids.size() + 1
+                    && resource.data.cuadrilla_ids.toSet().difference(request.resource.data.cuadrilla_ids.toSet()).size() == 0
+                    && getAfter(/databases/$(database)/documents/campo_solicitudes_union/$(proyectoId + '_' + request.resource.data.cuadrilla_ids[request.resource.data.cuadrilla_ids.size() - 1])).data.estado == 'APROBADA';
+      allow delete: if esAdmin();
+    }
+    // Solicitudes de la persona para unirse a un proyecto ACTIVO: las crea la propia persona (no externa, que no conste ya en la
+    // cuadrilla) y las resuelve el encargado o un supervisor; el documento se llama proyecto_persona (una solicitud por proyecto).
+    match /campo_solicitudes_union/{solId} {
+      allow read: if conSesion() && (esGestor() || resource.data.get('empleadoId', '') == request.auth.uid || resource.data.get('encargado_id', '') == request.auth.uid);
+      allow create: if conSesion() && request.auth.token.get('externo', false) != true
+                    && request.resource.data.keys().hasOnly(['proyectoId', 'proyecto_nombre', 'empleadoId', 'empleado_nombre', 'encargado_id', 'nota', 'estado', 'creada'])
+                    && request.resource.data.empleadoId == request.auth.uid
+                    && request.resource.data.estado == 'PENDIENTE'
+                    && solId == request.resource.data.proyectoId + '_' + request.auth.uid
+                    && exists(/databases/$(database)/documents/campo_proyectos/$(request.resource.data.proyectoId))
+                    && get(/databases/$(database)/documents/campo_proyectos/$(request.resource.data.proyectoId)).data.estado == 'ACTIVO'
+                    && get(/databases/$(database)/documents/campo_proyectos/$(request.resource.data.proyectoId)).data.encargado_id == request.resource.data.encargado_id
+                    && request.resource.data.encargado_id != ''
+                    && !(request.auth.uid in get(/databases/$(database)/documents/campo_proyectos/$(request.resource.data.proyectoId)).data.cuadrilla_ids)
+                    && aFecha(get(/databases/$(database)/documents/campo_proyectos/$(request.resource.data.proyectoId)).data.hasta) >= request.time - duration.value(1, 'd');
+      allow update: if conSesion() && (
+                      ((esGestor() || resource.data.get('encargado_id', '') == request.auth.uid)
+                        && resource.data.estado == 'PENDIENTE'
+                        && request.resource.data.estado in ['APROBADA', 'RECHAZADA']
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'resuelta_por', 'resuelta_en', 'motivo_rechazo']))
+                      || (resource.data.get('empleadoId', '') == request.auth.uid
+                        && resource.data.estado in ['RECHAZADA', 'APROBADA']
+                        && request.resource.data.estado == 'PENDIENTE'
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'nota', 'creada', 'resuelta_por', 'resuelta_en', 'motivo_rechazo']))
+                    );
       allow delete: if esAdmin();
     }
     match /campo_fotos/{fotoId} {

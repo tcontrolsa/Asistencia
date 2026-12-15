@@ -159,19 +159,122 @@
     return snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(recienTerminado);
   }
   async function extrasCampo(id) {
-    const [cua, term, ficha] = await Promise.all([proyectosCuadrilla(id), terminadosDeEncargado(id), leerEmpleado(id)]);
+    const [cua, term, ficha, abiertos, misSol, porAprobar] = await Promise.all([proyectosCuadrilla(id), terminadosDeEncargado(id), leerEmpleado(id),
+      proyectosAbiertos(id).catch(() => []), misSolicitudes(id).catch(() => []), solicitudesDeEncargado(id).catch(() => [])]);
     const FB = window.FirebaseBackend;
     const vigente = !!(ficha && FB && FB._campoVigente && FB._campoVigente(ficha));
     const activo = !!ficha && String(ficha.activo == null ? 'SI' : ficha.activo).toUpperCase() !== 'NO' && String(ficha.estado || '').toUpperCase() !== 'INACTIVO';
     const mios = (!vigente && activo && !externoReal(id)) ? cua.filter(puedeSeguir) : [];
-    return { terminados: term, mios, ficha, vigente };
+    const pendientes = new Set(misSol.filter(s => s.estado === 'PENDIENTE').map(s => s.proyectoId));
+    const puede = activo && !externoReal(id);
+    return { terminados: term, mios, ficha, vigente, abiertos: puede ? abiertos.filter(p => !pendientes.has(p.id)) : [], misSol: puede ? misSol : [], porAprobar };
   }
   // El botón «Campo» de la app: encargados y quien necesita seguir en un proyecto
   async function tieneAcceso(id) {
     if ((await proyectosDeEncargado(id)).length) return true;
     const x = await extrasCampo(id);
-    return x.terminados.length > 0 || x.mios.length > 0;
+    return x.terminados.length > 0 || x.mios.length > 0 || x.abiertos.length > 0 || x.misSol.length > 0 || x.porAprobar.length > 0;
   }
+  // ---------------------------------------------------------------- pedir unirse a un proyecto
+  // campo_solicitudes_union/{proyectoId_empleadoId}: la persona pide entrar a la cuadrilla de un proyecto ACTIVO y lo aprueba el
+  // encargado o TTHH. Al aprobar queda en cuadrilla/cuadrilla_ids (lo añadido a mano se conserva en la sincronización con Odoo).
+  const COL_S = 'campo_solicitudes_union';
+  const ts = () => window.firebase.firestore.FieldValue.serverTimestamp();
+  const conId = d => Object.assign({ id: d.id }, d.data());
+  async function proyectosAbiertos(id) {
+    const hoy = hoyStr();
+    const snap = await db().collection(COL_P).where('estado', '==', 'ACTIVO').get();
+    return snap.docs.map(conId).filter(p => p.encargado_id && String(p.hasta || '') >= hoy && !(p.cuadrilla_ids || []).map(String).includes(String(id)));
+  }
+  async function misSolicitudes(id) {
+    const snap = await db().collection(COL_S).where('empleadoId', '==', String(id)).get();
+    const reciente = Date.now() - 3 * 86400000;
+    return snap.docs.map(conId).filter(s => s.estado === 'PENDIENTE' || msDe(s.resuelta_en) >= reciente)
+      .sort((a, b) => msDe(b.creada) - msDe(a.creada));
+  }
+  async function solicitudesDeEncargado(id) {
+    const snap = await db().collection(COL_S).where('encargado_id', '==', String(id)).get();
+    return snap.docs.map(conId).filter(s => s.estado === 'PENDIENTE').sort((a, b) => msDe(a.creada) - msDe(b.creada));
+  }
+  async function solicitudesPendientes() {
+    const snap = await db().collection(COL_S).where('estado', '==', 'PENDIENTE').get();
+    return snap.docs.map(conId).sort((a, b) => msDe(a.creada) - msDe(b.creada));
+  }
+  async function solicitarUnion(p, emp, nota) {
+    const hoy = hoyStr();
+    if (!p || p.estado !== 'ACTIVO' || String(p.hasta || '') < hoy) throw new Error('Este proyecto ya no está activo');
+    if (!p.encargado_id) throw new Error('El proyecto todavía no tiene encargado: pide a TTHH que lo designe');
+    if ((p.cuadrilla_ids || []).map(String).includes(String(emp.id))) throw new Error('Ya constas en la cuadrilla de este proyecto');
+    const ref = db().collection(COL_S).doc(`${p.id}_${emp.id}`);
+    // se busca por consulta (no por get): leer un documento que no existe no lo permite la regla
+    const propias = await db().collection(COL_S).where('empleadoId', '==', String(emp.id)).get();
+    const pd = propias.docs.find(d => d.id === ref.id);
+    const previa = { exists: !!pd, data: () => pd.data() };
+    if (previa.exists && previa.data().estado === 'PENDIENTE') throw new Error('Ya enviaste esta solicitud: espera la respuesta');
+    const del = window.firebase.firestore.FieldValue.delete;
+    const notaTxt = String(nota || '').trim().slice(0, 160);
+    if (previa.exists) await ref.update({ estado: 'PENDIENTE', nota: notaTxt, creada: ts(), resuelta_por: del(), resuelta_en: del(), motivo_rechazo: del() });
+    else await ref.set({ proyectoId: p.id, proyecto_nombre: String(p.nombre || '').slice(0, 100), empleadoId: String(emp.id), empleado_nombre: String(emp.nombre || '').slice(0, 80),
+      encargado_id: String(p.encargado_id), nota: notaTxt, estado: 'PENDIENTE', creada: ts() });
+    const dest = [...new Set([String(p.encargado_id), ...(await idsTTHH())])].filter(x => x && x !== String(emp.id));
+    const hoyClave = hoy.replace(/-/g, '');
+    for (const t of dest) campana(t, 'Quiere unirse a un proyecto de campo', `${nombreCorto(emp.nombre)} (${emp.id}) pide unirse a ${p.nombre}`, p.id, `union_${emp.id}_${hoyClave}`).catch(() => { });
+  }
+  // Aprobar o rechazar (encargado o TTHH). Al aprobar, la persona entra a la cuadrilla del proyecto.
+  async function resolverUnion(s, aprobar, quien, motivo) {
+    const pref = db().collection(COL_P).doc(s.proyectoId), sref = db().collection(COL_S).doc(s.id);
+    const ps = await pref.get(), p = ps.exists ? ps.data() : null;
+    const hoy = hoyStr();
+    if (aprobar && (!p || p.estado !== 'ACTIVO' || String(p.hasta || '') < hoy)) throw new Error('El proyecto ya no está activo: no se puede añadir a nadie');
+    const yaEsta = !!p && (p.cuadrilla_ids || []).map(String).includes(String(s.empleadoId));
+    const b = db().batch();
+    const cambios = { estado: aprobar ? 'APROBADA' : 'RECHAZADA', resuelta_por: String(quien.id), resuelta_en: ts() };
+    if (!aprobar && motivo) cambios.motivo_rechazo = String(motivo).trim().slice(0, 120);
+    b.update(sref, cambios);
+    if (aprobar && !yaEsta) {
+      const AU = window.firebase.firestore.FieldValue.arrayUnion;
+      b.update(pref, { cuadrilla: AU({ id: String(s.empleadoId), nombre: String(s.empleado_nombre || s.empleadoId) }), cuadrilla_ids: AU(String(s.empleadoId)) });
+    }
+    await b.commit();
+    const fin = aprobar ? 'aprobó' : 'rechazó';
+    const texto = aprobar ? `Ya constas en el proyecto ${s.proyecto_nombre}. Entra a Más → Campo y pulsa «Sigo en este proyecto» para registrar en modo Campo.`
+      : `No se aprobó tu solicitud para unirte a ${s.proyecto_nombre}${motivo ? ': ' + String(motivo).trim().slice(0, 120) : ''}.`;
+    campana(s.empleadoId, aprobar ? 'Te unieron a un proyecto de campo' : 'Solicitud de campo rechazada', texto, s.proyectoId, `union_${fin}_${s.empleadoId}_${hoy.replace(/-/g, '')}`).catch(() => { });
+  }
+  function pedirMotivo(titulo, alAceptar) {
+    const ov = document.createElement('div'); ov.className = 'cp-modal';
+    ov.innerHTML = `<div class="cp-modal-caja" role="dialog" aria-modal="true"><h3>${esc(titulo)}</h3>
+      <label>Motivo (opcional, lo verá la persona)<input class="cp-input" id="cpMotivo" maxlength="120" autocomplete="off"></label>
+      <div class="cp-modal-pie"><button type="button" class="cp-btn" data-x>Cancelar</button><button type="button" class="cp-btn cp-btn-peligro" data-ok>Rechazar</button></div></div>`;
+    document.body.appendChild(ov);
+    ov.querySelector('[data-x]').onclick = () => ov.remove();
+    ov.querySelector('[data-ok]').onclick = () => { const m = ov.querySelector('#cpMotivo').value; ov.remove(); alAceptar(m); };
+  }
+  const estadoSol = s => s.estado === 'PENDIENTE' ? '<span class="cp-chip">Esperando respuesta</span>'
+    : s.estado === 'APROBADA' ? '<span class="cp-chip cp-chip-ok">Aprobada</span>' : `<span class="cp-chip cp-chip-mal">Rechazada${s.motivo_rechazo ? ': ' + esc(s.motivo_rechazo) : ''}</span>`;
+  // Tarjeta de una solicitud por resolver, con Aprobar / Rechazar
+  function solTarjetaHtml(s) {
+    return `<div class="cp-tarjeta"><div class="cp-tit">${esc(nombreCorto(s.empleado_nombre))} <span class="cp-peq">${esc(s.empleadoId)}</span></div>
+      <div class="cp-sub">Quiere unirse a <b>${esc(s.proyecto_nombre)}</b>${s.nota ? ` · «${esc(s.nota)}»` : ''}</div>
+      <div class="cp-acc"><button type="button" class="cp-btn cp-btn-ok" data-aprobar="${esc(s.id)}"><i class="fas fa-check"></i> Aprobar</button>
+        <button type="button" class="cp-btn" data-rechazar="${esc(s.id)}"><i class="fas fa-xmark"></i> Rechazar</button></div></div>`;
+  }
+  // Conecta los botones Aprobar / Rechazar dentro de un contenedor
+  function conectarSolicitudes(raiz, lista, quien, alTerminar) {
+    const hallar = id => lista.find(s => s.id === id);
+    const hacer = async (btn, s, aprobar, motivo) => {
+      btn.disabled = true;
+      try { await resolverUnion(s, aprobar, quien, motivo); toast(aprobar ? 'Persona añadida a la cuadrilla' : 'Solicitud rechazada', 'success'); if (alTerminar) alTerminar(); }
+      catch (e) {
+        btn.disabled = false;
+        const permiso = e && (e.code === 'permission-denied' || /permission/i.test(e.message || ''));
+        toast(permiso ? 'Firestore no lo permite todavía: falta publicar las reglas nuevas de Campo. Avisa a Sistemas.' : (e.message || 'No se pudo guardar'), 'error');
+      }
+    };
+    raiz.querySelectorAll('[data-aprobar]').forEach(b => b.onclick = () => hacer(b, hallar(b.dataset.aprobar), true));
+    raiz.querySelectorAll('[data-rechazar]').forEach(b => b.onclick = () => pedirMotivo('Rechazar la solicitud', m => hacer(b, hallar(b.dataset.rechazar), false, m)));
+  }
+
   async function idsTTHH() {
     try {
       const s = await db().collection('configuracion').doc('permisos').get();
@@ -280,6 +383,7 @@
         st.puede = await puedeGestionar(usuario.id, opts.admin);
         st.proyectos = await listarProyectos();
         st.sync = await leerSyncOdoo();
+        st.sols = st.puede ? await solicitudesPendientes().catch(() => []) : [];
       } catch (e) { cont.innerHTML = `<div class="cp-vacio cp-mal">No se pudieron cargar los proyectos: ${esc(e.message || e)}</div>`; return; }
       try { st.fotos = await fotosDeEmpleados(); } catch (e) { st.fotos = {}; }   // sin fotos se muestran las iniciales
       try { st.emps = await empleados(); } catch (e) { st.emps = []; }
@@ -404,6 +508,7 @@
           ${st.puede ? '<div class="cp-acc"><button type="button" class="cp-btn" data-sync title="Trae ahora de Odoo los servicios y su personal (si no, se hace solo cada hora)"><i class="fas fa-rotate"></i> Sincronizar con Odoo</button>' +
           '<button type="button" class="cp-btn cp-btn-pri" data-nuevo><i class="fas fa-plus"></i> Nuevo proyecto</button></div>' : ''}</div>
         ${(st.puede && sinEnc) ? `<div class="cp-aviso cp-aviso-clic" data-ir-sin><i class="fas fa-user-tie"></i> <span><b>${sinEnc} proyecto(s) sin encargado.</b> Ábrelo, pulsa <b>Editar</b> y designa a quien confirmará con fotos.</span> <u>Ver</u></div>` : ''}
+        ${(st.puede && (st.sols || []).length) ? `<div class="cp-aviso cp-aviso-clic" data-ir-sol><i class="fas fa-user-plus"></i> <span><b>${st.sols.length} solicitud(es) para unirse a un proyecto.</b> El encargado también puede aprobarlas.</span> <u>Ver</u></div>` : ''}
         <div class="cp-tabs" role="tablist">
           <button type="button" role="tab" class="cp-tab${st.tab === 'activas' ? ' on' : ''}" data-tab="activas"><i class="fas fa-bolt"></i> Activas <span class="cp-cnt">${nAct}</span></button>
           <button type="button" role="tab" class="cp-tab${st.tab === 'cerradas' ? ' on' : ''}" data-tab="cerradas"><i class="fas fa-box-archive"></i> Cerradas <span class="cp-cnt">${nCer}</span></button>
@@ -422,8 +527,20 @@
       const q = cont.querySelector('#cpBuscarPanel'); q.oninput = () => { st.q = q.value; pintar(); };
       const n = cont.querySelector('[data-nuevo]'); if (n) n.onclick = () => editor(null);
       const sy2 = cont.querySelector('[data-sync]'); if (sy2) sy2.onclick = () => sincronizarAhora(sy2);
+      const irSol = cont.querySelector('[data-ir-sol]'); if (irSol) irSol.onclick = () => modalSolicitudes();
       const ir = cont.querySelector('[data-ir-sin]'); if (ir) ir.onclick = () => { st.tab = 'activas'; st.filtro = 'sin'; guardarPref('cp_tab', 'activas'); lista(); };
       pintar();
+    }
+
+    // Solicitudes de personas que piden unirse a un proyecto (el panel las ve todas)
+    function modalSolicitudes() {
+      const ov = document.createElement('div'); ov.className = 'cp-modal';
+      ov.innerHTML = `<div class="cp-modal-caja" role="dialog" aria-modal="true"><h3>Solicitudes para unirse a un proyecto</h3>
+        <div class="cp-grid">${st.sols.map(solTarjetaHtml).join('') || '<div class="cp-vacio">No hay solicitudes pendientes</div>'}</div>
+        <div class="cp-modal-pie"><button type="button" class="cp-btn" data-x>Cerrar</button></div></div>`;
+      document.body.appendChild(ov);
+      ov.querySelector('[data-x]').onclick = () => ov.remove();
+      conectarSolicitudes(ov, st.sols, usuario, () => { ov.remove(); cargar(); });
     }
 
     // Botón «Sincronizar con Odoo»: pide al servidor la misma sincronización que corre cada hora, con tu sesión de seguridad
@@ -805,14 +922,16 @@
       if (navigator.onLine) { try { ps = await proyectosDeEncargado(emp.id); } catch (e) { ps = null; } }
       if (!ps) ps = cacheEncargado(emp.id);   // sin señal: los últimos proyectos guardados en el teléfono
       if (!ps) { cont.innerHTML = '<div class="cp-vacio cp-mal">Sin conexión y todavía no hay datos guardados de tus proyectos. Abre esta sección una vez con señal.</div>'; return; }
-      let ex = { terminados: [], mios: [] };
+      let ex = { terminados: [], mios: [], abiertos: [], misSol: [], porAprobar: [] };
       if (navigator.onLine) { try { ex = await extrasCampo(emp.id); } catch (e) { /* sin esto la pantalla funciona como antes */ } }
-      if (!ps.length && !ex.terminados.length && !ex.mios.length) { cont.innerHTML = '<div class="cp-vacio">No tienes proyectos de campo asignados. Los asigna TTHH.</div>'; return; }
-      if (ps.length === 1 && !ex.terminados.length && !ex.mios.length) return proyecto(ps[0], false);
+      const hayExtra = ex.terminados.length || ex.mios.length || ex.abiertos.length || ex.misSol.length || ex.porAprobar.length;
+      if (!ps.length && !hayExtra) { cont.innerHTML = '<div class="cp-vacio">No tienes proyectos de campo asignados. Los asigna TTHH.</div>'; return; }
+      if (ps.length === 1 && !hayExtra) return proyecto(ps[0], false);
       const meta = p => `<div class="cp-meta"><span><i class="fas fa-calendar"></i> ${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</span><span><i class="fas fa-users"></i> ${(p.cuadrilla || []).length}</span></div>`;
       cont.innerHTML = `<div class="cp-cab"><h3><i class="fas fa-helmet-safety"></i> Campo</h3></div>
         ${ps.length ? `<h4 class="cp-h4">Mis proyectos de campo</h4><div class="cp-grid">${ps.map(p => `
           <button type="button" class="cp-tarjeta" data-abrir="${esc(p.id)}"><div class="cp-tit">${esc(p.nombre)}</div><div class="cp-sub">${esc(p.lugar || '')}</div>${meta(p)}</button>`).join('')}</div>` : ''}
+        ${ex.porAprobar.length ? `<h4 class="cp-h4">Quieren unirse a tus proyectos</h4><div class="cp-grid">${ex.porAprobar.map(solTarjetaHtml).join('')}</div>` : ''}
         ${ex.terminados.length ? `<h4 class="cp-h4">Terminaron hace poco</h4>
           <div class="cp-aviso">Las fechas de estos proyectos ya vencieron. Si el trabajo sigue, amplía la fecha final: tu cuadrilla vuelve a poder registrar en modo Campo (en la próxima sincronización, hasta 1 hora).</div>
           <div class="cp-grid">${ex.terminados.map(p => `<div class="cp-tarjeta"><div class="cp-tit">${esc(p.nombre)}</div><div class="cp-sub">${esc(p.lugar || '')}</div>${meta(p)}
@@ -821,9 +940,41 @@
           <div class="cp-aviso">Hoy no tienes permiso de campo vigente. Si sigues trabajando en uno de estos proyectos (las fechas no se actualizaron), actívate tú mismo por unos días.</div>
           <div class="cp-grid">${ex.mios.map(p => `<div class="cp-tarjeta"><div class="cp-tit">${esc(p.nombre)}</div><div class="cp-sub">${esc(p.lugar || '')}</div>${meta(p)}
             <button type="button" class="cp-btn cp-btn-ok" data-seguir="${esc(p.id)}"><i class="fas fa-person-digging"></i> Sigo en este proyecto</button></div>`).join('')}</div>` : ''}`;
+      const yo = { id: String(emp.id), nombre: emp.nombre };
+      if (ex.abiertos.length || ex.misSol.length) {
+        const bloque = document.createElement('div');
+        bloque.innerHTML = `<h4 class="cp-h4">Unirme a un proyecto</h4>
+          ${ex.misSol.map(s => `<div class="cp-tarjeta"><div class="cp-tit">${esc(s.proyecto_nombre)}</div><div class="cp-sub">${estadoSol(s)}</div></div>`).join('')}
+          ${ex.abiertos.length ? '<button type="button" class="cp-btn cp-btn-pri" data-pedir><i class="fas fa-user-plus"></i> Solicitar unirme a un proyecto</button><p class="cp-peq">Si trabajas en un proyecto en el que no figuras, pide unirte: tu encargado o TTHH lo aprueba.</p>' : ''}`;
+        cont.appendChild(bloque);
+        const bp = bloque.querySelector('[data-pedir]'); if (bp) bp.onclick = () => pedirUnion(ex.abiertos, yo, lista);
+      }
+      conectarSolicitudes(cont, ex.porAprobar, yo, lista);
       cont.querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => proyecto(ps.find(p => p.id === b.dataset.abrir), true));
       cont.querySelectorAll('[data-ampliar]').forEach(b => b.onclick = () => ampliar(ex.terminados.find(p => p.id === b.dataset.ampliar), lista));
       cont.querySelectorAll('[data-seguir]').forEach(b => b.onclick = () => seguir(ex.mios.find(p => p.id === b.dataset.seguir), ex.ficha, lista));
+    }
+
+    // ---- la persona pide unirse a un proyecto activo en el que no figura
+    function pedirUnion(abiertos, yo, alTerminar) {
+      const ov = document.createElement('div'); ov.className = 'cp-modal';
+      ov.innerHTML = `<div class="cp-modal-caja" role="dialog" aria-modal="true"><h3>Solicitar unirme a un proyecto</h3>
+        <p class="cp-peq">Elige el proyecto en el que trabajas. Tu encargado o TTHH recibe el aviso y lo aprueba.</p>
+        <label>Nota (opcional)<input class="cp-input" id="cpUnionNota" maxlength="160" autocomplete="off" placeholder="Ej.: llegué el lunes con la cuadrilla de montaje"></label>
+        <div class="cp-lista">${abiertos.map(p => `<div class="cp-item-fila"><div class="cp-item-nom"><b>${esc(p.nombre)}</b><br><span class="cp-peq">${esc(p.lugar || '')} · ${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)} · encargado ${esc(nombreCorto(p.encargado_nombre))}</span></div>
+          <button type="button" class="cp-btn cp-btn-pri" data-pedir-id="${esc(p.id)}">Solicitar</button></div>`).join('')}</div>
+        <div class="cp-modal-pie"><button type="button" class="cp-btn" data-x>Cerrar</button></div></div>`;
+      document.body.appendChild(ov);
+      ov.querySelector('[data-x]').onclick = () => ov.remove();
+      ov.querySelectorAll('[data-pedir-id]').forEach(b => b.onclick = async () => {
+        const p = abiertos.find(x => x.id === b.dataset.pedirId); b.disabled = true;
+        try { await solicitarUnion(p, yo, ov.querySelector('#cpUnionNota').value); ov.remove(); toast('Solicitud enviada. Te avisamos cuando respondan.', 'success'); if (alTerminar) alTerminar(); }
+        catch (e) {
+          b.disabled = false;
+          const permiso = e && (e.code === 'permission-denied' || /permission/i.test(e.message || ''));
+          toast(permiso ? 'Firestore no lo permite todavía: falta publicar las reglas nuevas de Campo. Avisa a Sistemas.' : (e.message || 'No se pudo enviar'), 'error');
+        }
+      });
     }
 
     // ---- el encargado amplía la fecha final (y reabre el proyecto si ya se había cerrado por vencimiento)
