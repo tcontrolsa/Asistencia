@@ -146,6 +146,7 @@
         <label>Contraseña<input name="pin" type="password" autocomplete="off" required></label>
         <p class="epp-error" hidden></p>
         <button class="epp-btn primario ancho">Entrar</button>
+        ${window.EppDatos.integrado ? '<button type="button" class="epp-btn ancho epp-volver" data-a="inicio"><i class="fas fa-chevron-left"></i> Volver al inicio</button>' : ''}
       </form></div>`;
       const f = app.querySelector('form'), msg = app.querySelector('.epp-error'), b = app.querySelector('button');
       f.addEventListener('submit', async ev => {

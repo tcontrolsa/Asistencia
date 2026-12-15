@@ -263,7 +263,14 @@
           setTimeout(() => { if (input.value === MARCA) input.value = ''; }, 2500);   // si falla, no deja la marca en el campo
         });
         const caja = input.closest('.input-group') || input;
-        caja.parentNode.insertBefore(b, caja.nextSibling);
+        // Si el campo está en una fila (campo + botón «Continuar»), el botón de huella va debajo de la fila:
+        // dentro de ella aplastaba el campo de la contraseña hasta dejarlo inservible
+        const fila = caja.parentNode;
+        if (fila && fila !== document.body && getComputedStyle(fila).display === 'flex' && getComputedStyle(fila).flexDirection.indexOf('row') === 0 && fila.parentNode) {
+          const cs = getComputedStyle(fila);
+          if (cs.maxWidth && cs.maxWidth !== 'none') { b.style.maxWidth = cs.maxWidth; b.style.marginLeft = 'auto'; b.style.marginRight = 'auto'; }
+          fila.parentNode.insertBefore(b, fila.nextSibling);
+        } else caja.parentNode.insertBefore(b, caja.nextSibling);
         input._bioBtn = b;
       }
       b.hidden = false;
