@@ -664,6 +664,23 @@ window.FirebaseBackend = {
         return id;
     },
 
+    // Igual que _idVigente, pero devuelve también la ficha ya leída: evita leer dos veces el mismo documento (una lectura menos al abrir la app)
+    async _fichaVigente(empleadoId) {
+        const id = String(empleadoId || '').trim();
+        if (!id) return { id, doc: null };
+        const col = db.collection('empleados');
+        let doc;
+        try {
+            doc = await col.doc(id).get();
+            const d = doc.exists ? (doc.data() || {}) : {};
+            if (d.migrado_a && String(d.activo || '').toUpperCase() === 'NO') {
+                const nuevo = String(d.migrado_a).trim();
+                return { id: nuevo, doc: await col.doc(nuevo).get() };
+            }
+        } catch (e) { console.warn('No se pudo revisar si la ficha cambió de ID:', e); }
+        return { id, doc: doc || await col.doc(id).get() };
+    },
+
     async verificarEmpleadoTienePin(params) {
         const empleadoId = await this._idVigente((params.empleadoId || params.id || "").toString().trim());
         if (!empleadoId) return { error: "ID de empleado no proporcionado" };
@@ -918,18 +935,18 @@ window.FirebaseBackend = {
     // 2. ESTADO Y REGISTROS
     // ==========================================
     async obtenerEstado(params) {
-        const empleadoId = await this._idVigente(params.id?.toString());
+        const { id: empleadoId, doc: empDoc } = await this._fichaVigente(params.id?.toString());
         if (!empleadoId) return { error: "ID no proporcionado" };
 
-        const empDoc = await db.collection('empleados').doc(empleadoId).get();
         if (!empDoc.exists) return { error: "Empleado no encontrado" };
         const empData = empDoc.data();
 
-        // Obtener registros recientes (últimos 50 para seguridad)
+        // Registros y datos privados se piden a la vez (antes eran dos esperas seguidas).
         // Filtramos "hoy" en JS para evitar problemas de formato (YYYY-MM-DD vs DD/MM/YYYY)
-        const regQuery = await db.collection('registros')
-            .where('empleadoId', '==', empleadoId)
-            .get();
+        const [regQuery, priv] = await Promise.all([
+            db.collection('registros').where('empleadoId', '==', empleadoId).get(),
+            _EP.propio(empDoc.id)   // vacío si aún no hay sesión de Firebase
+        ]);
 
         const hoy = new Date();
         const mes = (hoy.getMonth() + 1).toString().padStart(2, '0');
@@ -982,7 +999,6 @@ window.FirebaseBackend = {
         });
 
         const fotoFinal = this._normalizarUrlFoto(empData.foto_url || empData.fotoUrl || empData.foto || "");
-        const priv = await _EP.propio(empDoc.id);   // vacío si aún no hay sesión de Firebase
 
         return {
             id: empDoc.id,

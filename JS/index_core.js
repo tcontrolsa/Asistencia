@@ -8841,7 +8841,6 @@ async function verificarEstadoInicial() {
                 // Sin internet: abrir directo la credencial de campo guardada en el teléfono
                 if (!navigator.onLine && abrirCarneSinConexion(data.empleadoId)) return;
                 if (!mostrarEsqueletoArranque()) showLoading(true);
-                const finBarra = window.TcCarga ? window.TcCarga.iniciar('Cargando tu información') : () => { };
 
                 // ✨ PARALELO: config + estado + verificación de PIN activo al mismo tiempo.
                 // La verificación de contraseña ya no frena la pantalla: corre a la par y, si falla, cierra la sesión al llegar.
@@ -8852,7 +8851,6 @@ async function verificarEstadoInicial() {
                 ]);
 
                 showLoading(false);
-                finBarra();
                 quitarSplashPronto();
 
                 // Si el usuario no tiene contraseña registrada en la base de datos, invalidar sesión (apenas responda el servidor)
