@@ -13,18 +13,18 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     
-    <link rel="stylesheet" href="./CSS/guardia.css?v=20261012_03">
+    <link rel="stylesheet" href="./CSS/guardia.css?v=20261216_c1">
     <!-- FIREBASE SDKS -->
     <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth-compat.js"></script>
     <script src="./JS/empleados_privado.js?v=20261211_inv"></script>
     <script src="./JS/firebase_backend.js?v=20261211_alm"></script>
-    <script src="./JS/sesion_firebase.js?v=20261216_h1"></script>
+    <script src="./JS/sesion_firebase.js?v=20261216_c1"></script>
     <!-- Seguridad etapa 1: con sesión guardada y sin sesión de Firebase, se pide la clave una vez -->
     <script>window.addEventListener('load', () => { if (window.SesionFirebase) { if (localStorage.getItem('GUARDIA_SESSION')) setTimeout(() => SesionFirebase.asegurar(null, { terminal: true }), 2500); else SesionFirebase.asegurarDesdeSesionGuardada('SUPERVISOR_SESSION'); } });</script>
     <script>window.USE_FIREBASE = true;</script>
-    <link rel="stylesheet" href="./CSS/visitas.css?v=20261216_leg">
+    <link rel="stylesheet" href="./CSS/visitas.css?v=20261216_c1">
     <link rel="stylesheet" href="./CSS/carga_global.css?v=20261215_c1">
     <script src="./JS/carga_global.js?v=20261202_c2"></script>
 </head>

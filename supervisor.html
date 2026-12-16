@@ -9,10 +9,10 @@
     href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="./CSS/supervisor.css?v=20261214_plan">
+  <link rel="stylesheet" href="./CSS/supervisor.css?v=20261216_c1">
   <link rel="stylesheet" href="./CSS/carga_global.css?v=20261215_c1">
   <link rel="stylesheet" href="./CSS/evaluacion.css?v=20261215_reabrir">
-  <link rel="stylesheet" href="./CSS/visitas.css?v=20261216_leg">
+  <link rel="stylesheet" href="./CSS/visitas.css?v=20261216_c1">
   <link rel="stylesheet" href="./CSS/permisos.css?v=20261216_leg">
   <link rel="stylesheet" href="./CSS/sugerencias.css?v=20261119_01">
   <link rel="stylesheet" href="./CSS/campo.css?v=20261216_leg">
@@ -27,7 +27,7 @@
   <script src="./JS/firebase_backend.js?v=20261215_bio2"></script>
   <script src="./JS/carga_global.js?v=20261202_c2"></script>
   <script src="./JS/biometria.js?v=20261216_u4"></script>
-  <script src="./JS/sesion_firebase.js?v=20261216_h1"></script>
+  <script src="./JS/sesion_firebase.js?v=20261216_c1"></script>
   <script>window.USE_FIREBASE = true;</script>
   <!-- Librerías de exportación (XLSX, html2pdf) ahora se cargan bajo demanda (Lazy Load) sin bloquear el render inicial -->
   <style>
@@ -210,8 +210,8 @@
       width: 120px;
     }
     .range-separator {
-      font-size: 10px;
-      color: #94a3b8;
+      font-size: 11px;
+      color: #5b6b82;
       padding: 0 2px;
     }
     .btn-clear-date {
@@ -435,7 +435,7 @@
       border-color: #94a3b8;
     }
     .btn-toggle-cols .toggle-arrow {
-      font-size: 9px;
+      font-size: 11px;
       transition: transform 0.2s;
     }
     .reportes-toggles-minor {
@@ -635,9 +635,9 @@
     }
     .rep-badge-asis { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
     .rep-badge-falta-alert { background: #fef2f2; color: #b91c1c; border: 1px solid #fecdd3; font-weight: 800; box-shadow: 0 1px 2px rgba(185,28,28,0.08); }
-    .rep-badge-falta-zero { color: #94a3b8; font-weight: 600; }
+    .rep-badge-falta-zero { color: #5b6b82; font-weight: 600; }
     .rep-badge-atraso-alert { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 800; }
-    .rep-badge-atraso-zero { color: #94a3b8; font-weight: 600; }
+    .rep-badge-atraso-zero { color: #5b6b82; font-weight: 600; }
     .rep-badge-alm { background: #f0f9ff; color: #0369a1; border: 1px solid #bae6fd; }
     .rep-badge-pct-hi { background: #ecfdf5; color: #047857; border: 1px solid #6ee7b7; font-weight: 800; }
     .rep-badge-pct-mid { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700; }
@@ -730,7 +730,7 @@
       display: inline-flex; align-items: center; gap: 6px;
     }
     .rep2-btn:hover { background: #f8fafc; }
-    .rep2-caret { font-size: 9px; opacity: .6; }
+    .rep2-caret { font-size: 11px; opacity: .6; }
     .rep2-menu {
       position: absolute; right: 0; top: calc(100% + 4px); z-index: 60; min-width: 190px;
       background: #fff; border: 1px solid var(--g200); border-radius: 10px; padding: 4px;
@@ -772,7 +772,7 @@
     .rep2-ayuda-filtros li { margin-bottom: 4px; }
     /* Reportes: columnas compactas (el encabezado puede ir en dos líneas) */
     #reporteCustomHeaders th.rep-th-compacta { padding: 6px 6px !important; white-space: normal; line-height: 1.15; }
-    #reporteCustomHeaders th.rep-th-compacta span { font-size: 10.5px; }
+    #reporteCustomHeaders th.rep-th-compacta span { font-size: 11px; }
     #reporteCustomBody td { padding-left: 6px; padding-right: 6px; }
     .rep2-solo-datos { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: #334155; background: #fff; border: 1px solid var(--g200, #e2e8f0); border-radius: 999px; padding: 6px 12px; cursor: pointer; white-space: nowrap; margin: 0; }
     .rep2-solo-datos input { accent-color: #2563eb; width: 15px; height: 15px; margin: 0; cursor: pointer; }
@@ -816,7 +816,7 @@
     }
     .live-chip:hover { background: #fee2e2; }
     .live-chip:disabled { opacity: .7; cursor: progress; }
-    .live-chip .live-dot { font-size: 7px; animation: blink 1s infinite; }
+    .live-chip .live-dot { font-size: 11px; animation: blink 1s infinite; }
     .live-chip .live-hora { color: #475569; font-weight: 600; padding-left: 6px; border-left: 1px solid #fecaca; font-variant-numeric: tabular-nums; }
     .live-chip #bgSyncIndicator { color: #0369a1; font-size: 11px; }
     body.sincronizando-panel .live-chip .live-dot { color: #0369a1; animation: none; }
@@ -840,7 +840,7 @@
     @media (prefers-reduced-motion: reduce) { #barraSync::before, body.cargando-datos .kpi-value, body.cargando-datos .stat-value { animation: none; } }
     .top-bar .btn-breadcrumb-back { margin-right: 4px; }
     .btn-aviso-legal {
-      width: 100%; background: transparent; border: none; color: #94a3b8; font-family: inherit; font-size: 11px;
+      width: 100%; background: transparent; border: none; color: #5b6b82; font-family: inherit; font-size: 11px;
       font-weight: 600; padding: 4px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
     .btn-aviso-legal:hover { color: #0284c7; }
@@ -851,7 +851,7 @@
     /* Control Diario: las mismas tarjetas originales, compactas (una línea: icono · etiqueta · número) */
     #subpanel-asistencia-control .cards-agrupadas { display: flex !important; flex-wrap: wrap; gap: 8px; margin-bottom: 0; }
     .kpi-grupo { flex: var(--n) 1 calc(var(--n) * 138px + 14px); min-width: 0; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 5px 6px 6px; }
-    .kpi-grupo-titulo { font-size: 10px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: .05em; padding: 0 2px 4px; }
+    .kpi-grupo-titulo { font-size: 11px; font-weight: 700; color: #5b6b82; text-transform: uppercase; letter-spacing: .05em; padding: 0 2px 4px; }
     .kpi-grupo-cards { display: flex; flex-wrap: wrap; gap: 6px; }
     .kpi-grupo-cards .kpi-card { flex: 1 1 130px; min-width: 0; }
     #subpanel-asistencia-control .kpi-card { flex-direction: row; align-items: center; gap: 6px; padding: 5px 8px; min-height: 0; }
@@ -987,7 +987,7 @@
 
     /* Select moderno para razón de ausencia */
     .select-ausencia-modern {
-      font-size: 10.5px;
+      font-size: 11px;
       font-weight: 600;
       border-radius: 8px;
       padding: 4px 8px;
@@ -1021,7 +1021,7 @@
       border: 1px solid #e2e8f0;
     }
     .delta-badge {
-      font-size: 9.5px;
+      font-size: 11px;
       font-weight: 800;
       padding: 1px 5px;
       border-radius: 4px;
@@ -1345,13 +1345,13 @@
         <div class="nav-item" data-panel="servicios" id="navItemServicios">
           <i class="fas fa-layer-group" style="color:var(--amber);"></i>
           <span>Gestión & Servicios</span>
-          <span id="badgeInvitadosCount" style="display:none; margin-left:auto; background:#dc2626; color:white; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px;">0</span>
+          <span id="badgeInvitadosCount" style="display:none; margin-left:auto; background:#dc2626; color:white; font-size:11px; font-weight:800; padding:1px 6px; border-radius:10px;">0</span>
         </div>
         <div class="nav-item" data-panel="desempeno" id="navItemDesempeno"><i class="fas fa-seedling" style="color:#dc2626;"></i><span>Desempeño</span></div>
         <div class="nav-item" data-panel="visitas" id="navItemVisitas"><i class="fas fa-id-card-alt" style="color:#0ea5e9;"></i><span>Visitas</span></div>
         <div class="nav-item" data-panel="citas" id="navItemCitas" style="display:none"><i class="fas fa-user-doctor" style="color:#0d9488;"></i><span>Citas médicas</span></div>
-        <div class="nav-item" data-panel="permisos" id="navItemPermisos"><i class="fas fa-calendar-alt" style="color:#7c3aed;"></i><span>Permisos</span><span id="badgePermisosPanel" style="display:none; margin-left:auto; background:#dc2626; color:white; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px;">0</span></div>
-        <div class="nav-item" data-panel="sugerencias" id="navItemSugerencias"><i class="fas fa-comments" style="color:#dc2626;"></i><span>Sugerencias</span><span id="badgeSugerenciasPanel" style="display:none; margin-left:auto; background:#dc2626; color:white; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px;">0</span></div>
+        <div class="nav-item" data-panel="permisos" id="navItemPermisos"><i class="fas fa-calendar-alt" style="color:#7c3aed;"></i><span>Permisos</span><span id="badgePermisosPanel" style="display:none; margin-left:auto; background:#dc2626; color:white; font-size:11px; font-weight:800; padding:1px 6px; border-radius:10px;">0</span></div>
+        <div class="nav-item" data-panel="sugerencias" id="navItemSugerencias"><i class="fas fa-comments" style="color:#dc2626;"></i><span>Sugerencias</span><span id="badgeSugerenciasPanel" style="display:none; margin-left:auto; background:#dc2626; color:white; font-size:11px; font-weight:800; padding:1px 6px; border-radius:10px;">0</span></div>
         <div class="nav-item" data-panel="campo" id="navItemCampo" style="display:none"><i class="fas fa-helmet-safety" style="color:#d97706;"></i><span>Campo</span></div>
         <div class="nav-item" id="navItemSoporte" style="display:none" onclick="window.open('soporte.html', 'tcontrol_soporte')" title="Abre el portal de soporte en otra pestaña"><i class="fas fa-headset" style="color:#16a34a;"></i><span>Portal de soporte</span><i class="fas fa-external-link-alt" style="font-size:10px; margin-left:6px; opacity:.6;"></i></div>
         <div class="nav-item" data-panel="whatsapp" id="navItemWhatsApp" style="display:none"><i class="fab fa-whatsapp" style="color:#22c55e;"></i><span>Notificaciones WhatsApp</span></div>
@@ -1392,13 +1392,13 @@
       <!-- BANNER ALERTA SUP. ADMIN: SOLICITUDES DE INVITADOS PENDIENTES -->
       <div id="bannerAlertaSupAdminInvitados" style="display:none; margin: 10px 0 16px 0; background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%); border: 1.5px solid #fb923c; border-left: 6px solid #ea580c; border-radius: 12px; padding: 12px 18px; box-shadow: 0 4px 12px rgba(234,88,12,0.10); align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;">
         <div style="display: flex; align-items: center; gap: 12px; flex: 1; min-width: 280px;">
-          <div style="width: 40px; height: 40px; border-radius: 10px; background: #ea580c; color: white; display: flex; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 2px 8px rgba(234,88,12,0.25); flex-shrink: 0;">
+          <div style="width: 40px; height: 40px; border-radius: 10px; background: #c2410c; color: white; display: flex; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 2px 8px rgba(234,88,12,0.25); flex-shrink: 0;">
             <i class="fas fa-bell"></i>
           </div>
           <div>
             <div style="font-size: 13.5px; font-weight: 800; color: #9a3412; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <span>¡Atención Sup. Admin! Solicitudes de invitados pendientes</span>
-              <span id="badgeSupAdminCountInvitados" style="background:#ea580c; color:white; font-size:11px; padding:2px 8px; border-radius:20px; font-weight:700;">0 pendientes</span>
+              <span id="badgeSupAdminCountInvitados" style="background:#c2410c; color:white; font-size:11px; padding:2px 8px; border-radius:20px; font-weight:700;">0 pendientes</span>
             </div>
             <div id="textoSupAdminAlertaInvitados" style="font-size: 12px; color: #7c2d12; margin-top: 3px; line-height: 1.35;">
               Hay solicitudes de refrigerios o almuerzos extra registradas que requieren tu revisión o coordinación.
@@ -1406,10 +1406,10 @@
           </div>
         </div>
         <div style="display: flex; gap: 8px; align-items: center;">
-          <button type="button" class="btn" onclick="window.cambiarPanel('invitados')" style="background: #ea580c; color: white; border: none; padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(234,88,12,0.25);">
+          <button type="button" class="btn" onclick="window.cambiarPanel('invitados')" style="background: #c2410c; color: white; border: none; padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(234,88,12,0.25);">
             <i class="fas fa-utensils"></i> Revisar Solicitudes
           </button>
-          <button type="button" class="btn" onclick="window.notificarManualSupAdminsWhatsApp()" style="background: #25d366; color: white; border: none; padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(37,211,102,0.25);" title="Enviar recordatorio WhatsApp a todos los Sup. Admin">
+          <button type="button" class="btn" onclick="window.notificarManualSupAdminsWhatsApp()" style="background: #0f7a3d; color: white; border: none; padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(37,211,102,0.25);" title="Enviar recordatorio WhatsApp a todos los Sup. Admin">
             <i class="fab fa-whatsapp"></i> Notificar a Sup. Admin
           </button>
           <button type="button" onclick="document.getElementById('bannerAlertaSupAdminInvitados').style.display='none'" style="background: transparent; border: none; color: #9a3412; cursor: pointer; font-size: 16px; padding: 4px; margin-left: 4px;" title="Cerrar aviso">
@@ -1596,7 +1596,7 @@
             </div>
             <div class="stat-value" id="dashAlmPlanta">--%</div>
             <div class="stat-label">Almuerzo planta</div>
-            <div class="stat-sub" id="dashAlmPlantaSub" style="font-size:10.5px; color:var(--g500); margin-top:4px;">--</div>
+            <div class="stat-sub" id="dashAlmPlantaSub" style="font-size:11px; color:var(--g500); margin-top:4px;">--</div>
           </div>
           <div class="stat-card" style="--stat-color:var(--purple)">
             <div class="stat-header">
@@ -1990,7 +1990,7 @@
                 <span class="kpi-label">Total Usuarios</span>
               </div>
               <div class="kpi-value" id="dirKpiTotal">--</div>
-              <div style="font-size:10px; color:#64748b; margin-top:2px;">En base de datos</div>
+              <div style="font-size:11px; color:#64748b; margin-top:2px;">En base de datos</div>
             </div>
 
             <!-- 2. ACTIVOS -->
@@ -2000,7 +2000,7 @@
                 <span class="kpi-label">Activos</span>
               </div>
               <div class="kpi-value" id="dirKpiActivos">--</div>
-              <div style="font-size:10px; color:#16a34a; font-weight:600; margin-top:2px;">En nómina activa</div>
+              <div style="font-size:11px; color:#16a34a; font-weight:600; margin-top:2px;">En nómina activa</div>
             </div>
 
             <!-- 3. INACTIVOS -->
@@ -2010,7 +2010,7 @@
                 <span class="kpi-label">Inactivos</span>
               </div>
               <div class="kpi-value" id="dirKpiInactivos">--</div>
-              <div style="font-size:10px; color:#e11d48; margin-top:2px;">Suspendidos / Bajas</div>
+              <div style="font-size:11px; color:#e11d48; margin-top:2px;">Suspendidos / Bajas</div>
             </div>
 
             <!-- 4. SUPERVISORES -->
@@ -2020,7 +2020,7 @@
                 <span class="kpi-label">Supervisores</span>
               </div>
               <div class="kpi-value" id="dirKpiSupervisores">--</div>
-              <div style="font-size:10px; color:#7c3aed; margin-top:2px;">Con permisos de gestión</div>
+              <div style="font-size:11px; color:#7c3aed; margin-top:2px;">Con permisos de gestión</div>
             </div>
 
             <!-- 5. CON WHATSAPP -->
@@ -2030,7 +2030,7 @@
                 <span class="kpi-label">Con WhatsApp</span>
               </div>
               <div class="kpi-value" id="dirKpiWhatsApp">--</div>
-              <div style="font-size:10px; color:#059669; margin-top:2px;">Notificaciones listas</div>
+              <div style="font-size:11px; color:#059669; margin-top:2px;">Notificaciones listas</div>
             </div>
 
             <!-- 6. CUMPLEAÑOS -->
@@ -2040,7 +2040,7 @@
                 <span class="kpi-label">Cumpleaños</span>
               </div>
               <div class="kpi-value" id="dirKpiCumpleanos">--</div>
-              <div id="dirKpiCumpleanosSub" style="font-size:10px; color:#d97706; font-weight:600; margin-top:2px;">Hoy / Próximos 30d</div>
+              <div id="dirKpiCumpleanosSub" style="font-size:11px; color:#d97706; font-weight:600; margin-top:2px;">Hoy / Próximos 30d</div>
             </div>
           </div>
 
@@ -2051,7 +2051,7 @@
               <div style="position:relative; flex:1; min-width:260px;">
                 <i class="fas fa-search" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:13px;"></i>
                 <input type="text" id="srchDirectorio" onkeyup="filtrarDirectorio()" placeholder="🔍 Buscar por nombre, ID, área, cargo o teléfono..." class="form-input" style="width:100%; padding-left:36px; padding-right:32px; border-radius:10px; font-size:12px; height:38px; border:1px solid #cbd5e1;">
-                <button id="btnLimpiarSrchDir" onclick="limpiarBuscadorDirectorio()" style="display:none; position:absolute; right:10px; top:50%; transform:translateY(-50%); border:none; background:none; color:#94a3b8; cursor:pointer; font-size:12px;"><i class="fas fa-times-circle"></i></button>
+                <button id="btnLimpiarSrchDir" onclick="limpiarBuscadorDirectorio()" style="display:none; position:absolute; right:10px; top:50%; transform:translateY(-50%); border:none; background:none; color:#5b6b82; cursor:pointer; font-size:12px;"><i class="fas fa-times-circle"></i></button>
               </div>
 
               <!-- Filtros Dropdowns -->
@@ -2167,7 +2167,7 @@
 
           <!-- ESTADO VACÍO (SIN RESULTADOS) -->
           <div id="directorioEmptyState" style="display:none; text-align:center; padding:50px 20px; background:#ffffff; border-radius:14px; border:1px dashed #cbd5e1; margin-top:14px;">
-            <div style="width:64px; height:64px; border-radius:50%; background:#f1f5f9; color:#94a3b8; display:inline-flex; align-items:center; justify-content:center; font-size:26px; margin-bottom:12px;">
+            <div style="width:64px; height:64px; border-radius:50%; background:#f1f5f9; color:#5b6b82; display:inline-flex; align-items:center; justify-content:center; font-size:26px; margin-bottom:12px;">
               <i class="fas fa-users-slash"></i>
             </div>
             <h3 style="font-size:15px; font-weight:800; color:#1e293b; margin:0 0 6px 0;">No se encontraron colaboradores</h3>
@@ -2333,7 +2333,7 @@
               <!-- CUSTOM DATE PICKERS -->
               <div style="display:flex; align-items:center; gap:6px;">
                 <input type="date" id="mapaFechaInicio" onchange="aplicarFechasCustomMapa()" class="mapa-date-input" title="Fecha Inicio">
-                <span style="font-size:11px; color:#94a3b8; font-weight:700;">a</span>
+                <span style="font-size:11px; color:#5b6b82; font-weight:700;">a</span>
                 <input type="date" id="mapaFechaFin" onchange="aplicarFechasCustomMapa()" class="mapa-date-input" title="Fecha Fin">
               </div>
             </div>
@@ -2378,7 +2378,7 @@
 
             <!-- FOURTH ROW: INTERACTIVE LEGEND (CLICKABLE QUICK FILTER) -->
             <div class="mapa-legend-bar">
-              <span style="font-size:10.5px; font-weight:800; color:#64748b; text-transform:uppercase; display:flex; align-items:center; gap:4px;"><i class="fas fa-filter"></i> Leyenda:</span>
+              <span style="font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase; display:flex; align-items:center; gap:4px;"><i class="fas fa-filter"></i> Leyenda:</span>
               <button class="legend-chip active" data-estado="TODOS" onclick="setFiltroEstadoMapa('TODOS', this)">
                 <span class="legend-dot" style="background:#64748b;"></span> Todos
               </button>
@@ -2720,7 +2720,7 @@
                     <i class="fas fa-info-circle" style="color:#0284c7;"></i> Resumen del Colaborador Seleccionado
                   </h4>
                   <div id="resumenDesvinculacionBox" style="background:white; border:1px solid #e2e8f0; border-radius:10px; padding:12px; font-size:12px; color:#475569;">
-                    <div style="text-align:center; padding:15px; color:#94a3b8;">
+                    <div style="text-align:center; padding:15px; color:#5b6b82;">
                       <i class="fas fa-user" style="font-size:24px; margin-bottom:6px; display:block;"></i>
                       Selecciona un colaborador para previsualizar sus datos.
                     </div>
@@ -2805,19 +2805,19 @@
                   <label class="role-radio-box" style="cursor:pointer; background:#ffffff; border:1px solid #cbd5e1; border-radius:10px; padding:10px 8px; display:flex; flex-direction:column; align-items:center; text-align:center; transition:all 0.2s;">
                     <input type="radio" name="rbNuevoRol" value="NO" checked style="margin-bottom:6px;">
                     <span style="font-size:11.5px; font-weight:700; color:#475569;"><i class="fas fa-user"></i> Empleado</span>
-                    <span style="font-size:9.5px; color:#94a3b8; margin-top:2px;">Sin permisos esp.</span>
+                    <span style="font-size:11px; color:#5b6b82; margin-top:2px;">Sin permisos esp.</span>
                   </label>
                   
                   <label class="role-radio-box" style="cursor:pointer; background:#ffffff; border:1px solid #bbf7d0; border-radius:10px; padding:10px 8px; display:flex; flex-direction:column; align-items:center; text-align:center; transition:all 0.2s;">
                     <input type="radio" name="rbNuevoRol" value="SI" style="margin-bottom:6px;">
                     <span style="font-size:11.5px; font-weight:700; color:#16a34a;"><i class="fas fa-user-shield"></i> Supervisor</span>
-                    <span style="font-size:9.5px; color:#15803d; margin-top:2px;">Turno y Operación</span>
+                    <span style="font-size:11px; color:#15803d; margin-top:2px;">Turno y Operación</span>
                   </label>
                   
                   <label class="role-radio-box" style="cursor:pointer; background:#ffffff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 8px; display:flex; flex-direction:column; align-items:center; text-align:center; transition:all 0.2s;">
                     <input type="radio" name="rbNuevoRol" value="SUPERVISOR ADMIN" style="margin-bottom:6px;">
                     <span style="font-size:11.5px; font-weight:700; color:#2563eb;"><i class="fas fa-user-tie"></i> Sup. Admin</span>
-                    <span style="font-size:9.5px; color:#1d4ed8; margin-top:2px;">Admin Asistencias</span>
+                    <span style="font-size:11px; color:#1d4ed8; margin-top:2px;">Admin Asistencias</span>
                   </label>
                 </div>
               </div>
@@ -2981,7 +2981,7 @@
           </button>
           <button type="button" class="btn-subtab" id="subtab-btn-serv-invitados" onclick="window.cambiarSubtabServicios('invitados')">
             <i class="fas fa-concierge-bell" style="color:#ea580c;"></i> Invitados & Catering
-            <span id="badgeSubtabInvitadosCount" style="display:none; background:#dc2626; color:white; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px; margin-left:4px;">0</span>
+            <span id="badgeSubtabInvitadosCount" style="display:none; background:#dc2626; color:white; font-size:11px; font-weight:800; padding:1px 6px; border-radius:10px; margin-left:4px;">0</span>
           </button>
         </div>
 
@@ -3098,7 +3098,7 @@
 
             <!-- Dynamic Container for Question Cards -->
             <div id="preguntasCulturaContainer" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:16px;">
-              <div style="text-align:center; padding:40px; color:#94a3b8; grid-column: 1/-1;">
+              <div style="text-align:center; padding:40px; color:#5b6b82; grid-column: 1/-1;">
                 <i class="fas fa-spinner fa-spin" style="font-size:24px; margin-bottom:8px; display:block;"></i>
                 Cargando preguntas de cultura...
               </div>
@@ -3125,7 +3125,7 @@
                 </div>
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button type="button" class="btn" onclick="window.notificarManualSupAdminsWhatsApp()" style="padding:9px 15px; border-radius:8px; font-size:12.5px; font-weight:700; background:#25d366; border:none; color:white; display:inline-flex; align-items:center; gap:6px; cursor:pointer; box-shadow:0 2px 8px rgba(37,211,102,0.25);" title="Enviar recordatorio WhatsApp a los Sup. Admin">
+                <button type="button" class="btn" onclick="window.notificarManualSupAdminsWhatsApp()" style="padding:9px 15px; border-radius:8px; font-size:12.5px; font-weight:700; background:#0f7a3d; border:none; color:white; display:inline-flex; align-items:center; gap:6px; cursor:pointer; box-shadow:0 2px 8px rgba(37,211,102,0.25);" title="Enviar recordatorio WhatsApp a los Sup. Admin">
                   <i class="fab fa-whatsapp"></i> Notificar a Sup. Admin
                 </button>
                 <button type="button" class="btn" onclick="window.copiarResumenCocinaInvitados()" style="padding:9px 15px; border-radius:8px; font-size:12.5px; font-weight:600; background:#f8fafc; border:1px solid var(--g300); color:#475569; display:inline-flex; align-items:center; gap:6px; cursor:pointer;" title="Copiar resumen formateado para cocina / WhatsApp">
@@ -3302,7 +3302,7 @@
                   </thead>
                   <tbody id="tbodyInvitadosSupervisor">
                     <tr>
-                      <td colspan="8" style="text-align:center; padding:30px; color:#94a3b8;">
+                      <td colspan="8" style="text-align:center; padding:30px; color:#5b6b82;">
                         <i class="fas fa-spinner fa-spin" style="margin-right:6px;"></i> Cargando solicitudes...
                       </td>
                     </tr>
@@ -3479,7 +3479,7 @@
                       </button>
                     </div>
                     <textarea id="txtWhatsAppMensajePrueba" class="form-input" rows="4" style="font-size:12px; font-family:inherit; line-height:1.45; resize:vertical; background:#ffffff;" placeholder="Escribe el mensaje de prueba o selecciona una plantilla arriba..."></textarea>
-                    <small style="color:#64748b; font-size:10.5px; margin-top:3px; display:block;">Puedes editar libremente el texto antes de enviar la prueba.</small>
+                    <small style="color:#64748b; font-size:11px; margin-top:3px; display:block;">Puedes editar libremente el texto antes de enviar la prueba.</small>
                   </div>
 
                   <div style="background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; padding:8px 12px; font-size:11.5px; color:#9a3412; line-height:1.4;">
@@ -3488,7 +3488,7 @@
                 </div>
 
                 <div>
-                  <button type="button" class="btn btn-primary" onclick="window.probarEnvioWhatsApp()" style="width:100%; padding:11px; border-radius:8px; font-size:12.5px; font-weight:700; background:#ea580c; border:none; color:white; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 2px 6px rgba(234,88,12,0.25);">
+                  <button type="button" class="btn btn-primary" onclick="window.probarEnvioWhatsApp()" style="width:100%; padding:11px; border-radius:8px; font-size:12.5px; font-weight:700; background:#c2410c; border:none; color:white; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 2px 6px rgba(234,88,12,0.25);">
                     <i class="fas fa-paper-plane"></i> Enviar Mensaje de Prueba
                   </button>
                 </div>
@@ -3684,7 +3684,7 @@
                     </button>
                   </label>
                   <input type="file" id="waImageUpload" accept="image/*" class="form-input" style="font-size:11px; padding:6px;" onchange="window._onSubirImagenPlantillaWA(event)">
-                  <small style="color:#64748b; font-size:10.5px; margin-top:4px; display:block;">Soporta formatos JPG, PNG o WebP. Se enviará adjunta con el mensaje.</small>
+                  <small style="color:#64748b; font-size:11px; margin-top:4px; display:block;">Soporta formatos JPG, PNG o WebP. Se enviará adjunta con el mensaje.</small>
                 </div>
               </div>
 
@@ -3692,7 +3692,7 @@
               <div>
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
                   <span style="font-size:12px; font-weight:700; color:#475569;">Vista Previa en Vivo (Simulador):</span>
-                  <span style="font-size:10.5px; color:#16a34a; font-weight:700; background:#dcfce7; padding:2px 8px; border-radius:6px;">
+                  <span style="font-size:11px; color:#16a34a; font-weight:700; background:#dcfce7; padding:2px 8px; border-radius:6px;">
                     <i class="fas fa-eye"></i> Simulación Tiempo Real
                   </span>
                 </div>
@@ -3706,7 +3706,7 @@
                     </div>
                     <div>
                       <div style="color:#e9edef; font-size:12.5px; font-weight:700;">Tcontrol Asistencia</div>
-                      <div style="color:#8696a0; font-size:10px;">en línea</div>
+                      <div style="color:#8696a0; font-size:11px;">en línea</div>
                     </div>
                   </div>
 
@@ -3719,7 +3719,7 @@
                     <div id="previewWhatsAppBody" style="white-space:pre-wrap; font-family:system-ui, -apple-system, sans-serif;">
                       Cargando mensaje...
                     </div>
-                    <div style="text-align:right; font-size:10px; color:#6b7280; margin-top:6px; display:flex; justify-content:flex-end; align-items:center; gap:3px;">
+                    <div style="text-align:right; font-size:11px; color:#6b7280; margin-top:6px; display:flex; justify-content:flex-end; align-items:center; gap:3px;">
                       <span id="previewWhatsAppHora">08:15</span> <i class="fas fa-check-double" style="color:#38bdf8;"></i>
                     </div>
                   </div>
@@ -4109,7 +4109,7 @@
         <form id="formNuevoEmpleadoDirectorio" onsubmit="event.preventDefault(); guardarNuevoEmpleadoDirectorio();">
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom:12px;">
             <div class="form-group" style="margin:0;">
-              <label class="form-label" style="font-size:11.5px; font-weight:700; color:#334155;">ID * <span style="font-size:10px; font-weight:600; color:#059669; background:#dcfce7; padding:1px 6px; border-radius:4px; margin-left:4px;">Siguiente disponible</span></label>
+              <label class="form-label" style="font-size:11.5px; font-weight:700; color:#334155;">ID * <span style="font-size:11px; font-weight:600; color:#059669; background:#dcfce7; padding:1px 6px; border-radius:4px; margin-left:4px;">Siguiente disponible</span></label>
               <input type="text" id="nuevoDirId" class="form-input" placeholder="ID del colaborador" required style="font-weight:700; color:#0f172a;">
             </div>
             <div class="form-group" style="margin:0;">
@@ -4379,25 +4379,25 @@
               style="border:2px solid #6366f1; border-radius:10px; padding:10px 12px; cursor:pointer; background:#ede9fe; transition: all .15s;">
               <div style="font-size:18px; margin-bottom:2px;">🏖️</div>
               <div style="font-weight:700; font-size:12px; color:#4f46e5;">VACACIONES</div>
-              <div style="font-size:10px; color:#7c6fe5;">Días completos</div>
+              <div style="font-size:11px; color:#7c6fe5;">Días completos</div>
             </div>
             <div class="fut-tipo-card" data-tipo="PERMISO_MEDICO" onclick="seleccionarTipoEvento(this)"
               style="border:2px solid #e5e7eb; border-radius:10px; padding:10px 12px; cursor:pointer; background:white; transition: all .15s;">
               <div style="font-size:18px; margin-bottom:2px;">🩺</div>
               <div style="font-weight:700; font-size:12px; color:#374151;">PERMISO MÉDICO</div>
-              <div style="font-size:10px; color:#9ca3af;">Día completo</div>
+              <div style="font-size:11px; color:#9ca3af;">Día completo</div>
             </div>
             <div class="fut-tipo-card" data-tipo="SALIDA_JUSTIFICADA" onclick="seleccionarTipoEvento(this)"
               style="border:2px solid #e5e7eb; border-radius:10px; padding:10px 12px; cursor:pointer; background:white; transition: all .15s;">
               <div style="font-size:18px; margin-bottom:2px;">✅</div>
               <div style="font-weight:700; font-size:12px; color:#374151;">SALIDA JUSTIFICADA</div>
-              <div style="font-size:10px; color:#9ca3af;">Parcial / salida anticipada</div>
+              <div style="font-size:11px; color:#9ca3af;">Parcial / salida anticipada</div>
             </div>
             <div class="fut-tipo-card" data-tipo="FALTA_JUSTIFICADA" onclick="seleccionarTipoEvento(this)"
               style="border:2px solid #e5e7eb; border-radius:10px; padding:10px 12px; cursor:pointer; background:white; transition: all .15s;">
               <div style="font-size:18px; margin-bottom:2px;">📋</div>
               <div style="font-weight:700; font-size:12px; color:#374151;">FALTA JUSTIFICADA</div>
-              <div style="font-size:10px; color:#9ca3af;">Día completo</div>
+              <div style="font-size:11px; color:#9ca3af;">Día completo</div>
             </div>
           </div>
           <!-- Campo oculto que guarda el tipo seleccionado -->
@@ -4772,7 +4772,7 @@
         <div style="margin-bottom:12px;">
           <div style="font-size:11px; font-weight:700; color:#475569; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
             <span><i class="fas fa-bolt" style="color:#eab308; margin-right:4px;"></i> Plantillas de Mensaje:</span>
-            <span style="font-size:10px; color:#94a3b8; font-weight:500;">Haz clic para auto-rellenar</span>
+            <span style="font-size:11px; color:#5b6b82; font-weight:500;">Haz clic para auto-rellenar</span>
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:6px;">
             <button type="button" onclick="window.aplicarPlantillaWaIndividual('entrada')" class="btn-plantilla-wa" style="background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; font-size:11px; font-weight:700; padding:4px 10px; border-radius:8px; cursor:pointer;">
@@ -4803,7 +4803,7 @@
         <div style="margin-bottom:16px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
             <label style="font-size:11.5px; font-weight:700; color:#1e293b;">Mensaje para enviar:</label>
-            <span id="lblLongitudMensajeWa" style="font-size:10.5px; color:#94a3b8;">0 caracteres</span>
+            <span id="lblLongitudMensajeWa" style="font-size:11px; color:#5b6b82;">0 caracteres</span>
           </div>
           <textarea id="txtMensajeWaIndividual" oninput="window.actualizarContadorCaracteresWa()" rows="4" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:12.5px; font-family:inherit; line-height:1.45; resize:vertical; outline:none;" placeholder="Escribe aquí el mensaje para el colaborador..."></textarea>
         </div>
@@ -4940,27 +4940,27 @@
       <!-- Resumen Cards -->
       <div style="padding: 10px 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px;">
         <div style="background: white; padding: 8px 12px; border-radius: 8px; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-          <div style="font-size: 10px; color: var(--g500); font-weight: 700; text-transform: uppercase;">Asist. Ordinarias</div>
+          <div style="font-size: 11px; color: var(--g500); font-weight: 700; text-transform: uppercase;">Asist. Ordinarias</div>
           <div style="font-size: 17px; font-weight: 800; color: #10b981;" id="lblModalHistOrdinarias">--</div>
         </div>
         <div style="background: white; padding: 8px 12px; border-radius: 8px; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-          <div style="font-size: 10px; color: var(--g500); font-weight: 700; text-transform: uppercase;">Asist. Esperadas</div>
+          <div style="font-size: 11px; color: var(--g500); font-weight: 700; text-transform: uppercase;">Asist. Esperadas</div>
           <div style="font-size: 17px; font-weight: 800; color: #3b82f6;" id="lblModalHistEsperadas">--</div>
         </div>
         <div style="background: #f0f9ff; padding: 8px 12px; border-radius: 8px; border: 1px solid #bae6fd; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-          <div style="font-size: 10px; color: #0369a1; font-weight: 800; text-transform: uppercase;">Vacaciones</div>
+          <div style="font-size: 11px; color: #0369a1; font-weight: 800; text-transform: uppercase;">Vacaciones</div>
           <div style="font-size: 17px; font-weight: 800; color: #0284c7;" id="lblModalHistVacaciones">--</div>
         </div>
         <div style="background: #fff5f5; padding: 8px 12px; border-radius: 8px; border: 1px solid #fecaca; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-          <div style="font-size: 10px; color: #b91c1c; font-weight: 800; text-transform: uppercase;">Diferencia Acumulada</div>
+          <div style="font-size: 11px; color: #b91c1c; font-weight: 800; text-transform: uppercase;">Diferencia Acumulada</div>
           <div style="font-size: 17px; font-weight: 800; color: #ef4444;" id="lblModalHistDiferencia">--</div>
         </div>
         <div style="background: #f5f3ff; padding: 8px 12px; border-radius: 8px; border: 1px solid #ddd6fe; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-          <div style="font-size: 10px; color: #4338ca; font-weight: 800; text-transform: uppercase;">Días Extras</div>
+          <div style="font-size: 11px; color: #4338ca; font-weight: 800; text-transform: uppercase;">Días Extras</div>
           <div style="font-size: 17px; font-weight: 800; color: #6366f1;" id="lblModalHistExtras">--</div>
         </div>
         <div style="background: white; padding: 8px 12px; border-radius: 8px; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-          <div style="font-size: 10px; color: var(--g500); font-weight: 700; text-transform: uppercase;">Promedio General</div>
+          <div style="font-size: 11px; color: var(--g500); font-weight: 700; text-transform: uppercase;">Promedio General</div>
           <div style="font-size: 17px; font-weight: 800; color: #1e293b;" id="lblModalHistPromedio">--%</div>
         </div>
       </div>
@@ -5009,7 +5009,7 @@
       <div style="padding: 10px 16px; flex: 1; min-height: 0; display: flex; flex-direction: column; background: #ffffff;">
         <div style="overflow-x: hidden; overflow-y: auto; flex: 1; max-height: 54vh; border: 1px solid #e2e8f0; border-radius: 8px; background: #ffffff;">
           <table style="width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 11.5px; text-align: left; background: #ffffff;" id="tablaHistoricoBaseModal">
-            <thead style="position: sticky; top: 0; z-index: 10; background: #f8fafc; color: #475569; border-bottom: 1px solid #e2e8f0; font-size: 10.5px; text-transform: uppercase; box-shadow: 0 1px 2px rgba(0,0,0,0.06);">
+            <thead style="position: sticky; top: 0; z-index: 10; background: #f8fafc; color: #475569; border-bottom: 1px solid #e2e8f0; font-size: 11px; text-transform: uppercase; box-shadow: 0 1px 2px rgba(0,0,0,0.06);">
               <tr>
                 <th style="padding: 8px 6px; font-weight: 700; width: 32px; text-align: center;">#</th>
                 <th style="padding: 8px 6px; font-weight: 700; width: 195px;">Colaborador</th>
@@ -5064,23 +5064,23 @@
       <!-- Resumen Cards -->
       <div style="padding: 10px 16px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; flex-shrink: 0;">
         <div style="background: white; padding: 8px 10px; border-radius: 8px; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-          <div style="font-size: 10px; color: var(--g500); font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px;">Adjudicadas Totales</div>
+          <div style="font-size: 11px; color: var(--g500); font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px;">Adjudicadas Totales</div>
           <div style="font-size: 17px; font-weight: 800; color: #3b82f6; margin-top: 2px;" id="lblModalVacAdjudicadas">--</div>
         </div>
         <div style="background: #f0fdf4; padding: 8px 10px; border-radius: 8px; border: 1px solid #bbf7d0; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-          <div style="font-size: 10px; color: #15803d; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px;">Tomadas / Gozadas</div>
+          <div style="font-size: 11px; color: #15803d; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px;">Tomadas / Gozadas</div>
           <div style="font-size: 17px; font-weight: 800; color: #16a34a; margin-top: 2px;" id="lblModalVacTomadas">--</div>
         </div>
         <div style="background: #fff5f5; padding: 8px 10px; border-radius: 8px; border: 1px solid #fecaca; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-          <div style="font-size: 10px; color: #b91c1c; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px;">Pendientes de Goce</div>
+          <div style="font-size: 11px; color: #b91c1c; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px;">Pendientes de Goce</div>
           <div style="font-size: 17px; font-weight: 800; color: #ef4444; margin-top: 2px;" id="lblModalVacRestantes">--</div>
         </div>
         <div style="background: #f0fdfa; padding: 8px 10px; border-radius: 8px; border: 1px solid #99f6e4; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-          <div style="font-size: 10px; color: #0f766e; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px;">Goce Global Empresa</div>
+          <div style="font-size: 11px; color: #0f766e; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px;">Goce Global Empresa</div>
           <div style="font-size: 17px; font-weight: 800; color: #0d9488; margin-top: 2px;" id="lblModalVacTasaGlobal">--%</div>
         </div>
         <div style="background: white; padding: 8px 10px; border-radius: 8px; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-          <div style="font-size: 10px; color: var(--g500); font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px;">Promedio Indiv.</div>
+          <div style="font-size: 11px; color: var(--g500); font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px;">Promedio Indiv.</div>
           <div style="font-size: 17px; font-weight: 800; color: #1e293b; margin-top: 2px;" id="lblModalVacPromedioIndiv">--%</div>
         </div>
       </div>
@@ -5154,7 +5154,7 @@
               <span>Gestión de Jornada y Ausencias</span>
               <span id="modalJornadaBadgeDia" style="background:#475569; color:#f8fafc; font-size:13px; font-weight:700; padding:3px 10px; border-radius:12px; text-transform:uppercase;">LABORAL</span>
             </div>
-            <div style="font-size:15px; color:#94a3b8; margin-top:3px;" id="modalJornadaSubtitulo">
+            <div style="font-size:15px; color:#5b6b82; margin-top:3px;" id="modalJornadaSubtitulo">
               Colaborador: <strong id="modalJornadaColaboradorNombre" style="color:#f1f5f9;">--</strong> • <span id="modalJornadaFechaTexto" style="color:#cbd5e1;">--</span>
             </div>
           </div>
@@ -5434,7 +5434,7 @@
   <script src="./JS/openwa_service.js?v=20261216_fw"></script>
   <script src="./JS/tcontrol_core.js?v=20261215_ord"></script>
   <script src="./JS/reglas_jornada.js?v=20261215_ord"></script>
-  <script src="./JS/supervisor_core.js?v=20261215_ord"></script>
+  <script src="./JS/supervisor_core.js?v=20261216_c1"></script>
   <script src="./JS/supervisor/supervisor_extras.js?v=20261126_hor1"></script>
   <script src="./JS/supervisor/supervisor_cultura.js?v=20261202_c2"></script>
   <script src="./JS/supervisor/supervisor_whatsapp.js?v=20261202_c2"></script>

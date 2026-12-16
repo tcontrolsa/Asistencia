@@ -883,7 +883,7 @@ function celdaDescontarHtml(b, aDescontar, enCurso, vac) {
   if (usado > 0) {
     return `<span class="td-bolsa" title="${titulo}"><i class="fas fa-piggy-bank" style="font-size:9px;"></i> Bolsa −${minutosAHHMMSS(usado)}</span><div class="td-nota">quedan ${t(b.saldoBolsa)}</div>${curso}`;
   }
-  return '<span style="color:#94a3b8;">—</span>';
+  return '<span style="color:#5b6b82;">—</span>';
 }
 
 // Cuadro «¿De dónde sale T. Descontar?»: la cuenta del período, el total por motivo, los días sin marcaciones
@@ -970,8 +970,8 @@ function cuadroDescontarHtml({ dias, bolsa, verificando, abierto }) {
 
 const ESTILOS_DESCONTAR = `<style>
   .td-valor { color:#dc2626; font-weight:800; background:#fee2e2; padding:2px 7px; border-radius:6px; border:1px solid #fca5a5; cursor:help; white-space:nowrap; }
-  .td-bolsa { color:#64748b; font-size:10px; font-weight:700; cursor:help; white-space:nowrap; }
-  .td-nota { font-size:9.5px; color:#64748b; font-weight:600; margin-top:3px; white-space:nowrap; }
+  .td-bolsa { color:#64748b; font-size:11px; font-weight:700; cursor:help; white-space:nowrap; }
+  .td-nota { font-size:11px; color:#64748b; font-weight:600; margin-top:3px; white-space:nowrap; }
   .td-cuadro { margin:0 0 10px; padding:10px 14px; background:#fff; border:1px solid #e2e8f0; border-radius:10px; font-size:12px; color:#334155; line-height:1.5; }
   .td-titulo { font-weight:800; color:#0f172a; display:flex; align-items:center; gap:6px; }
   .td-titulo i { color:#2563eb; }
@@ -988,7 +988,7 @@ const ESTILOS_DESCONTAR = `<style>
   .td-scroll { overflow-x:auto; margin-top:6px; }
   .td-cuadro table { width:100%; border-collapse:collapse; font-size:11.5px; font-variant-numeric:tabular-nums; }
   .td-cuadro th, .td-cuadro td { padding:4px 8px; border-bottom:1px solid #f1f5f9; text-align:center; white-space:nowrap; }
-  .td-cuadro th { color:#64748b; font-weight:700; font-size:10.5px; }
+  .td-cuadro th { color:#64748b; font-weight:700; font-size:11px; }
   .td-cuadro th:first-child, .td-cuadro td:first-child { text-align:left; }
   .td-cuadro tbody tr { cursor:pointer; }
   .td-cuadro tbody tr:hover { background:#f8fafc; }
@@ -2176,7 +2176,7 @@ function cargarDashboard() {
     }).slice(0, 10);
     if ($('topPuntuales')) $('topPuntuales').innerHTML = topP.length ? topP.map((e, i) => {
       let datesTooltip = e.fechas && e.fechas.length ? `title="Tardanzas: ${e.fechas.join(', ')} (Total: ${e.minutosTard} min)"` : `title="100% Puntual"`;
-      return `<div class="ranking-item" onclick="mostrarDetalle('${e.id}')" ${datesTooltip} style="cursor:pointer;"><div class="ranking-position ${i === 0 ? 'top' : ''}">${i + 1}</div><div class="ranking-info"><div class="ranking-name">${escapeHtml(e.nombre)}</div><div class="ranking-area">${escapeHtml(e.area || 'Sin área')}</div></div><div class="ranking-value" style="display:flex; flex-direction:column; align-items:flex-end"><span style="font-size:10px;color:var(--g400);font-weight:600;margin-bottom:-2px">${e.asist - e.tardanzas} de ${e.asist} punt.</span><span>${e.p}%</span></div></div>`;
+      return `<div class="ranking-item" onclick="mostrarDetalle('${e.id}')" ${datesTooltip} style="cursor:pointer;"><div class="ranking-position ${i === 0 ? 'top' : ''}">${i + 1}</div><div class="ranking-info"><div class="ranking-name">${escapeHtml(e.nombre)}</div><div class="ranking-area">${escapeHtml(e.area || 'Sin área')}</div></div><div class="ranking-value" style="display:flex; flex-direction:column; align-items:flex-end"><span style="font-size:11px;color:var(--g400);font-weight:600;margin-bottom:-2px">${e.asist - e.tardanzas} de ${e.asist} punt.</span><span>${e.p}%</span></div></div>`;
     }).join('') : '<div class="empty-state">Sin datos</div>';
 
     let topTard = Object.values(tardMap).sort((a, b) => {
@@ -2185,7 +2185,7 @@ function cargarDashboard() {
     }).slice(0, 10);
     if ($('topTardanzasRanking')) $('topTardanzasRanking').innerHTML = topTard.length ? topTard.map((e, i) => {
       let datesTooltip = e.fechas && e.fechas.length ? `title="Tardanzas: ${e.fechas.join(', ')}"` : '';
-      return `<div class="ranking-item" onclick="mostrarDetalle('${e.id}')" ${datesTooltip} style="cursor:pointer;"><div class="ranking-position ${i === 0 ? 'top' : ''}">${i + 1}</div><div class="ranking-info"><div class="ranking-name">${escapeHtml(e.nombre)}</div><div class="ranking-area">${escapeHtml(e.area || 'Sin área')}</div></div><div class="ranking-value" style="display:flex; flex-direction:column; align-items:flex-end"><span style="font-size:10px;color:var(--g400);font-weight:600;margin-bottom:-2px">${e.tardanzas} de ${e.asist} asis.</span><span style="color:var(--red); font-weight:bold;">${e.tardanzas} tard. (${e.minutosTard}m)</span></div></div>`;
+      return `<div class="ranking-item" onclick="mostrarDetalle('${e.id}')" ${datesTooltip} style="cursor:pointer;"><div class="ranking-position ${i === 0 ? 'top' : ''}">${i + 1}</div><div class="ranking-info"><div class="ranking-name">${escapeHtml(e.nombre)}</div><div class="ranking-area">${escapeHtml(e.area || 'Sin área')}</div></div><div class="ranking-value" style="display:flex; flex-direction:column; align-items:flex-end"><span style="font-size:11px;color:var(--g400);font-weight:600;margin-bottom:-2px">${e.tardanzas} de ${e.asist} asis.</span><span style="color:var(--red); font-weight:bold;">${e.tardanzas} tard. (${e.minutosTard}m)</span></div></div>`;
     }).join('') : '<div class="empty-state">Sin tardanzas</div>';
 
     let sinSList = Object.values(sinSalidaMap).sort((a, b) => {
@@ -2195,7 +2195,7 @@ function cargarDashboard() {
     if ($('sinSalidaRanking')) {
       $('sinSalidaRanking').innerHTML = sinSList.length ? sinSList.map((e, i) => {
         let datesTooltip = e.fechas && e.fechas.length ? `title="Fechas sin salida: ${e.fechas.join(', ')}"` : '';
-        return `<div class="ranking-item" onclick="mostrarDetalle('${e.id}')" ${datesTooltip} style="cursor:pointer;"><div class="ranking-position ${i === 0 ? 'top' : ''}">${i + 1}</div><div class="ranking-info"><div class="ranking-name">${escapeHtml(e.nombre)}</div><div class="ranking-area">${escapeHtml(e.area || 'Sin área')}</div></div><div class="ranking-value" style="color:var(--purple);font-weight:700;display:flex; flex-direction:column; align-items:flex-end"><span style="font-size:10px;color:var(--purple-lt);font-weight:600;margin-bottom:-2px">${e.faltasSalida} de ${e.totalEntradas || '?'} entr.</span><span>${e.faltasSalida} sin salida</span></div></div>`;
+        return `<div class="ranking-item" onclick="mostrarDetalle('${e.id}')" ${datesTooltip} style="cursor:pointer;"><div class="ranking-position ${i === 0 ? 'top' : ''}">${i + 1}</div><div class="ranking-info"><div class="ranking-name">${escapeHtml(e.nombre)}</div><div class="ranking-area">${escapeHtml(e.area || 'Sin área')}</div></div><div class="ranking-value" style="color:var(--purple);font-weight:700;display:flex; flex-direction:column; align-items:flex-end"><span style="font-size:11px;color:var(--purple-lt);font-weight:600;margin-bottom:-2px">${e.faltasSalida} de ${e.totalEntradas || '?'} entr.</span><span>${e.faltasSalida} sin salida</span></div></div>`;
       }).join('') : '<div class="empty-state">Todos han registrado su salida</div>';
     }
 
@@ -2423,13 +2423,13 @@ function cargarDashboard() {
               <div class="ranking-position">${i + 1}</div>
               <div class="ranking-info" style="flex:1;">
                 <div class="ranking-name" onclick="mostrarDetalle('${item.empId}')" style="cursor:pointer; text-decoration:underline;">${escapeHtml(item.nombre)}</div>
-                <div class="ranking-area" style="font-size:11px;">${escapeHtml(item.area || 'Sin área')} • <span class="pill" style="font-size: 9px; padding: 1px 6px; background:#fee2e2; color:#991b1b; font-weight:700;">${item.razon}</span></div>
+                <div class="ranking-area" style="font-size:11px;">${escapeHtml(item.area || 'Sin área')} • <span class="pill" style="font-size: 11px; padding: 1px 6px; background:#fee2e2; color:#991b1b; font-weight:700;">${item.razon}</span></div>
               </div>
               <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
-                <div style="font-size:10px; color:var(--g400); font-weight:600;">${fechaLegible}</div>
+                <div style="font-size:11px; color:var(--g400); font-weight:600;">${fechaLegible}</div>
                 <div style="font-weight:700; color:var(--red); font-size:13px; display:flex; align-items:center; gap:6px;">
                   <span>${labelTiempo}</span>
-                  <button class="btn-primary" style="padding:4px 8px; font-size:10px; border-radius:4px; font-weight:600;" onclick="window.mostrarModalJustificar(${jsAttr(item.empId)}, ${jsAttr(item.nombre)}, ${jsAttr(item.fecha)}, ${jsAttr(labelTiempo)}, ${jsAttr(item.razon)})">Justificar</button>
+                  <button class="btn-primary" style="padding:4px 8px; font-size:11px; border-radius:4px; font-weight:600;" onclick="window.mostrarModalJustificar(${jsAttr(item.empId)}, ${jsAttr(item.nombre)}, ${jsAttr(item.fecha)}, ${jsAttr(labelTiempo)}, ${jsAttr(item.razon)})">Justificar</button>
                 </div>
               </div>
             </div>`;
@@ -2500,7 +2500,7 @@ function filtrarResumenMensual() {
             <td style="text-align:center">—</td>
             <td style="text-align:center">—</td>
             <td style="text-align:center">—</td>
-            <td style="text-align:center"><span class="pill late" style="font-size:10px;padding:2px 7px;font-weight:bold;">${totalAlmExt}</span></td>
+            <td style="text-align:center"><span class="pill late" style="font-size:11px;padding:2px 7px;font-weight:bold;">${totalAlmExt}</span></td>
             <td style="text-align:center">—</td>
             <td style="text-align:center">—</td>
           </tr>`;
@@ -3287,7 +3287,7 @@ function cargarAsistencia() {
       // Dropdown de asignación de razón
       let selectHtml = `
         <div style="position:relative; width:100%; min-width:125px; margin-top:4px;">
-            <select onchange="window.guardarRazonAusenciaGlobal('${e.id}', this.value)" onclick="event.stopPropagation();" class="select-ausencia-modern" style="border:1px solid #cbd5e1; background:#ffffff; color:#475569; font-size:10px; padding:3px 6px;">
+            <select onchange="window.guardarRazonAusenciaGlobal('${e.id}', this.value)" onclick="event.stopPropagation();" class="select-ausencia-modern" style="border:1px solid #cbd5e1; background:#ffffff; color:#475569; font-size:11px; padding:3px 6px;">
                 <option value="">+ Razón...</option>
                 <option value="Vacación">🏖️ Vacación</option>
                 <optgroup label="📋 Permiso Justificado">
@@ -3328,7 +3328,7 @@ function cargarAsistencia() {
     } else if (extrasVal === 'SI') {
       extrasBadge = '<span class="rep-badge-pill rep-badge-ex50" title="Horas Extras Autorizadas"><i class="fas fa-bolt" style="font-size:9.5px;"></i> AUTORIZADO</span>';
     } else {
-      extrasBadge = '<span class="rep-badge-pill" style="color:#94a3b8; background:#f8fafc; border:1px solid #e2e8f0; font-weight:600;">NO</span>';
+      extrasBadge = '<span class="rep-badge-pill" style="color:#5b6b82; background:#f8fafc; border:1px solid #e2e8f0; font-weight:600;">NO</span>';
     }
 
     // Hacer modo y extras editables para Admin y Sup Admin
@@ -3377,11 +3377,11 @@ function cargarAsistencia() {
       nombre: `Visitante/Extra (${extra.invitado || extra.nombre || extra.observaciones || 'Sin detalle'})`,
       area: extra.area || 'Visita/Extra',
       foto_url: '',
-      _eH: `<span class="rep-badge-pill" style="background:#f1f5f9; color:#64748b; border:1px solid #e2e8f0; font-size:10.5px;"><i class="fas fa-clock" style="font-size:9px;"></i> ${extra.hora || '--:--'}</span>`,
+      _eH: `<span class="rep-badge-pill" style="background:#f1f5f9; color:#64748b; border:1px solid #e2e8f0; font-size:11px;"><i class="fas fa-clock" style="font-size:9px;"></i> ${extra.hora || '--:--'}</span>`,
       _sH: `<span class="rep-asis-empty">—</span>`,
       _modo: `<span class="rep-asis-empty">N/A</span>`,
       _extras: `<span class="rep-asis-empty">N/A</span>`,
-      _est: `<span class="rep-badge-pill" style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; font-size:10.5px;"><i class="fas fa-id-badge"></i> Invitado</span>`,
+      _est: `<span class="rep-badge-pill" style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; font-size:11px;"><i class="fas fa-id-badge"></i> Invitado</span>`,
       _ausencia: `<span class="rep-asis-empty">—</span>`,
       _toggle: `<span class="rep-badge-pill" style="background:#eff6ff; color:#1e40af; border:1px solid #bfdbfe; font-size:11px; font-weight:700;"><i class="fas fa-utensils" style="margin-right:4px;"></i> +${extra.cantidad || 1} Extra(s)</span>`,
       _entradaHoy: false,
@@ -3528,16 +3528,16 @@ function filtrarAsistenciaTabla() {
         const cantReg = listAct.length;
         const targetF = cantReg > 0 ? listAct[0].fecha : '';
         const badgeReg = cantReg > 0
-          ? `<button type="button" onclick="event.stopPropagation(); window.irADetalleFecha('${e.id}', '${targetF}')" title="${cantReg} fecha(s) por regularizar en período actual. Clic para ir directamente al registro del ${targetF}" style="background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; border-radius:5px; padding:1.5px 6px; font-size:9.5px; font-weight:800; margin-left:6px; display:inline-flex; align-items:center; gap:3px; cursor:pointer;"><i class="fas fa-calendar-times" style="font-size:9px;"></i> ${cantReg} pend.</button>`
+          ? `<button type="button" onclick="event.stopPropagation(); window.irADetalleFecha('${e.id}', '${targetF}')" title="${cantReg} fecha(s) por regularizar en período actual. Clic para ir directamente al registro del ${targetF}" style="background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; border-radius:5px; padding:1.5px 6px; font-size:11px; font-weight:800; margin-left:6px; display:inline-flex; align-items:center; gap:3px; cursor:pointer;"><i class="fas fa-calendar-times" style="font-size:9px;"></i> ${cantReg} pend.</button>`
           : '';
-        return `<td><div class="employee-cell">${photoCell(e)}<div><strong style="color:#0f172a; font-size:12.5px;">${escapeHtml(e.nombre)}</strong>${badgeReg}${e.id && !e.isVisitante ? `<div style="font-size:10px; color:#64748b; font-weight:600; margin-top:1px;"><i class="fas fa-id-badge" style="font-size:9.5px; color:#6366f1;"></i> ID: ${escapeHtml(e.id)}</div>` : ''}</div></div></td>`;
+        return `<td><div class="employee-cell">${photoCell(e)}<div><strong style="color:#0f172a; font-size:12.5px;">${escapeHtml(e.nombre)}</strong>${badgeReg}${e.id && !e.isVisitante ? `<div style="font-size:11px; color:#64748b; font-weight:600; margin-top:1px;"><i class="fas fa-id-badge" style="font-size:9.5px; color:#6366f1;"></i> ID: ${escapeHtml(e.id)}</div>` : ''}</div></div></td>`;
       },
       footer: `<td><strong style="color:#38bdf8; font-size:12px; display:inline-flex; align-items:center; gap:5px;"><i class="fas fa-users" style="color:#38bdf8;"></i> TOTALES (${totalVisible})</strong></td>`
     },
     'Área': {
       header: `<th style="background:#f8fafc; color:#475569; border-bottom:2px solid #64748b;"><i class="fas fa-building" style="color:#64748b; margin-right:5px;"></i> Área</th>`,
       body: e => `<td><span class="rep-asis-chip"><i class="fas fa-briefcase" style="font-size:9px; color:#94a3b8;"></i> ${escapeHtml(e.area || '—')}</span></td>`,
-      footer: `<td style="color:#94a3b8;">—</td>`
+      footer: `<td style="color:#5b6b82;">—</td>`
     },
     'Regularización': {
       header: `<th style="background:#fff7ed; color:#c2410c; border-bottom:2px solid #ea580c;"><i class="fas fa-calendar-times" style="color:#ea580c; margin-right:5px;"></i> Fechas por Regularizar</th>`,
@@ -3552,13 +3552,13 @@ function filtrarAsistenciaTabla() {
                   title="Clic para ir directamente a la fecha ${f.fecha} (${f.motivo}) en el período actual">
             <i class="fas fa-calendar-day" style="color: #ea580c; font-size: 9.5px;"></i>
             <span>${f.label}</span>
-            <span style="background: #ffedd5; color: #c2410c; padding: 1px 4px; border-radius: 3px; font-size: 9px; font-weight: 700;">${f.motivo}</span>
+            <span style="background: #ffedd5; color: #c2410c; padding: 1px 4px; border-radius: 3px; font-size: 11px; font-weight: 700;">${f.motivo}</span>
           </button>
         `).join(' ');
         const mas = list.length > 3 
           ? `<button type="button" onclick="event.stopPropagation(); window.irADetalleFecha('${e.id}', '${list[3].fecha}')" class="btn-chip-regularizar-tabla" style="background:#fff7ed; color:#ea580c;" title="Ver ${list.length - 3} fechas más">+${list.length - 3} más</button>` 
           : '';
-        return `<td><div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;"><button type="button" onclick="event.stopPropagation(); window.irADetalleFecha('${e.id}', '${list[0].fecha}')" class="pill warn" style="background:#ffedd5; color:#c2410c; font-weight:800; font-size:10px; border:1px solid #fed7aa; cursor:pointer;" title="Clic para ir a la primera fecha pendiente (${list[0].fecha})"><i class="fas fa-calendar-times"></i> ${list.length}</button> ${chips} ${mas}</div></td>`;
+        return `<td><div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;"><button type="button" onclick="event.stopPropagation(); window.irADetalleFecha('${e.id}', '${list[0].fecha}')" class="pill warn" style="background:#ffedd5; color:#c2410c; font-weight:800; font-size:11px; border:1px solid #fed7aa; cursor:pointer;" title="Clic para ir a la primera fecha pendiente (${list[0].fecha})"><i class="fas fa-calendar-times"></i> ${list.length}</button> ${chips} ${mas}</div></td>`;
       },
       footer: `<td><span class="rep-badge-pill" style="background:#334155; color:#fdba74; border:1px solid #475569;"><i class="fas fa-calendar-times" style="font-size:9px;"></i> ${data.filter(e => {
         const pAct = (typeof periodos !== 'undefined' && Array.isArray(periodos) && periodos[0]) ? periodos[0] : null;
@@ -3588,12 +3588,12 @@ function filtrarAsistenciaTabla() {
     'Estado': {
       header: `<th style="background:#f0fdf4; color:#15803d; border-bottom:2px solid #15803d; text-align:center;"><i class="fas fa-shield-alt" style="color:#15803d; margin-right:5px;"></i> Estado</th>`,
       body: e => `<td style="text-align:center;">${e._est}</td>`,
-      footer: `<td style="text-align:center; color:#94a3b8;">—</td>`
+      footer: `<td style="text-align:center; color:#5b6b82;">—</td>`
     },
     'Razón Ausencia': {
       header: `<th style="background:#faf5ff; color:#7c3aed; border-bottom:2px solid #7c3aed; text-align:center;"><i class="fas fa-file-signature" style="color:#7c3aed; margin-right:5px;"></i> Razón Ausencia</th>`,
       body: e => `<td style="text-align:center;">${e._ausencia}</td>`,
-      footer: `<td style="text-align:center; color:#94a3b8;">—</td>`
+      footer: `<td style="text-align:center; color:#5b6b82;">—</td>`
     },
     'Almuerzo': {
       header: `<th style="background:#f0f9ff; color:#0284c7; border-bottom:2px solid #0284c7; text-align:center;"><i class="fas fa-utensils" style="color:#0284c7; margin-right:5px;"></i> Almuerzo</th>`,
@@ -4940,17 +4940,17 @@ function filtrarTablaReportes() {
           } else if (col.id === 'entradasAuto') {
             contenido = (valor > 0)
               ? `<span class="rep-badge-pill" style="background:#fffbeb; color:#d97706; border:1px solid #fde68a; font-weight:700;"><i class="fas fa-robot" style="font-size:8.5px;"></i> ${valor}</span>`
-              : `<span style="color:#94a3b8; font-family:'Fira Code',monospace; font-size:11px;">0</span>`;
+              : `<span style="color:#5b6b82; font-family:'Fira Code',monospace; font-size:11px;">0</span>`;
           } else if (col.id === 'salidas') {
             contenido = `<span class="rep-badge-pill" style="background:#f0f9ff; color:#0284c7; border:1px solid #bae6fd; font-weight:700;"><i class="fas fa-sign-out-alt" style="font-size:8.5px;"></i> ${valor}</span>`;
           } else if (col.id === 'salidasAuto') {
             contenido = (valor > 0)
               ? `<span class="rep-badge-pill" style="background:#faf5ff; color:#7c3aed; border:1px solid #ddd6fe; font-weight:700;"><i class="fas fa-magic" style="font-size:8.5px;"></i> ${valor}</span>`
-              : `<span style="color:#94a3b8; font-family:'Fira Code',monospace; font-size:11px;">0</span>`;
+              : `<span style="color:#5b6b82; font-family:'Fira Code',monospace; font-size:11px;">0</span>`;
           } else if (col.id === 'diasCampo') {
             contenido = (valor > 0)
               ? `<span class="rep-badge-pill" style="background:#ecfeff; color:#0891b2; border:1px solid #a5f3fc; font-weight:700;"><i class="fas fa-hard-hat" style="font-size:8.5px;"></i> ${valor}</span>`
-              : `<span style="color:#94a3b8; font-family:'Fira Code',monospace; font-size:11px;">0</span>`;
+              : `<span style="color:#5b6b82; font-family:'Fira Code',monospace; font-size:11px;">0</span>`;
           } else if (col.id === 'faltas') {
             contenido = (valor > 0)
               ? `<span class="rep-badge-pill rep-badge-falta-alert"><i class="fas fa-times-circle" style="font-size:8.5px;"></i> ${valor}</span>`
@@ -4958,15 +4958,15 @@ function filtrarTablaReportes() {
           } else if (col.id === 'diasVacaciones') {
             contenido = (valor > 0)
               ? `<span class="rep-badge-pill" style="background:#ecfdf5; color:#059669; border:1px solid #a7f3d0; font-weight:700;"><i class="fas fa-umbrella-beach" style="font-size:8.5px;"></i> ${valor}</span>`
-              : `<span style="color:#94a3b8; font-family:'Fira Code',monospace; font-size:11px;">0</span>`;
+              : `<span style="color:#5b6b82; font-family:'Fira Code',monospace; font-size:11px;">0</span>`;
           } else if (col.id === 'diasJustificados') {
             contenido = (valor > 0)
               ? `<span class="rep-badge-pill" style="background:#f5f3ff; color:#7c3aed; border:1px solid #ddd6fe; font-weight:700;"><i class="fas fa-shield-alt" style="font-size:8.5px;"></i> ${valor}</span>`
-              : `<span style="color:#94a3b8; font-family:'Fira Code',monospace; font-size:11px;">0</span>`;
+              : `<span style="color:#5b6b82; font-family:'Fira Code',monospace; font-size:11px;">0</span>`;
           } else if (col.id === 'diasExtras') {
             contenido = (valor > 0)
               ? `<span class="rep-badge-pill" style="background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe; font-weight:700;"><i class="fas fa-calendar-plus" style="font-size:8.5px;"></i> ${valor}</span>`
-              : `<span style="color:#94a3b8; font-family:'Fira Code',monospace; font-size:11px;">0</span>`;
+              : `<span style="color:#5b6b82; font-family:'Fira Code',monospace; font-size:11px;">0</span>`;
           } else if (col.id === 'atrasos') {
             contenido = (valor > 0)
               ? `<span class="rep-badge-pill rep-badge-atraso-alert"><i class="fas fa-clock" style="font-size:8.5px;"></i> ${valor}</span>`
@@ -4974,7 +4974,7 @@ function filtrarTablaReportes() {
           } else if (col.id === 'minutosAtrasos') {
             contenido = (valor > 0)
               ? `<span class="rep-badge-pill rep-badge-atraso-alert">${minutosAHHMMSS(valor)}</span>`
-              : `<span style="font-family:'Fira Code',monospace; font-size:11px; color:#94a3b8;">00:00:00</span>`;
+              : `<span style="font-family:'Fira Code',monospace; font-size:11px; color:#5b6b82;">00:00:00</span>`;
           } else if (col.id === 'almPlanta' || col.id === 'almFuera') {
             contenido = `<span class="rep-badge-pill rep-badge-alm"><i class="fas fa-utensils" style="font-size:8.5px;"></i> ${valor}</span>`;
           } else if (col.id === 'puntualidad') {
@@ -4996,11 +4996,11 @@ function filtrarTablaReportes() {
           } else if (col.id === 'totalExtras50') {
             contenido = (valor > 0)
               ? `<span class="rep-badge-pill rep-badge-totextra">${minutosAHHMMSS(valor)}</span>`
-              : `<span style="color:#94a3b8; font-family:'Fira Code',monospace; font-size:11px;">00:00:00</span>`;
+              : `<span style="color:#5b6b82; font-family:'Fira Code',monospace; font-size:11px;">00:00:00</span>`;
           } else if (col.id === 'totalExtras100') {
             contenido = (valor > 0)
               ? `<span class="rep-badge-pill rep-badge-totextra" style="background:#ede9fe; color:#4338ca; border-color:#c7d2fe;">${minutosAHHMMSS(valor)}</span>`
-              : `<span style="color:#94a3b8; font-family:'Fira Code',monospace; font-size:11px;">00:00:00</span>`;
+              : `<span style="color:#5b6b82; font-family:'Fira Code',monospace; font-size:11px;">00:00:00</span>`;
           } else if (col.cat === 'campo') {
             contenido = (valor > 0)
               ? `<span class="rep-badge-pill rep-badge-campo">${minutosAHHMMSS(valor)}</span>`
@@ -5573,7 +5573,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
   const textoToleranciaDet = () => (typeof esEmpleadoPasante === 'function' && esEmpleadoPasante(e))
     ? 'Horario flexible'
     : window.ReglasJornada.textoTolerancia(refEntradaDe(e, getLocalHoyStr()), R_FIN);
-  const diasTrabHtml = () => `${dias} <span style="font-size:10px; color:#94a3b8; font-weight:500;">(${entT}e/${salT}s)</span>`;
+  const diasTrabHtml = () => `${dias} <span style="font-size:11px; color:#5b6b82; font-weight:500;">(${entT}e/${salT}s)</span>`;
   const chipPuntualHtml = () => tardT > 0
     ? `<span id="detChipPuntual" class="emp-chip chip-warning" title="${tardT} tardanzas"><i class="fas fa-clock"></i> ${tardT} tardanzas</span>`
     : `<span id="detChipPuntual" class="emp-chip chip-success" title="Sin atrasos"><i class="fas fa-check-circle"></i> Puntual</span>`;
@@ -5608,7 +5608,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
         <button type="button" onclick="window.enfocarFechaEnDetalle('${it.fecha}')" class="btn-chip-regularizar-detalle" style="background:#ffffff; border:none; color:#9a3412; padding:4px 8px; font-size:11px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px;" title="Clic para ir directamente al registro del ${it.fecha}${it.minutos ? ' (' + it.minutos + ' min)' : ''}">
           <i class="fas fa-calendar-day" style="color:#ea580c; font-size:10px;"></i>
           <span>${it.label}</span>
-          <span style="background:#ffedd5; color:#c2410c; padding:1px 5px; border-radius:4px; font-size:9.5px; font-weight:700; border:1px solid #fed7aa;">${it.motivo}</span>
+          <span style="background:#ffedd5; color:#c2410c; padding:1px 5px; border-radius:4px; font-size:11px; font-weight:700; border:1px solid #fed7aa;">${it.motivo}</span>
         </button>
         <button type="button" onclick="event.stopPropagation(); window.solicitarRegularizacionWhatsApp('${e.id}', '${it.fecha}', '${it.motivo}')" style="background:#f0fdf4; border:none; border-left:1px solid #fed7aa; color:#16a34a; padding:4px 7px; cursor:pointer; font-size:11px; display:inline-flex; align-items:center;" title="Solicitar justificativo al colaborador por WhatsApp">
           <i class="fab fa-whatsapp"></i>
@@ -5800,9 +5800,9 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
         const fP = f.split('-');
         const diaSem = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'][new Date(f + 'T12:00:00').getDay()];
         return `<tr id="fila-fecha-${f}" class="fila-verificando">
-        <td style="white-space:nowrap; font-weight:600; font-size:10.5px; padding:6px 8px;">${diaSem} ${fP[2]}/${fP[1]}</td>
-        <td colspan="9" style="font-size:10.5px; padding:6px 12px; color:#64748b; background:#f8fafc; border-left:3px solid #cbd5e1;">
-          <i class="fas fa-spinner fa-spin" style="font-size:10px;"></i> Verificando historial archivado… <span style="color:#94a3b8;">(sin marcaciones en la copia local)</span>
+        <td style="white-space:nowrap; font-weight:600; font-size:11px; padding:6px 8px;">${diaSem} ${fP[2]}/${fP[1]}</td>
+        <td colspan="9" style="font-size:11px; padding:6px 12px; color:#64748b; background:#f8fafc; border-left:3px solid #cbd5e1;">
+          <i class="fas fa-spinner fa-spin" style="font-size:10px;"></i> Verificando historial archivado… <span style="color:#5b6b82;">(sin marcaciones en la copia local)</span>
         </td>
       </tr>`;
       }
@@ -5905,7 +5905,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
       } else if (d.almuerzo === 'NO' || d.almuerzo === 'FUERA') {
         aBadge = '<span class="pill" style="background:#dbeafe; color:#1e40af;">🏠 No</span>';
       } else if (f > hoyStrLocal || !tieneAsistencia) {
-        aBadge = '<span style="color:#94a3b8;">—</span>';
+        aBadge = '<span style="color:#5b6b82;">—</span>';
       } else {
         aBadge = '<span class="pill dim">❓ —</span>';
       }
@@ -6012,7 +6012,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
       });
 
       // RAZÓN: Mostrar badge estilizado de razón o '—' si es marcación normal
-      let razonDisplayHtml = '<span style="color:#94a3b8; font-size:10px;">—</span>';
+      let razonDisplayHtml = '<span style="color:#5b6b82; font-size:11px;">—</span>';
       const razonTextoFinal = razonAusenciaVal || razonJustificadaVal;
       if (razonTextoFinal) {
         let rIco = '📌';
@@ -6030,27 +6030,27 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
         if (razonJustificadaVal && razonAusenciaVal && razonJustificadaVal !== razonAusenciaVal) {
           badgeLabel = `${razonAusenciaVal}: ${razonJustificadaVal}`;
         }
-        razonDisplayHtml = `<span class="pill" style="background:#f5f3ff; color:#6d28d9; font-size:10px; font-weight:700; border:1px solid #ddd6fe;" title="${escapeHtml(razonTextoFinal)}">${rIco} ${escapeHtml(badgeLabel)}</span>`;
+        razonDisplayHtml = `<span class="pill" style="background:#f5f3ff; color:#6d28d9; font-size:11px; font-weight:700; border:1px solid #ddd6fe;" title="${escapeHtml(razonTextoFinal)}">${rIco} ${escapeHtml(badgeLabel)}</span>`;
       }
 
       let rowStyle = "";
       let badgeDia = "";
       if (dayOfWeek === 0) {
         rowStyle = "background-color: rgba(239, 68, 68, 0.04);";
-        badgeDia = `<span class="pill danger" style="font-size: 9px; padding: 1px 6px; margin-top: 4px; display: inline-block; font-weight: 700;">DOMINGO</span>`;
+        badgeDia = `<span class="pill danger" style="font-size: 11px; padding: 1px 6px; margin-top: 4px; display: inline-block; font-weight: 700;">DOMINGO</span>`;
       } else if (dayOfWeek === 6) {
         rowStyle = "background-color: rgba(245, 158, 11, 0.04);";
-        badgeDia = `<span class="pill warn" style="font-size: 9px; padding: 1px 6px; margin-top: 4px; display: inline-block; font-weight: 700;">SÁBADO</span>`;
+        badgeDia = `<span class="pill warn" style="font-size: 11px; padding: 1px 6px; margin-top: 4px; display: inline-block; font-weight: 700;">SÁBADO</span>`;
       } else if (esFeriadoODomingo(f)) {
         rowStyle = "background-color: rgba(99, 102, 241, 0.04);";
-        badgeDia = `<span class="pill indigo" style="font-size: 9px; padding: 1px 6px; margin-top: 4px; display: inline-block; font-weight: 700;">FERIADO</span>`;
+        badgeDia = `<span class="pill indigo" style="font-size: 11px; padding: 1px 6px; margin-top: 4px; display: inline-block; font-weight: 700;">FERIADO</span>`;
       } else {
-        badgeDia = `<span class="pill ok" style="font-size: 9px; padding: 1px 6px; margin-top: 4px; display: inline-block; font-weight: 700;">LABORAL</span>`;
+        badgeDia = `<span class="pill ok" style="font-size: 11px; padding: 1px 6px; margin-top: 4px; display: inline-block; font-weight: 700;">LABORAL</span>`;
       }
 
       const targetEmpId = String(e.id || id || window.idDetalleActual || '').trim();
       const diaSemana = obtenerDiaSemanaStr(f);
-      let fechaFormateada = `<span style="font-size:9.5px;color:var(--g400);display:block;margin-bottom:2px;">${diaSemana}</span>
+      let fechaFormateada = `<span style="font-size:11px;color:var(--g400);display:block;margin-bottom:2px;">${diaSemana}</span>
         <button type="button" class="btn-fecha-gestionar" onclick="event.stopPropagation(); window.abrirModalGestionJornada('${targetEmpId}', '${f}')" style="background:#eef2ff; border:1.5px solid #c7d2fe; color:#4338ca; padding:3px 8px; border-radius:7px; font-weight:800; font-size:11.5px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; box-shadow:0 1px 2px rgba(67, 56, 202, 0.08); transition:all 0.15s ease;" title="Clic para gestionar jornada y permisos de esta fecha">
           <span>${f.slice(8, 10)}/${f.slice(5, 7)}</span>
           <i class="fas fa-edit" style="font-size:10px; color:#4f46e5;"></i>
@@ -6131,8 +6131,8 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
         : descansoAplicado === 45 ? 'Receso + almuerzo' : descansoAplicado === 15 ? 'Solo receso'
         : descansoAplicado === 30 ? 'Solo almuerzo' : 'Sin descanso';
       const colorDsc = ajusteDsc ? '#7c3aed' : (dscDia !== null && !esFestivo && descansoAplicado < 45) ? '#15803d' : '#475569';
-      const celdaDescansoHtml = minutosTrabajadosHoy <= 0 ? '<span style="color:#94a3b8;">—</span>'
-        : `<span style="font-weight:800; color:${colorDsc};">${descansoAplicado} min</span><div style="font-size:9.5px; color:#94a3b8; font-weight:600; margin-top:1px;">${motivoDsc}</div>`;
+      const celdaDescansoHtml = minutosTrabajadosHoy <= 0 ? '<span style="color:#5b6b82;">—</span>'
+        : `<span style="font-weight:800; color:${colorDsc};">${descansoAplicado} min</span><div style="font-size:11px; color:#5b6b82; font-weight:600; margin-top:1px;">${motivoDsc}</div>`;
       minsEmpresa = Math.max(0, minsEmpresa);
       minsCampo = Math.max(0, minsCampo);
 
@@ -6325,11 +6325,11 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
       // Columna MODO: mostrar exclusivamente "EMPRESA" o "CAMPO" (o MIXTO) tomado de la base
       let modalidadCell;
       if (modActual === 'CAMPO') {
-        modalidadCell = `<span class="pill" style="background:#eff6ff; color:#1d4ed8; font-weight:700; font-size:10px; border:1px solid #bfdbfe;">🏗️ CAMPO</span>`;
+        modalidadCell = `<span class="pill" style="background:#eff6ff; color:#1d4ed8; font-weight:700; font-size:11px; border:1px solid #bfdbfe;">🏗️ CAMPO</span>`;
       } else if (modActual === 'MIXTO') {
-        modalidadCell = `<span class="pill" style="background:#f5f3ff; color:#6d28d9; font-weight:700; font-size:10px; border:1px solid #ddd6fe;">🔀 MIXTO</span>`;
+        modalidadCell = `<span class="pill" style="background:#f5f3ff; color:#6d28d9; font-weight:700; font-size:11px; border:1px solid #ddd6fe;">🔀 MIXTO</span>`;
       } else {
-        modalidadCell = `<span class="pill" style="background:#f8fafc; color:#334155; font-weight:700; font-size:10px; border:1px solid #cbd5e1;">🏢 EMPRESA</span>`;
+        modalidadCell = `<span class="pill" style="background:#f8fafc; color:#334155; font-weight:700; font-size:11px; border:1px solid #cbd5e1;">🏢 EMPRESA</span>`;
       }
 
       const eRegPermiso = regsDia.find(r => r.tipo === 'ENTRADA') || regsDia[0];
@@ -6357,7 +6357,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
         badgePenalizacionHtml = (`<span class="badge-tiempo badge-falt" title="No registró su salida: ${penal} min de penalización sumados al tiempo por justificar (la bolsa de 4 h del período puede absorberlos)"><i class="fas fa-sign-out-alt" style="font-size:9px;"></i> Sin salida: −${penal}m</span>`);
       }
 
-      const badgesStr = badgesTiemposHtml.length > 0 ? badgesTiemposHtml.join(' ') : '<span style="color:#94a3b8; font-size:10px;">—</span>';
+      const badgesStr = badgesTiemposHtml.length > 0 ? badgesTiemposHtml.join(' ') : '<span style="color:#5b6b82; font-size:11px;">—</span>';
       const celdaGestionTiempos = `<div style="display:flex; align-items:center; justify-content:center; gap:5px; flex-wrap:wrap;">${badgesStr}</div>`;
 
       totTP += tiempoPersonal;
@@ -6422,18 +6422,18 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
         const descMostrar = 'Previo al inicio/registro de labores del colaborador';
 
         return `<tr id="fila-fecha-${f}" style="${rowStyle} cursor:pointer;" onclick="window.abrirModalGestionJornada('${targetEmpId}', '${f}')" title="Clic para gestionar este día">
-        <td style="white-space:nowrap; font-weight:600; font-size:10.5px; padding:6px 8px; cursor:pointer;" onclick="event.stopPropagation(); window.abrirModalGestionJornada('${targetEmpId}', '${f}')">${fechaFormateada}</td>
-        <td colspan="9" style="font-size:10.5px; padding:6px 12px; background:${cardBg}; border-left:3px solid ${cardBorder}; cursor:pointer;" onclick="window.abrirModalGestionJornada('${targetEmpId}', '${f}')">
+        <td style="white-space:nowrap; font-weight:600; font-size:11px; padding:6px 8px; cursor:pointer;" onclick="event.stopPropagation(); window.abrirModalGestionJornada('${targetEmpId}', '${f}')">${fechaFormateada}</td>
+        <td colspan="9" style="font-size:11px; padding:6px 12px; background:${cardBg}; border-left:3px solid ${cardBorder}; cursor:pointer;" onclick="window.abrirModalGestionJornada('${targetEmpId}', '${f}')">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
             <div style="display:flex; align-items:center; gap:8px;">
-              <span style="display:inline-flex; align-items:center; gap:5px; font-weight:800; color:${badgeColor}; background:${badgeBg}; padding:3px 8px; border-radius:6px; border:1px solid ${cardBorder}; font-size:10.5px;">
+              <span style="display:inline-flex; align-items:center; gap:5px; font-weight:800; color:${badgeColor}; background:${badgeBg}; padding:3px 8px; border-radius:6px; border:1px solid ${cardBorder}; font-size:11px;">
                 ${icon} ${razonMostrar.toUpperCase()}
               </span>
-              <span style="font-size:10.5px; color:#64748b; font-weight:600;">
+              <span style="font-size:11px; color:#64748b; font-weight:600;">
                 ${descMostrar}
               </span>
             </div>
-            <button type="button" onclick="event.stopPropagation(); window.abrirModalGestionJornada('${targetEmpId}', '${f}')" style="font-size:10.5px; color:#475569; font-weight:700; display:inline-flex; align-items:center; gap:4px; background:#ffffff; padding:3px 10px; border-radius:12px; border:1px solid #cbd5e1; cursor:pointer; box-shadow:0 1px 2px rgba(0,0,0,0.05);">
+            <button type="button" onclick="event.stopPropagation(); window.abrirModalGestionJornada('${targetEmpId}', '${f}')" style="font-size:11px; color:#475569; font-weight:700; display:inline-flex; align-items:center; gap:4px; background:#ffffff; padding:3px 10px; border-radius:12px; border:1px solid #cbd5e1; cursor:pointer; box-shadow:0 1px 2px rgba(0,0,0,0.05);">
               <i class="fas fa-info-circle"></i> Info
             </button>
           </div>
@@ -6507,24 +6507,24 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
         }
 
         return `<tr id="fila-fecha-${f}" style="${rowStyle} cursor:pointer;" onclick="window.abrirModalGestionJornada('${targetEmpId}', '${f}')" title="Clic para gestionar este día">
-        <td style="white-space:nowrap; font-weight:600; font-size:10.5px; padding:6px 8px; cursor:pointer;" onclick="event.stopPropagation(); window.abrirModalGestionJornada('${targetEmpId}', '${f}')">${fechaFormateada}</td>
-        <td colspan="6" style="font-size:10.5px; padding:6px 12px; background:${cardBg}; border-left:3px solid ${cardBorder}; cursor:pointer;" onclick="window.abrirModalGestionJornada('${targetEmpId}', '${f}')">
+        <td style="white-space:nowrap; font-weight:600; font-size:11px; padding:6px 8px; cursor:pointer;" onclick="event.stopPropagation(); window.abrirModalGestionJornada('${targetEmpId}', '${f}')">${fechaFormateada}</td>
+        <td colspan="6" style="font-size:11px; padding:6px 12px; background:${cardBg}; border-left:3px solid ${cardBorder}; cursor:pointer;" onclick="window.abrirModalGestionJornada('${targetEmpId}', '${f}')">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
             <div style="display:flex; align-items:center; gap:8px;">
-              <span style="display:inline-flex; align-items:center; gap:5px; font-weight:800; color:${badgeColor}; background:${badgeBg}; padding:3px 8px; border-radius:6px; border:1px solid ${cardBorder}; font-size:10.5px;">
+              <span style="display:inline-flex; align-items:center; gap:5px; font-weight:800; color:${badgeColor}; background:${badgeBg}; padding:3px 8px; border-radius:6px; border:1px solid ${cardBorder}; font-size:11px;">
                 ${icon} ${razonMostrar.toUpperCase()}
               </span>
-              <span style="font-size:10.5px; color:#64748b; font-weight:600;">
+              <span style="font-size:11px; color:#64748b; font-weight:600;">
                 ${escapeHtml(descMostrar)}${campoDia && descuentoDia + consumo4h > 0 ? ' · <span style="color:#92400e;"><i class="fas fa-hammer"></i> Permiso de campo aprobado, sin marcar</span>' : ''}
               </span>
             </div>
-            <button type="button" onclick="event.stopPropagation(); window.abrirModalGestionJornada('${targetEmpId}', '${f}')" style="font-size:10.5px; color:#4f46e5; font-weight:700; display:inline-flex; align-items:center; gap:4px; background:#ffffff; padding:3px 10px; border-radius:12px; border:1px solid #c7d2fe; cursor:pointer; box-shadow:0 1px 2px rgba(0,0,0,0.05);">
+            <button type="button" onclick="event.stopPropagation(); window.abrirModalGestionJornada('${targetEmpId}', '${f}')" style="font-size:11px; color:#4f46e5; font-weight:700; display:inline-flex; align-items:center; gap:4px; background:#ffffff; padding:3px 10px; border-radius:12px; border:1px solid #c7d2fe; cursor:pointer; box-shadow:0 1px 2px rgba(0,0,0,0.05);">
               <i class="fas fa-sliders-h"></i> Gestionar
             </button>
           </div>
         </td>
         <td style="text-align:center; font-size:11px; padding:6px 8px;">${celdaDescontarHtml(infoBeneficio, descuentoDiaVis, f === hoyStrLocal, vacDia)}</td>
-        <td colspan="2" style="text-align:center; color:#94a3b8;">—</td>
+        <td colspan="2" style="text-align:center; color:#5b6b82;">—</td>
       </tr>`;
       }
 
@@ -6566,7 +6566,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
       });
       const celdaNovedadesHtml = badgesNovedades.length > 0
         ? `<div style="display:flex; align-items:center; justify-content:center; gap:4px; flex-wrap:wrap;">${badgesNovedades.join(' ')}</div>`
-        : '<span style="color:#94a3b8; font-size:11px;">Normal</span>';
+        : '<span style="color:#5b6b82; font-size:11px;">Normal</span>';
 
       const totalH50Dia = h50 + hC50;
       const totalH100Dia = h100 + hC100;
@@ -6576,17 +6576,17 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
           <strong style="color:#1d4ed8; font-size:11.5px;">${minutosAHHMMSS(totalH50Dia)}</strong>
           ${extBadgeHtml}
         </div>
-      ` : (extrasPorConfirmar && !esFestivo ? extBadgeHtml : '<span style="color:#94a3b8;">—</span>');
+      ` : (extrasPorConfirmar && !esFestivo ? extBadgeHtml : '<span style="color:#5b6b82;">—</span>');
 
       const celdaH100Html = totalH100Dia > 0 ? `
         <div style="display:flex; flex-direction:column; align-items:center; gap:2px;">
           <strong style="color:#4338ca; font-size:11.5px;">${minutosAHHMMSS(totalH100Dia)}</strong>
           ${extBadgeHtml}
         </div>
-      ` : (extrasPorConfirmar && esFestivo ? extBadgeHtml : '<span style="color:#94a3b8;">—</span>');
+      ` : (extrasPorConfirmar && esFestivo ? extBadgeHtml : '<span style="color:#5b6b82;">—</span>');
 
       return `<tr id="fila-fecha-${f}" style="${rowStyle} cursor:pointer;" onclick="window.abrirModalGestionJornada('${targetEmpId}', '${f}')" title="Clic para gestionar jornada y permisos de esta fecha">
-      <td style="white-space:nowrap; font-weight:600; font-size:10.5px; padding:6px 8px; cursor:pointer;" onclick="event.stopPropagation(); window.abrirModalGestionJornada('${targetEmpId}', '${f}')">${fechaFormateada}</td>
+      <td style="white-space:nowrap; font-weight:600; font-size:11px; padding:6px 8px; cursor:pointer;" onclick="event.stopPropagation(); window.abrirModalGestionJornada('${targetEmpId}', '${f}')">${fechaFormateada}</td>
       <td class="hora-cell" style="font-size:11.5px; font-weight:600; padding:6px 8px; text-align:center;">${horaE}</td>
       <td style="font-size:11px; padding:6px 8px; text-align:center; line-height:1.2;" title="${esFestivo ? (f >= REGLAS_NOV_DESDE ? 'Sábado, domingo y feriado: 30 min siempre, almuerce o no' : 'Sábado, domingo y feriado: 30 min solo si almorzó en planta') : 'Receso 10:00–10:15 (15 min) y almuerzo 30 min desde las 12:30 descontados de las horas trabajadas'}">${celdaDescansoHtml}</td>
       <td class="hora-cell" style="font-size:11.5px; font-weight:600; padding:6px 8px; text-align:center;">
@@ -6595,7 +6595,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
       </td>
       <td style="text-align:center; color:${netWorked > 0 ? '#15803d' : '#94a3b8'}; font-weight:700; font-size:11.5px; padding:6px 8px;">${netWorked > 0 ? minutosAHHMMSS(netWorked) : '—'}</td>
       <td style="font-size:11px; padding:6px 8px; text-align:center;">${aBadge}</td>
-      <td style="text-align:center; font-size:10.5px; padding:6px 8px;">${celdaNovedadesHtml}</td>
+      <td style="text-align:center; font-size:11px; padding:6px 8px;">${celdaNovedadesHtml}</td>
       <td style="text-align:center; font-size:11px; padding:6px 8px;">
         ${celdaDescontarHtml(infoBeneficio, descuentoDiaVis, f === hoyStrLocal, vacDia)}
       </td>
@@ -6626,24 +6626,24 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
     const totAlmuerzos = calcularAlmuerzosPeriodo(e, R_INI, R_FIN);   // días con almuerzo en planta (Sí) y fuera (No)
     const tfootRow = `<tr style="background:var(--g50); border-top:2px solid var(--g300); font-weight:700; font-size:11px;">
         <td style="padding:6px 8px; font-weight:800; color:#1e293b;">TOTALES</td>
-        <td style="text-align:center; color:#94a3b8;">—</td>
+        <td style="text-align:center; color:#5b6b82;">—</td>
         <td style="text-align:center; color:#475569; font-weight:800; padding:6px 8px;" title="Total de receso y almuerzo descontado en el período">${mA(totDescanso)}</td>
-        <td style="text-align:center; color:#94a3b8;">—</td>
+        <td style="text-align:center; color:#5b6b82;">—</td>
         <td style="text-align:center; color:#15803d; font-weight:800; padding:6px 8px;">${mA(totHoras)}</td>
         <td style="text-align:center; padding:6px 8px;" title="Días que almorzó en planta (Sí) y fuera (No) en el período">
-          <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:5px; font-size:10.5px;">
+          <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:5px; font-size:11px;">
             <span style="background:#dcfce7; color:#166534; padding:2px 7px; border-radius:5px; border:1px solid #bbf7d0;">Sí: <strong>${totAlmuerzos.almPlanta}</strong></span>
             <span style="background:#f1f5f9; color:#475569; padding:2px 7px; border-radius:5px; border:1px solid #e2e8f0;">No: <strong>${totAlmuerzos.almFuera}</strong></span>
           </div>
         </td>
         <td style="text-align:center; padding:6px 8px;">
-          <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:5px; font-size:10px;">
+          <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:5px; font-size:11px;">
             ${totAtrasos > 0 ? `<span style="background:#fee2e2; color:#b91c1c; padding:2px 6px; border-radius:5px; border:1px solid #fca5a5;" title="Total Atrasos">Atrasos: <strong>${minutosAHHMMSS(totAtrasos)}</strong></span>` : ''}
             ${totTJustificado > 0 ? `<span style="background:#fef9c3; color:#854d0e; padding:2px 6px; border-radius:5px; border:1px solid #fde047;" title="Total Tiempo Justificado">TJ: <strong>${minutosAHHMMSS(totTJustificado)}</strong></span>` : ''}
             ${totTP > 0 ? `<span style="background:#e0e7ff; color:#3730a3; padding:2px 6px; border-radius:5px; border:1px solid #c7d2fe;" title="Total Tiempo Personal">TP: <strong>${minutosAHHMMSS(totTP)}</strong></span>` : ''}
             ${totTM > 0 ? `<span style="background:#ccfbf1; color:#0f766e; padding:2px 6px; border-radius:5px; border:1px solid #99f6e4;" title="Total Tiempo Médico">TM: <strong>${minutosAHHMMSS(totTM)}</strong></span>` : ''}
             ${'' /* El total por justificar no se repite: lo muestra la columna T. Descontar */}
-            ${(totAtrasos === 0 && totTJustificado === 0 && totTP === 0 && totTM === 0 && totTJ === 0) ? '<span style="color:#94a3b8;">Normal</span>' : ''}
+            ${(totAtrasos === 0 && totTJustificado === 0 && totTP === 0 && totTM === 0 && totTJ === 0) ? '<span style="color:#5b6b82;">Normal</span>' : ''}
           </div>
         </td>
         <td style="text-align:center; padding:6px 8px;">${celdaTotalDescuentoHtml}</td>
@@ -6846,7 +6846,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
             <span class="kpi-header-title">
               <i class="fas fa-calendar-check" style="color:#2563eb; font-size:12px;"></i> Asistencia
             </span>
-            <span class="emp-chip" style="background:#eff6ff; color:#1d4ed8; font-size:10px; padding:1px 6px;">Registro</span>
+            <span class="emp-chip" style="background:#eff6ff; color:#1d4ed8; font-size:11px; padding:1px 6px;">Registro</span>
           </div>
           <div class="kpi-card-stats-grid">
             <div class="kpi-stat-item">
@@ -6873,7 +6873,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
             <span class="kpi-header-title">
               <i class="fas fa-clock" style="color:#10b981; font-size:12px;"></i> Jornada y Tiempos
             </span>
-            <span class="emp-chip" style="background:#ecfdf5; color:#047857; font-size:10px; padding:1px 6px;">Laboral</span>
+            <span class="emp-chip" style="background:#ecfdf5; color:#047857; font-size:11px; padding:1px 6px;">Laboral</span>
           </div>
           <div class="kpi-card-stats-grid">
             <div class="kpi-stat-item">
@@ -7104,7 +7104,7 @@ window.abrirModalPermiso = function (empleadoId, fecha, ppActual, pmActual) {
                 style="width:100%;border:1px solid #d1d5db;border-radius:8px;padding:6px 10px;font-size:13px;box-sizing:border-box;">
             </div>
           </div>
-          <div style="font-size:10px;color:#94a3b8;margin-top:8px;">
+          <div style="font-size:11px;color:#5b6b82;margin-top:8px;">
             ⓘ Ej: 60 = 1 hora. Los minutos se suman a T.Personal / T.Médico y reducen el Tiempo por Justificar.
           </div>
           <div style="display:flex;gap:8px;margin-top:18px;justify-content:flex-end;">
@@ -7449,7 +7449,7 @@ window.editarCeldaTiempo = function (uid, empId, fecha, tipoInicial = 'justifica
                   <span id="previewTotalMins" style="font-size: 15px; font-weight: 700; color: ${conf.color};">0 min</span>
                 </div>
                 <div style="display: flex; justify-content: space-between; align-items: center;">
-                  <span style="font-size: 11px; color: #94a3b8;">Formato a registrar:</span>
+                  <span style="font-size: 11px; color: #5b6b82;">Formato a registrar:</span>
                   <span id="previewFormatted" style="font-size: 12px; font-weight: 600; color: #475569; font-family: monospace;">00:00:00</span>
                 </div>
               </div>
@@ -10251,9 +10251,9 @@ window.verBitacoraMarcaciones = async function (empId) {
   const dias = [...new Set([...filas.map(f => f.fecha), ...regs.map(r => normalizarFechaStr(r.fecha))])].filter(Boolean).sort().reverse();
   const hora = iso => iso ? new Date(iso).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
   const estadoHtml = f => {
-    if (!f.fin) return '<span style="color:#b45309; font-weight:800;">⏳ Sin resultado</span> <span style="color:#94a3b8;">(cerró la app o perdió señal antes de terminar)</span>';
+    if (!f.fin) return '<span style="color:#b45309; font-weight:800;">⏳ Sin resultado</span> <span style="color:#5b6b82;">(cerró la app o perdió señal antes de terminar)</span>';
     if (f.fin.fase === 'guardado') return `<span style="color:#15803d; font-weight:800;">✅ Guardado</span>${f.fin.registro ? ` · comprobante <code>${escapeHtml(window.FirebaseBackend.comprobanteMarcacion(f.fin.registro))}</code>` : ''}`;
-    if (f.fin.fase === 'sin_conexion') return '<span style="color:#b91c1c; font-weight:800;">📵 Sin conexión</span> <span style="color:#94a3b8;">(no se registró; se le indicó reintentar)</span>';
+    if (f.fin.fase === 'sin_conexion') return '<span style="color:#b91c1c; font-weight:800;">📵 Sin conexión</span> <span style="color:#5b6b82;">(no se registró; se le indicó reintentar)</span>';
     return `<span style="color:#b91c1c; font-weight:800;">❌ Error</span> <span style="color:#64748b;">${escapeHtml(f.fin.error || '')}</span>`;
   };
   const html = dias.map(d => {
@@ -10261,15 +10261,15 @@ window.verBitacoraMarcaciones = async function (empId) {
     const rs = regs.filter(r => normalizarFechaStr(r.fecha) === d);
     return `<div style="border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; margin-bottom:10px;">
       <div style="font-weight:800; margin-bottom:6px;">${typeof obtenerNombreDiaMapa === 'function' ? obtenerNombreDiaMapa(d) : ''} ${d.slice(8, 10)}/${d.slice(5, 7)}</div>
-      <div style="font-size:11.5px; color:#475569; margin-bottom:6px;"><strong>Marcaciones guardadas:</strong> ${rs.length ? rs.map(r => `${escapeHtml(r.tipo)} ${escapeHtml(String(r.hora || '').slice(0, 5))}${r.id && !String(r.id).startsWith('arch_') ? ` <code>${escapeHtml(window.FirebaseBackend.comprobanteMarcacion(r.id))}</code>` : ''}${String(r.dispositivo || '').startsWith('DEV_') ? '' : ` <span style="color:#94a3b8;">(${escapeHtml(r.dispositivo || 'manual')})</span>`}`).join(' · ') : '<span style="color:#b91c1c;">ninguna</span>'}</div>
+      <div style="font-size:11.5px; color:#475569; margin-bottom:6px;"><strong>Marcaciones guardadas:</strong> ${rs.length ? rs.map(r => `${escapeHtml(r.tipo)} ${escapeHtml(String(r.hora || '').slice(0, 5))}${r.id && !String(r.id).startsWith('arch_') ? ` <code>${escapeHtml(window.FirebaseBackend.comprobanteMarcacion(r.id))}</code>` : ''}${String(r.dispositivo || '').startsWith('DEV_') ? '' : ` <span style="color:#5b6b82;">(${escapeHtml(r.dispositivo || 'manual')})</span>`}`).join(' · ') : '<span style="color:#b91c1c;">ninguna</span>'}</div>
       ${fs.length ? fs.map(f => `<div style="display:flex; gap:8px; align-items:baseline; padding:3px 0; border-top:1px dashed #f1f5f9;">
           <span style="min-width:70px; color:#64748b; font-variant-numeric:tabular-nums;">${hora(f.ts)}</span>
           <span style="min-width:62px; font-weight:700;">${escapeHtml(f.tipo || '')}</span><span>${estadoHtml(f)}</span></div>`).join('')
-        : '<div style="color:#94a3b8;">Sin intentos desde la app este día.</div>'}
+        : '<div style="color:#5b6b82;">Sin intentos desde la app este día.</div>'}
     </div>`;
   }).join('');
   document.getElementById('bitacoraCuerpo').innerHTML = (html || '<div style="color:#64748b;">Sin intentos ni marcaciones en los últimos 15 días.</div>') +
-    '<div style="font-size:11px; color:#94a3b8; margin-top:6px;">La bitácora registra desde la versión de la app del 21/10/2026. Cada intento queda con la hora del teléfono y no se puede borrar desde la app.</div>';
+    '<div style="font-size:11px; color:#5b6b82; margin-top:6px;">La bitácora registra desde la versión de la app del 21/10/2026. Cada intento queda con la hora del teléfono y no se puede borrar desde la app.</div>';
 };
 
 // Aviso en Control Diario con las solicitudes de campo pendientes (solo supervisor admin), en tiempo real
@@ -10954,7 +10954,7 @@ window.poblarTablaRolesActuales = function () {
   if (cntEl) cntEl.textContent = conPrivilegios.length;
 
   if (!conPrivilegios.length) {
-    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:8px;">No hay usuarios con privilegios registrados.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#5b6b82; padding:8px;">No hay usuarios con privilegios registrados.</td></tr>';
     return;
   }
 
@@ -10973,13 +10973,13 @@ window.poblarTablaRolesActuales = function () {
 
     let accionesHtml = '';
     if (is1058) {
-      accionesHtml = '<span style="font-size:10px; color:#94a3b8; font-weight:600;">Permanente</span>';
+      accionesHtml = '<span style="font-size:11px; color:#5b6b82; font-weight:600;">Permanente</span>';
     } else {
       accionesHtml = `
             <div style="display:flex; gap:4px; justify-content:center;">
-              ${rol !== 'SUPERVISOR_ADMIN' ? `<button onclick="window.guardarAsignacionRol('${escapeHtml(id)}', 'SUPERVISOR ADMIN')" class="btn-delete-tiny" style="padding:2px 5px; font-size:9.5px; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; border-radius:4px; cursor:pointer;" title="Hacer Supervisor Admin">Hacer Sup. Admin</button>` : ''}
-              ${rol !== 'SUPERVISOR' ? `<button onclick="window.guardarAsignacionRol('${escapeHtml(id)}', 'SI')" class="btn-delete-tiny" style="padding:2px 5px; font-size:9.5px; background:#f0fdf4; color:#16a34a; border:1px solid #bbf7d0; border-radius:4px; cursor:pointer;" title="Cambiar a Supervisor Regular">Hacer Supervisor</button>` : ''}
-              <button onclick="window.guardarAsignacionRol('${escapeHtml(id)}', 'NO')" class="btn-delete-tiny" style="padding:2px 5px; font-size:9.5px; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; border-radius:4px; cursor:pointer;" title="Quitar todos los permisos">Quitar Rol</button>
+              ${rol !== 'SUPERVISOR_ADMIN' ? `<button onclick="window.guardarAsignacionRol('${escapeHtml(id)}', 'SUPERVISOR ADMIN')" class="btn-delete-tiny" style="padding:2px 5px; font-size:11px; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; border-radius:4px; cursor:pointer;" title="Hacer Supervisor Admin">Hacer Sup. Admin</button>` : ''}
+              ${rol !== 'SUPERVISOR' ? `<button onclick="window.guardarAsignacionRol('${escapeHtml(id)}', 'SI')" class="btn-delete-tiny" style="padding:2px 5px; font-size:11px; background:#f0fdf4; color:#16a34a; border:1px solid #bbf7d0; border-radius:4px; cursor:pointer;" title="Cambiar a Supervisor Regular">Hacer Supervisor</button>` : ''}
+              <button onclick="window.guardarAsignacionRol('${escapeHtml(id)}', 'NO')" class="btn-delete-tiny" style="padding:2px 5px; font-size:11px; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; border-radius:4px; cursor:pointer;" title="Quitar todos los permisos">Quitar Rol</button>
             </div>
           `;
     }
@@ -10988,7 +10988,7 @@ window.poblarTablaRolesActuales = function () {
           <tr style="border-bottom:1px solid #f1f5f9;">
             <td style="font-weight:700; color:#334155;">#${escapeHtml(id)}</td>
             <td style="font-weight:600; color:#1e293b;">${escapeHtml(emp.nombre || '-')}</td>
-            <td style="color:#64748b; font-size:10.5px;">${escapeHtml(emp.area || '-')}</td>
+            <td style="color:#64748b; font-size:11px;">${escapeHtml(emp.area || '-')}</td>
             <td>${badge}</td>
             <td style="text-align:center;">${accionesHtml}</td>
           </tr>
@@ -11631,13 +11631,13 @@ window.renderGestionEliminacionEmpleados = function () {
             <strong style="color:#1e293b;">${e.esInactivo ? '<span style="color:#e11d48; margin-right:4px;">⚠️</span>' : ''}${escapeHtml(e.nombre)}</strong>
           </div>
           <div style="display:flex; align-items:center; gap:6px;">
-            <span style="background:#f1f5f9; color:#64748b; padding:1px 6px; border-radius:4px; font-size:10px; font-weight:600;">ID: ${escapeHtml(e.id)}</span>
-            <span style="background:${e.esInactivo ? '#fee2e2' : '#e0f2fe'}; color:${e.esInactivo ? '#b91c1c' : '#0369a1'}; padding:1px 6px; border-radius:4px; font-size:10px; font-weight:600;">${escapeHtml(e.esInactivo ? 'Inactivo en Base' : (e.area || '—'))}</span>
+            <span style="background:#f1f5f9; color:#64748b; padding:1px 6px; border-radius:4px; font-size:11px; font-weight:600;">ID: ${escapeHtml(e.id)}</span>
+            <span style="background:${e.esInactivo ? '#fee2e2' : '#e0f2fe'}; color:${e.esInactivo ? '#b91c1c' : '#0369a1'}; padding:1px 6px; border-radius:4px; font-size:11px; font-weight:600;">${escapeHtml(e.esInactivo ? 'Inactivo en Base' : (e.area || '—'))}</span>
           </div>
         </label>
       `).join('');
 
-  listContainer.innerHTML = chkHtml || '<div style="padding:10px; font-size:11px; color:#94a3b8; text-align:center;">No hay colaboradores registrados</div>';
+  listContainer.innerHTML = chkHtml || '<div style="padding:10px; font-size:11px; color:#5b6b82; text-align:center;">No hay colaboradores registrados</div>';
   window.actualizarConteoEliminarSeleccionados();
 };
 
@@ -11903,7 +11903,7 @@ window.actualizarResumenDesvinculacion = function (empleadoId) {
   const id = String(empleadoId || '').trim();
   if (!id) {
     resumenBox.innerHTML = `
-          <div style="text-align:center; padding:15px; color:#94a3b8;">
+          <div style="text-align:center; padding:15px; color:#5b6b82;">
             <i class="fas fa-user" style="font-size:24px; margin-bottom:6px; display:block;"></i>
             Selecciona un colaborador para previsualizar sus datos.
           </div>
@@ -12259,8 +12259,8 @@ window.renderTablaHistorialDesvinculados = function (lista) {
   lista.forEach((item, idx) => {
     const esArchivado = item.origen === 'ARCHIVADO';
     const badgeOrigen = esArchivado
-      ? `<span style="background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;"><i class="fas fa-check-circle"></i> Archivado</span>`
-      : `<span style="background: #fff1f2; color: #e11d48; border: 1px solid #fecdd3; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;"><i class="fas fa-user-slash"></i> Inactivo en Base</span>`;
+      ? `<span style="background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;"><i class="fas fa-check-circle"></i> Archivado</span>`
+      : `<span style="background: #fff1f2; color: #e11d48; border: 1px solid #fecdd3; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;"><i class="fas fa-user-slash"></i> Inactivo en Base</span>`;
 
     const accionBtn = !esArchivado
       ? `<button type="button" onclick="window.seleccionarParaDesvincular('${item.id}')" style="background: #7c3aed; color: white; border: none; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 1px 3px rgba(124,58,237,0.2);" title="Cargar en formulario para respaldar en DESVINCULADOS"><i class="fas fa-archive"></i> Desvincular</button>`
@@ -12278,7 +12278,7 @@ window.renderTablaHistorialDesvinculados = function (lista) {
                 </div>
                 <div>
                   <div style="font-weight: 800; color: #1e293b; font-size: 12.5px; line-height: 1.2;">${escapeHtml(item.nombre || '—')}</div>
-                  <div style="font-size: 10.5px; color: #64748b; margin-top: 2px;">
+                  <div style="font-size: 11px; color: #64748b; margin-top: 2px;">
                     ID: <strong style="color:#475569;">${escapeHtml(item.id || '—')}</strong>${(item.cargo || item.area) ? ` &bull; <span>${escapeHtml(item.cargo || item.area)}</span>` : ''}
                   </div>
                 </div>
@@ -12292,7 +12292,7 @@ window.renderTablaHistorialDesvinculados = function (lista) {
               <span style="background: #ede9fe; color: #6d28d9; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;">
                 ${escapeHtml(item.motivo || 'Desvinculación laboral')}
               </span>
-              ${item.observaciones ? `<div style="font-size: 10.5px; color: #64748b; margin-top: 3px;" title="${escapeHtml(item.observaciones)}"><i class="fas fa-comment-dots"></i> ${escapeHtml(item.observaciones.length > 40 ? item.observaciones.slice(0, 40) + '...' : item.observaciones)}</div>` : ''}
+              ${item.observaciones ? `<div style="font-size: 11px; color: #64748b; margin-top: 3px;" title="${escapeHtml(item.observaciones)}"><i class="fas fa-comment-dots"></i> ${escapeHtml(item.observaciones.length > 40 ? item.observaciones.slice(0, 40) + '...' : item.observaciones)}</div>` : ''}
             </td>
             <td style="padding: 9px 10px; text-align: center;">
               <span style="background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;" title="${escapeHtml(item.detalleHojas || '')}">
@@ -12439,7 +12439,7 @@ window.exportarExcelDesvinculados = async function () {
     <body>
       <table>
         <tr><td colspan="12" class="title">TCONTROL S.A. - HISTORIAL DE PERSONAL DESVINCULADO E INACTIVOS</td></tr>
-        <tr><td colspan="12" style="font-size:10px; color:#64748b;">Generado: ${new Date().toLocaleString('es-EC')} | Registros: ${rows.length}</td></tr>
+        <tr><td colspan="12" style="font-size:11px; color:#64748b;">Generado: ${new Date().toLocaleString('es-EC')} | Registros: ${rows.length}</td></tr>
         <tr><td colspan="12"></td></tr>
         <thead>
           <tr>
@@ -12975,13 +12975,13 @@ window.renderFilasHistoricoBase = function (lista) {
 
     if (item.pct >= 95) {
       colorPct = '#15803d';
-      badgeEstado = `<span style="background: #dcfce7; color: #15803d; padding: 2px 6px; border-radius: 6px; font-weight: 800; font-size: 10px; border: 1px solid #bbf7d0; display: inline-flex; align-items: center; gap: 3px;"><i class="fas fa-check-circle"></i> 95%+</span>`;
+      badgeEstado = `<span style="background: #dcfce7; color: #15803d; padding: 2px 6px; border-radius: 6px; font-weight: 800; font-size: 11px; border: 1px solid #bbf7d0; display: inline-flex; align-items: center; gap: 3px;"><i class="fas fa-check-circle"></i> 95%+</span>`;
     } else if (item.pct >= 85) {
       colorPct = '#b45309';
-      badgeEstado = `<span style="background: #fef3c7; color: #b45309; padding: 2px 6px; border-radius: 6px; font-weight: 800; font-size: 10px; border: 1px solid #fde68a; display: inline-flex; align-items: center; gap: 3px;"><i class="fas fa-exclamation-circle"></i> 85%+</span>`;
+      badgeEstado = `<span style="background: #fef3c7; color: #b45309; padding: 2px 6px; border-radius: 6px; font-weight: 800; font-size: 11px; border: 1px solid #fde68a; display: inline-flex; align-items: center; gap: 3px;"><i class="fas fa-exclamation-circle"></i> 85%+</span>`;
     } else {
       colorPct = '#b91c1c';
-      badgeEstado = `<span style="background: #fee2e2; color: #b91c1c; padding: 2px 6px; border-radius: 6px; font-weight: 800; font-size: 10px; border: 1px solid #fca5a5; display: inline-flex; align-items: center; gap: 3px;"><i class="fas fa-times-circle"></i> &lt;85%</span>`;
+      badgeEstado = `<span style="background: #fee2e2; color: #b91c1c; padding: 2px 6px; border-radius: 6px; font-weight: 800; font-size: 11px; border: 1px solid #fca5a5; display: inline-flex; align-items: center; gap: 3px;"><i class="fas fa-times-circle"></i> &lt;85%</span>`;
     }
 
     const inicial = escapeHtml((item.nombre || '?').charAt(0));
@@ -13033,11 +13033,11 @@ window.renderFilasHistoricoBase = function (lista) {
                 </div>
                 <div style="min-width: 0; flex: 1;">
                   <strong style="color: #1e293b; font-size: 11.5px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${nombreEsc}">${nombreEsc}</strong>
-                  <div style="font-size: 10px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${cargoEsc}">${cargoEsc}</div>
+                  <div style="font-size: 11px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${cargoEsc}">${cargoEsc}</div>
                 </div>
               </div>
             </td>
-            <td style="padding: 6px 4px; text-align: center; font-size: 10.5px; color: #475569; font-weight: 600; white-space: nowrap;" title="Rango evaluado">${item.rangoTexto}</td>
+            <td style="padding: 6px 4px; text-align: center; font-size: 11px; color: #475569; font-weight: 600; white-space: nowrap;" title="Rango evaluado">${item.rangoTexto}</td>
             <td style="padding: 6px 4px; text-align: center; font-weight: 700; color: #1e293b; font-size: 11.5px;">${item.esperadas}</td>
             <td style="padding: 6px 4px; text-align: center; font-weight: 800; color: #2563eb; font-size: 11.5px;">${item.ordinarias}</td>
             <td style="padding: 6px 4px; text-align: center; font-weight: 700; color: #0284c7; font-size: 11.5px;">
@@ -13053,7 +13053,7 @@ window.renderFilasHistoricoBase = function (lista) {
             <td style="padding: 6px 4px; text-align: center;">
               <div style="display: flex; align-items: center; justify-content: center; gap: 4px;">
                 ${badgeEstado}
-                <button type="button" onclick="mostrarDetalle('${item.id}'); window.cerrarModalDesgloseHistoricoBase();" style="border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 5px; padding: 2px 6px; font-size: 10px; font-weight: 700; color: #334155; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; transition: all 0.15s ease;" onmouseover="this.style.background='#e2e8f0'" onmouseout="this.style.background='#f8fafc'" title="Ver expediente">
+                <button type="button" onclick="mostrarDetalle('${item.id}'); window.cerrarModalDesgloseHistoricoBase();" style="border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 5px; padding: 2px 6px; font-size: 11px; font-weight: 700; color: #334155; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; transition: all 0.15s ease;" onmouseover="this.style.background='#e2e8f0'" onmouseout="this.style.background='#f8fafc'" title="Ver expediente">
                   <i class="fas fa-eye" style="color: #2563eb; font-size: 10px;"></i>
                 </button>
               </div>

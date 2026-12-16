@@ -138,9 +138,9 @@
         <button type="button" data-sfb-omitir style="${obligatoria ? 'display:none; ' : ''}width:100%; margin-top:8px; padding:10px; border:0; background:transparent; color:#64748b; font-size:13px; cursor:pointer;">${obligatoria ? 'El servidor no responde: marcar de todos modos' : 'Ahora no'}</button>
         ${recuperable ? '<button type="button" data-sfb-recuperar style="width:100%; margin-top:8px; padding:11px; border:1.5px solid #2563eb; border-radius:10px; background:#eff6ff; color:#1d4ed8; font-size:14px; font-weight:700; cursor:pointer;">Olvidé mi contraseña</button>' : ''}
         ${obligatoria && !terminal ? '<button type="button" data-sfb-cancelar style="width:100%; margin-top:8px; padding:10px; border:1px solid #cbd5e1; border-radius:10px; background:#fff; color:#334155; font-size:13px; cursor:pointer;">Cancelar</button>' : ''}
-        ${terminal ? '<p style="margin:8px 0 0; font-size:11.5px; color:#94a3b8; text-align:center;">¿No la tienes? Pídela a tu supervisor.</p>'
+        ${terminal ? '<p style="margin:8px 0 0; font-size:11.5px; color:#5b6b82; text-align:center;">¿No la tienes? Pídela a tu supervisor.</p>'
           : obligatoria ? '<p style="margin:12px 0 0; padding:10px 12px; border-radius:10px; background:#fffbeb; border:1.5px solid #fcd34d; color:#92400e; font-size:12.5px; font-weight:700; line-height:1.4;"><i class="fas fa-user-shield"></i> ¿Problemas? Acércate donde el Guardia y registra tu asistencia en su terminal.</p>'
-            : recuperable ? '' : '<p style="margin:8px 0 0; font-size:11.5px; color:#94a3b8; text-align:center;">¿No la recuerdas? Cierra sesión y usa “¿Olvidaste tu contraseña?”.</p>'}
+            : recuperable ? '' : '<p style="margin:8px 0 0; font-size:11.5px; color:#5b6b82; text-align:center;">¿No la recuerdas? Cierra sesión y usa “¿Olvidaste tu contraseña?”.</p>'}
       </form>`;
     document.body.appendChild(fondo);
     const form = fondo.querySelector('form');
