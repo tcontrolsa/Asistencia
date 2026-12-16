@@ -173,6 +173,7 @@
           msg.textContent = (r.cancelado ? 'No se confirmó con la huella. ' : (r.error || 'No se pudo con la huella. ')) + ' Puedes escribir tu contraseña.';
         });
         form.insertBefore(bio, form.querySelector('label'));
+        if (window.Biometria.preparar) window.Biometria.preparar(id);
       });
     }
 

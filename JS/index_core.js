@@ -4222,7 +4222,10 @@ async function authPintarHuella() {
     btn.classList.add('hidden');
     const id = String(document.getElementById('loginEmployeeId')?.value || (_authEmpleado && _authEmpleado.id) || '').trim();
     try {
-        if (id && window.Biometria && window.Biometria.tieneLocal(id) && await window.Biometria.disponible()) btn.classList.remove('hidden');
+        if (id && window.Biometria && window.Biometria.tieneLocal(id) && await window.Biometria.disponible()) {
+            btn.classList.remove('hidden');
+            if (window.Biometria.preparar) window.Biometria.preparar(id);
+        }
     } catch (e) { /* sin huella: queda la contraseña */ }
 }
 

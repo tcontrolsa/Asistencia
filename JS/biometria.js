@@ -121,11 +121,43 @@
     }
   }
 
+  // El desafío del servidor tarda unos 4 s. Se pide en cuanto aparece el botón, para que al tocarlo salga la huella de inmediato.
+  // El servidor lo acepta 180 s y una sola vez; aquí se usa como máximo a los 150 s.
+  const PREVIO_MS = 150000;
+  let previo = null;   // { id, en, promesa }
+  function preparar(id) {
+    id = String(id || '').trim();
+    if (!id || !tieneLocal(id)) return;
+    if (previo && previo.id === id && Date.now() - previo.en < PREVIO_MS) return;
+    previo = { id, en: Date.now(), promesa: Promise.resolve(post({ accion: 'bioLoginInicio', empleadoId: id })).catch(() => null) };
+  }
+  async function desafio(id) {
+    const p = previo && previo.id === id && Date.now() - previo.en < PREVIO_MS ? previo.promesa : null;
+    previo = null;   // un desafío sirve una sola vez
+    const ini = p ? await p : null;
+    return ini && ini.ok ? ini : post({ accion: 'bioLoginInicio', empleadoId: id });
+  }
+
+  // Aviso mientras el servidor comprueba la firma (son varios segundos): sin esto parece que no pasó nada
+  function avisar(texto) {
+    const d = document.createElement('div');
+    d.className = 'tc-aviso visible';
+    d.setAttribute('role', 'status');
+    d.style.zIndex = '2147483001';
+    d.innerHTML = '<span class="tc-giro"></span><span></span>';
+    d.lastChild.textContent = texto;
+    document.body.appendChild(d);
+    return () => d.remove();
+  }
+
   async function entrar(id, para) {
     id = String(id || '').trim();
     if (!id || !(await disponible())) return { ok: false, error: 'Este celular no admite biometría.' };
+    let quitarAviso = null;
     try {
-      const ini = await post({ accion: 'bioLoginInicio', empleadoId: id });
+      if (!(previo && previo.id === id)) quitarAviso = avisar('Preparando la huella…');
+      const ini = await desafio(id);
+      if (quitarAviso) { quitarAviso(); quitarAviso = null; }
       if (!ini || !ini.ok) return { ok: false, error: (ini && ini.error) || 'No disponible.' };
       let ids = ini.credenciales || [];
       let local = ''; try { local = localStorage.getItem(KEY(id)) || ''; } catch (e) { }
@@ -137,6 +169,7 @@
         }
       });
       const r = a.response;
+      quitarAviso = avisar('Huella recibida. Verificando tu acceso…');
       const fin = await post({
         accion: 'bioLoginFin', empleadoId: id, para: para || '', credentialId: b64u(a.rawId), clientDataJSON: b64u(r.clientDataJSON),
         authenticatorData: b64u(r.authenticatorData), signature: b64u(r.signature)
@@ -147,6 +180,7 @@
       if (para === 'evaluacion') return fin.token ? fin : { ok: false, error: 'No se pudo verificar.' };   // la sesión de seguridad es un extra
       return abierto ? { ok: true } : { ok: false, error: 'No se pudo abrir la sesión.' };
     } catch (e) { return { ok: false, error: mensajeDe(e), cancelado: e && e.name === 'NotAllowedError' }; }
+    finally { if (quitarAviso) quitarAviso(); setTimeout(() => preparar(id), 1500); }   // deja listo el siguiente intento
   }
 
   // Sin argumento quita la de la propia persona; con el ID de otra, solo lo permite el servidor a master y admin
@@ -233,6 +267,7 @@
         input._bioBtn = b;
       }
       b.hidden = false;
+      preparar(id);
     };
     poner();
     const campoId = (input.closest('form') || document).querySelector('input[name="id"]') || document.getElementById('spId');
@@ -249,5 +284,5 @@
     if (document.body) arrancar(); else document.addEventListener('DOMContentLoaded', arrancar);
   }
 
-  window.Biometria = { AVISO_VERSION, MARCA, tokenConHuella, soportado, disponible, tieneLocal, registrar, entrar, quitar, estado, pintarPerfil };
+  window.Biometria = { AVISO_VERSION, MARCA, tokenConHuella, soportado, disponible, tieneLocal, registrar, entrar, preparar, quitar, estado, pintarPerfil };
 })();
