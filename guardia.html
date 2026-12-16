@@ -24,7 +24,7 @@
     <!-- Seguridad etapa 1: con sesión guardada y sin sesión de Firebase, se pide la clave una vez -->
     <script>window.addEventListener('load', () => { if (window.SesionFirebase) { if (localStorage.getItem('GUARDIA_SESSION')) setTimeout(() => SesionFirebase.asegurar(null, { terminal: true }), 2500); else SesionFirebase.asegurarDesdeSesionGuardada('SUPERVISOR_SESSION'); } });</script>
     <script>window.USE_FIREBASE = true;</script>
-    <link rel="stylesheet" href="./CSS/visitas.css?v=20261216_c1">
+    <link rel="stylesheet" href="./CSS/visitas.css?v=20261216_c2">
     <link rel="stylesheet" href="./CSS/carga_global.css?v=20261215_c1">
     <script src="./JS/carga_global.js?v=20261202_c2"></script>
 </head>
@@ -90,7 +90,7 @@
                     <div class="gps-status" id="gpsStatus">Obteniendo GPS...</div>
                     <div class="gps-coord" id="gpsCoord">Esperando señal</div>
                 </div>
-                <i class="fas fa-sync-alt" onclick="refGPS()" style="color: var(--gray-500); cursor: pointer;"></i>
+                <i class="fas fa-sync-alt" onclick="refGPS()" role="button" aria-label="Actualizar ubicación" style="color: var(--gray-500); cursor: pointer; padding: 10px; margin: -10px;"></i>
             </div>
 
             <!-- Panel Registrar -->
@@ -98,7 +98,7 @@
                 <!-- Pantalla de Búsqueda -->
                 <div id="screenSearch">
                     <div class="card">
-                        <input type="text" id="iId" class="form-control input-id" placeholder="ID" inputmode="numeric" autocomplete="off" aria-describedby="ayudaId">
+                        <input type="text" id="iId" class="form-control input-id" aria-label="Número de ID" placeholder="ID" inputmode="numeric" autocomplete="off" aria-describedby="ayudaId">
                         <p class="ayuda-campo" id="ayudaId"><i class="fas fa-info-circle"></i> Escriba el número de empleado (el de su credencial) y presione Buscar o Enter. El sistema sabe si toca entrada o salida.</p>
                         <button class="btn-large btn-primary" onclick="buscar()" style="margin-top: 20px;">
                             <i class="fas fa-search"></i> Buscar

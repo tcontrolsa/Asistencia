@@ -1,4 +1,4 @@
-:root { --bg:#0f172a; --card:#1e293b; --linea:#334155; --txt:#e2e8f0; --sub:#94a3b8; --azul:#3b82f6; --ok:#22c55e; --mal:#ef4444; --aviso:#f59e0b; }
+:root { --bg:#0f172a; --card:#1e293b; --linea:#334155; --txt:#e2e8f0; --sub:#94a3b8; --azul:#2563eb; --ok:#22c55e; --mal:#ef4444; --aviso:#f59e0b; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--txt); font: 15px/1.45 Inter, system-ui, sans-serif; }
 #exApp { max-width: 980px; margin: 0 auto; padding: 16px 16px 60px; }
@@ -331,3 +331,4 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 @media (max-width: 700px) { .vista-toggle { display: none; } .tabla-lista th:nth-child(6), .tabla-lista td:nth-child(6), .tabla-lista th:nth-child(7), .tabla-lista td:nth-child(7) { display: none; } }
 .tabla-lista td.acc > * { display: inline-block; vertical-align: middle; } .tabla-lista td.acc details.menu { margin-left: 4px; }
 .plegar-todo .btn.chico { height: 40px; width: 40px; padding: 0; }
+@media (max-width: 600px) { input, select, textarea { font-size: 16px; } }

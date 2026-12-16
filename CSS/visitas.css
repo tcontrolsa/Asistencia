@@ -638,3 +638,6 @@ body.gv-modal-abierto { overflow: hidden; }
   .va-lista { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
   .va-lista > :not(.va-item) { grid-column: 1 / -1; }
 }
+/* iPhone acerca la pantalla al tocar un campo de menos de 16 px; enlaces y ayuda con área de toque mayor */
+@media (max-width: 600px) { .vs-campo input, .vs-campo textarea, .vs-campo select, .vs-input { font-size: 16px; } }
+.vs-ayuda-btn { min-width: 40px; min-height: 36px; }

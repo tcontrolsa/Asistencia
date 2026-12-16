@@ -2,7 +2,7 @@
 .ct-root { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; color: #0f172a; text-align: left; }
 .ct-root.ct-panel { max-width: 860px; margin: 0; }
 .ct-root h3 { margin: 0; font-size: 20px; font-weight: 800; }
-.ct-root h3 i { color: #0d9488; margin-right: 6px; }
+.ct-root h3 i { color: #0f766e; margin-right: 6px; }
 .ct-root h4 { margin: 0 0 10px; font-size: 15px; font-weight: 800; }
 .ct-suave { color: #64748b; font-size: 13px; margin: 4px 0; line-height: 1.45; }
 .ct-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; box-shadow: 0 2px 8px rgba(15, 23, 42, .05); }
@@ -12,11 +12,11 @@
 .ct-btn { border: 1.5px solid #cbd5e1; background: #fff; color: #334155; border-radius: 10px; padding: 10px 14px; font-size: 13px; font-weight: 700; cursor: pointer; min-height: 40px; }
 .ct-btn:hover { background: #f1f5f9; }
 .ct-btn:disabled { opacity: .55; cursor: wait; }
-.ct-prim { background: #0d9488; border-color: #0d9488; color: #fff; width: 100%; }
+.ct-prim { background: #0f766e; border-color: #0f766e; color: #fff; width: 100%; }
 .ct-prim:hover { background: #0f766e; }
 .ct-peligro { color: #b91c1c; border-color: #fecaca; }
 .ct-chico { padding: 6px 10px; min-height: 34px; font-size: 12px; }
-.ct-btn.ct-sel { background: #0d9488; border-color: #0d9488; color: #fff; }
+.ct-btn.ct-sel { background: #0f766e; border-color: #0f766e; color: #fff; }
 .ct-icono { border: 0; background: transparent; color: #94a3b8; cursor: pointer; min-width: 36px; min-height: 36px; border-radius: 8px; }
 .ct-icono:hover { color: #b91c1c; background: #fef2f2; }
 .ct-root :focus-visible { outline: 3px solid #5eead4; outline-offset: 2px; }
@@ -35,8 +35,8 @@
 .ct-dia-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
 .ct-horas { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
 .ct-hora { border: 1.5px solid #99f6e4; background: #f0fdfa; color: #0f766e; border-radius: 10px; padding: 10px 0; font-size: 15px; font-weight: 800; cursor: pointer; }
-.ct-hora.ct-sel { background: #0d9488; border-color: #0d9488; color: #fff; }
-.ct-confirmar { border-color: #0d9488; }
+.ct-hora.ct-sel { background: #0f766e; border-color: #0f766e; color: #fff; }
+.ct-confirmar { border-color: #0f766e; }
 .ct-linea { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
 .ct-linea:last-child { border-bottom: 0; }
 .ct-chip { font-size: 11px; font-weight: 800; border-radius: 999px; padding: 3px 10px; white-space: nowrap; }

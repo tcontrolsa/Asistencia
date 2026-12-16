@@ -27,3 +27,5 @@ button, input { font: inherit; }
 .rg-pasos { margin: 0 0 18px; padding-left: 20px; font-size: 14px; line-height: 1.6; color: #334155; }
 .rg-pie { margin: 16px 0 0 !important; text-align: center; font-size: 13px !important; color: var(--r-suave) !important; }
 .rg-pie a { color: #1d4ed8; }
+/* enlace fácil de tocar */
+.rg-pie a { display: inline-block; padding: 8px 4px; }

@@ -1,7 +1,7 @@
 /* Portal de soporte (soporte.html · JS/soporte_portal.js) */
 :root {
-  --sp-fondo: #f1f5f9; --sp-panel: #ffffff; --sp-borde: #e2e8f0; --sp-texto: #0f172a; --sp-suave: #64748b; --sp-tenue: #94a3b8;
-  --sp-verde: #16a34a; --sp-verde-claro: #dcfce7; --sp-ambar: #d97706; --sp-ambar-claro: #fef3c7; --sp-rojo: #dc2626;
+  --sp-fondo: #f1f5f9; --sp-panel: #ffffff; --sp-borde: #e2e8f0; --sp-texto: #0f172a; --sp-suave: #64748b; --sp-tenue: #5b6b82;
+  --sp-verde: #15803d; --sp-verde-claro: #dcfce7; --sp-ambar: #d97706; --sp-ambar-claro: #fef3c7; --sp-rojo: #dc2626;
   --sp-azul: #2563eb; --sp-oscuro: #0f172a; --sp-chat: #efeae2; --sp-mio: #d9fdd3;
 }
 * { box-sizing: border-box; }
