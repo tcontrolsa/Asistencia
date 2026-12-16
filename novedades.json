@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "id": "2026-12-16-legibilidad",
+      "fecha": "2026-12-16",
+      "titulo": "Textos más fáciles de leer",
+      "texto": "Agrandamos las letras muy pequeñas y oscurecimos los textos grises claros. Nada cambia de lugar.",
+      "para": "todos",
+      "tarjeta": false
+    },
+    {
       "id": "2026-12-15-reabrir-vencidos",
       "fecha": "2026-12-15",
       "titulo": "Reabrir evaluaciones vencidas de una vez",

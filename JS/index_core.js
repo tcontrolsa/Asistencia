@@ -2637,7 +2637,7 @@ function comprobanteHoyHtml(tipo, reg) {
             if (c) codigo = c.codigo;
         } catch (e) { }
     }
-    return codigo ? `<div style="font-size: 10px; font-weight: 700; color: #64748b; margin-top: 2px; letter-spacing: .3px;" title="Comprobante de tu marcación"><i class="fas fa-receipt"></i> ${codigo}</div>` : '';
+    return codigo ? `<div style="font-size: 11px; font-weight: 700; color: #64748b; margin-top: 2px; letter-spacing: .3px;" title="Comprobante de tu marcación"><i class="fas fa-receipt"></i> ${codigo}</div>` : '';
 }
 
 function guardarComprobanteLocal(c) {
@@ -2689,7 +2689,7 @@ function mostrarFalloMarcacion(tipo, motivo, intento, opciones = {}) {
             <p style="margin: 0 0 8px;"><strong>Motivo:</strong> ${escapeHtml(motivo || 'No se pudo confirmar el guardado.')}</p>
             ${opciones.clave ? '<p style="margin: 0 0 8px;">Toca <strong>Reintentar</strong> y escríbela. Si no la recuerdas, puedes crear una nueva ahora mismo.</p>' : `<p style="margin: 0 0 8px;">Revisa tu conexión (datos móviles o Wi-Fi) y toca <strong>Reintentar</strong>. Solo cuenta como registrada cuando veas la confirmación con tu <strong>comprobante</strong>.</p>`}
             <p style="margin: 0; padding: 10px 12px; border-radius: 10px; background: #fffbeb; border: 1.5px solid #fcd34d; color: #92400e; font-weight: 700;"><i class="fas fa-user-shield"></i> ¿Sigue sin funcionar? Acércate donde el <strong>Guardia</strong> y registra tu asistencia en su terminal.</p>
-            <p style="margin: 10px 0 0; font-size: 11px; color: #94a3b8;">Este intento quedó anotado (${escapeHtml(intento || '')}).</p>
+            <p style="margin: 10px 0 0; font-size: 11px; color: #64748b;">Este intento quedó anotado (${escapeHtml(intento || '')}).</p>
             <button type="button" data-fm="reintentar" style="width: 100%; margin-top: 14px; padding: 13px; border-radius: 12px; border: none; background: #dc2626; color: #fff; font-weight: 800; font-size: 14px;"><i class="fas fa-rotate-right"></i> Reintentar</button>
             ${opciones.clave ? '<button type="button" data-fm="recuperar" style="width: 100%; margin-top: 8px; padding: 11px; border-radius: 12px; border: 1.5px solid #2563eb; background: #eff6ff; color: #1d4ed8; font-weight: 800; font-size: 13.5px;"><i class="fas fa-key"></i> Olvidé mi contraseña</button>' : ''}
             <button type="button" data-fm="cerrar" style="width: 100%; margin-top: 8px; padding: 11px; border-radius: 12px; border: 1.5px solid #cbd5e1; background: #fff; color: #334155; font-weight: 700;">Cerrar</button>
@@ -3471,7 +3471,7 @@ async function verificarEstadoCuentaEmpleado() {
                             <div>
                                 <h4 style="font-size:18px; font-weight:800; color:#0f172a; margin:0;">¡Hola, ${escapeHtml(primerNombre)}! 👋</h4>
                                 <div style="font-size:11.5px; font-weight:600; color:#64748b; margin-top:2px;">${escapeHtml(res.nombre)}</div>
-                                <span style="display:inline-block; font-size:10.5px; font-weight:700; background:${badgeBg}; color:${badgeColor}; padding:2px 10px; border-radius:12px; margin-top:4px;">
+                                <span style="display:inline-block; font-size:11px; font-weight:700; background:${badgeBg}; color:${badgeColor}; padding:2px 10px; border-radius:12px; margin-top:4px;">
                                     <i class="fas ${badgeIcon} me-1"></i>${badgeLabel}
                                 </span>
                             </div>
@@ -3489,7 +3489,7 @@ async function verificarEstadoCuentaEmpleado() {
                             </button>
                         </div>
 
-                        <div class="mt-2 pt-2 border-top" style="font-size:10.5px; color:#64748b;">
+                        <div class="mt-2 pt-2 border-top" style="font-size:11px; color:#64748b;">
                             <div style="font-weight:700; color:#b45309; margin-bottom:2px;"><i class="fas fa-shield-alt me-1"></i> Restricciones y Seguridad:</div>
                             <ul style="margin:0; padding-left:16px; line-height:1.4;">
                                 <li><strong>Dispositivo único:</strong> Al vincular este equipo, cualquier otro teléfono previo quedará desvinculado automáticamente.</li>
@@ -3514,7 +3514,7 @@ async function verificarEstadoCuentaEmpleado() {
                             <div>
                                 <h4 style="font-size:18px; font-weight:800; color:#0f172a; margin:0;">¡Hola, ${escapeHtml(primerNombre)}! 👋</h4>
                                 <div style="font-size:11.5px; font-weight:600; color:#64748b; margin-top:2px;">${escapeHtml(res.nombre)}</div>
-                                <span style="display:inline-block; font-size:10.5px; font-weight:700; background:${badgeBg}; color:${badgeColor}; padding:2px 10px; border-radius:12px; margin-top:4px;">
+                                <span style="display:inline-block; font-size:11px; font-weight:700; background:${badgeBg}; color:${badgeColor}; padding:2px 10px; border-radius:12px; margin-top:4px;">
                                     <i class="fas ${badgeIcon} me-1"></i>${badgeLabel}
                                 </span>
                             </div>
@@ -3523,7 +3523,7 @@ async function verificarEstadoCuentaEmpleado() {
                             </div>
                         </div>
 
-                        <div class="mt-2 pt-2 border-top" style="font-size:10.5px; color:#64748b;">
+                        <div class="mt-2 pt-2 border-top" style="font-size:11px; color:#64748b;">
                             <div style="font-weight:700; color:#0369a1; margin-bottom:2px;"><i class="fas fa-info-circle me-1"></i> Requisitos y Restricciones:</div>
                             <ul style="margin:0; padding-left:16px; line-height:1.4;">
                                 <li>Mínimo <strong>4 caracteres</strong> (letras o números fáciles de recordar).</li>
@@ -4864,7 +4864,7 @@ function renderHomePage() {
                         <div style="flex: 1;">
                             <h6 class="fw-bold mb-1" style="color: #991b1b; font-size: 14px; margin: 0 0 4px 0; font-family: inherit;">Falta Foto de Perfil</h6>
                             <p style="color: #7f1d1d; font-size: 11.5px; margin: 0 0 10px 0; line-height: 1.4; font-weight: 500;">Para validar tu identidad corporativa es obligatorio subir una foto de perfil clara.</p>
-                            <div style="font-size: 10.5px; color: #7f1d1d; background: rgba(239, 68, 68, 0.04); border-radius: 8px; padding: 8px 10px; border-left: 3px solid #ef4444; font-weight: 600; line-height: 1.4;">
+                            <div style="font-size: 11px; color: #7f1d1d; background: rgba(239, 68, 68, 0.04); border-radius: 8px; padding: 8px 10px; border-left: 3px solid #ef4444; font-weight: 600; line-height: 1.4;">
                                 💡 <strong>Cómo quitar este aviso:</strong> abre la pestaña <strong>Mi credencial</strong>, toca el botón de cámara azul <i class="fas fa-camera"></i> sobre tu foto y elige la imagen.
                             </div>
                         </div>
@@ -4882,12 +4882,12 @@ function renderHomePage() {
                             <!-- Tarjeta Unificada de Entrada y Salida Lado a Lado (1 sola fila) -->
                             <div class="status-card unified" style="width: 100%; display: flex; flex-direction: row !important; align-items: center; justify-content: space-around; padding: 12px 16px; border-radius: 14px;">
                                 <div class="unified-item" style="flex: 1; text-align: center;">
-                                    <div class="unified-label" style="font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase;">ENTRADA</div>
+                                    <div class="unified-label" style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">ENTRADA</div>
                                     <div class="unified-value ${tieneEntrada ? 'success' : 'pending'}" style="font-size: 17px; font-weight: 800; margin-top: 2px;">${horaEntradaMostrar}</div>${tieneEntrada ? comprobanteHoyHtml('ENTRADA', entradaHoyReg) : ''}
                                 </div>
                                 <div class="unified-divider" style="width: 1px; height: 32px; background: #e2e8f0; margin: 0 10px;"></div>
                                 <div class="unified-item" style="flex: 1; text-align: center;">
-                                    <div class="unified-label" style="font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase;">SALIDA</div>
+                                    <div class="unified-label" style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">SALIDA</div>
                                     <div class="unified-value ${tieneSalida ? 'success' : 'pending'}" style="font-size: 17px; font-weight: 800; margin-top: 2px;">${horaSalidaMostrar}</div>${tieneSalida ? comprobanteHoyHtml('SALIDA', salidaHoyReg) : ''}
                                 </div>
                             </div>
@@ -4901,7 +4901,7 @@ function renderHomePage() {
                             <span style="font-size: 11px; font-weight: 800; color: ${configEstado.color}; text-transform: uppercase; letter-spacing: 0.5px; display: inline-flex; align-items: center; gap: 5px;">
                                 <i class="fas fa-check-circle"></i> ESTADO DE HOY REPORTADO
                             </span>
-                            <span style="font-size: 10.5px; font-weight: 700; background: white; color: ${configEstado.color}; padding: 2px 8px; border-radius: 10px; border: 1px solid ${configEstado.border};">
+                            <span style="font-size: 11px; font-weight: 700; background: white; color: ${configEstado.color}; padding: 2px 8px; border-radius: 10px; border: 1px solid ${configEstado.border};">
                                 ${configEstado.badge}${esEstadoCampo ? '' : ' • Jornada Completa'}
                             </span>
                         </div>
@@ -5050,9 +5050,9 @@ function renderHomePage() {
                     </div>
                     <!-- Footer simplificado -->
                     <div class="credencial-footer-profesional" style="padding: 12px 15px; border-top: 1px solid #f1f5f9; background: #f8fafc; text-align: center;">
-                         <div style="width: 100%; color: #64748b; font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px;">TCONTROL S.A. © 2026</div>
+                         <div style="width: 100%; color: #64748b; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;">TCONTROL S.A. © 2026</div>
                          <div style="margin-top: 4px;">
-                             <a href="javascript:void(0)" onclick="window.abrirModalAvisoPrivacidad()" style="color: #0284c7; text-decoration: none; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 6px; background: #eff6ff; border: 1px solid #dbeafe;">
+                             <a href="javascript:void(0)" onclick="window.abrirModalAvisoPrivacidad()" style="color: #0284c7; text-decoration: none; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 6px; background: #eff6ff; border: 1px solid #dbeafe;">
                                  <i class="fas fa-shield-halved"></i> Aviso Legal y Protección de Datos (LOPDP)
                              </a>
                          </div>
@@ -5321,7 +5321,7 @@ function renderHistoryPage() {
         return `<button type="button" onclick="window.cambiarPeriodoResumen(${offset})" aria-pressed="${on}"
             style="flex: 1; border: none; border-radius: 10px; padding: 8px 6px; font-weight: 750; font-size: 12.5px; line-height: 1.25; cursor: pointer;
             background: ${on ? '#ffffff' : 'transparent'}; color: ${on ? '#1e293b' : '#64748b'}; box-shadow: ${on ? '0 1px 3px rgba(15,23,42,0.15)' : 'none'};">
-            ${titulo}<br><span style="font-weight: 600; font-size: 11px; color: #94a3b8;">${fechaPeriodo(p.inicio)} al ${fechaPeriodo(p.fin)}</span></button>`;
+            ${titulo}<br><span style="font-weight: 600; font-size: 11px; color: #64748b;">${fechaPeriodo(p.inicio)} al ${fechaPeriodo(p.fin)}</span></button>`;
     };
     const selectorPeriodoHTML = `<div role="group" aria-label="Período del resumen" style="display: flex; gap: 4px; padding: 4px; margin: 0 0 14px; background: #f1f5f9; border-radius: 12px;">
             ${botonPeriodo(0, 'Período actual')}${botonPeriodo(-1, 'Período anterior')}</div>`;
@@ -6754,7 +6754,7 @@ async function renderProfilePage() {
                 
                 <div class="text-center text-muted small py-4" style="font-size: 11px; font-weight: 500; opacity: 0.8; line-height: 1.5;">
                     <i class="fas fa-shield-halved text-primary"></i> CONTROL 2026 v2.0 • TCONTROL S.A.<br>
-                    <span style="font-size: 10px; color: #94a3b8;">Cumplimiento LOPDP Registro Oficial Sup. 459 (Ecuador)</span>
+                    <span style="font-size: 11px; color: #64748b;">Cumplimiento LOPDP Registro Oficial Sup. 459 (Ecuador)</span>
                 </div>
             </div>
             `;
@@ -7616,24 +7616,24 @@ function renderAlmuerzoPage() {
                                 <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;">
                                     <div style="flex: 1; min-width: 0;">
                                         <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 3px; flex-wrap: wrap;">
-                                            <span style="font-size: 10px; font-weight: 700; background: ${badgeBg}; color: ${badgeColor}; padding: 2px 7px; border-radius: 6px;">${badgeIcon} ${badgeLabel} (x${s.cantidad})</span>
-                                            <span style="font-size: 10px; font-weight: 700; background: ${esMismoDia ? '#e0f2fe' : '#fef3c7'}; color: ${esMismoDia ? '#0369a1' : '#b45309'}; padding: 2px 6px; border-radius: 6px;">
+                                            <span style="font-size: 11px; font-weight: 700; background: ${badgeBg}; color: ${badgeColor}; padding: 2px 7px; border-radius: 6px;">${badgeIcon} ${badgeLabel} (x${s.cantidad})</span>
+                                            <span style="font-size: 11px; font-weight: 700; background: ${esMismoDia ? '#e0f2fe' : '#fef3c7'}; color: ${esMismoDia ? '#0369a1' : '#b45309'}; padding: 2px 6px; border-radius: 6px;">
                                                 <i class="fas fa-calendar-day"></i> ${fechaBadge}
                                             </span>
-                                            <span style="font-size: 10px; color: #94a3b8;"><i class="fas fa-clock"></i> ${s.hora || ''}</span>
+                                            <span style="font-size: 11px; color: #64748b;"><i class="fas fa-clock"></i> ${s.hora || ''}</span>
                                         </div>
                                         <div style="font-size: 12px; font-weight: 600; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                                             ${s.invitado || 'Invitado'} ${s.empresa ? '· ' + s.empresa : ''}
                                         </div>
-                                        ${s.horaServicio ? `<div style="font-size: 10.5px; color: #64748b;">Hora req: <strong>${s.horaServicio}</strong></div>` : ''}
+                                        ${s.horaServicio ? `<div style="font-size: 11px; color: #64748b;">Hora req: <strong>${s.horaServicio}</strong></div>` : ''}
                                     </div>
                                     <div style="display: flex; align-items: center; gap: 6px;">
                                         ${isAlm && s.ticket ? `
-                                            <button onclick="window.verTicketAlmuerzo('${s.id}')" title="Ticket del invitado" style="border: none; background: #dbeafe; color: #1d4ed8; border-radius: 8px; height: 26px; padding: 0 8px; display: flex; align-items: center; gap: 4px; cursor: pointer; font-size: 10.5px; font-weight: 700;">
+                                            <button onclick="window.verTicketAlmuerzo('${s.id}')" title="Ticket del invitado" style="border: none; background: #dbeafe; color: #1d4ed8; border-radius: 8px; height: 26px; padding: 0 8px; display: flex; align-items: center; gap: 4px; cursor: pointer; font-size: 11px; font-weight: 700;">
                                                 <i class="fas fa-ticket-alt"></i> Ticket
                                             </button>
                                         ` : ''}
-                                        <span style="font-size: 9.5px; font-weight: 700; padding: 3px 8px; border-radius: 20px; background: ${s.estado === 'CONFIRMADO' ? '#dcfce7' : '#fef9c3'}; color: ${s.estado === 'CONFIRMADO' ? '#15803d' : '#854d0e'};">
+                                        <span style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 20px; background: ${s.estado === 'CONFIRMADO' ? '#dcfce7' : '#fef9c3'}; color: ${s.estado === 'CONFIRMADO' ? '#15803d' : '#854d0e'};">
                                             ${s.estado === 'CONFIRMADO' ? '✓ Confirmado' : '⏳ Solicitado'}
                                         </span>
                                         ${puedeCancelar ? `
@@ -7656,7 +7656,7 @@ function renderAlmuerzoPage() {
                     <h6 class="fw-bold mb-0" style="color: #0f172a; font-size: 13.5px; display: flex; align-items: center; gap: 7px;">
                         <span style="font-size: 16px;">🤝</span> Atención a Invitados y Visitas
                     </h6>
-                    <span style="font-size: 10px; color: #64748b; font-weight: 600; background: #f8fafc; border: 1px solid #e2e8f0; padding: 2px 8px; border-radius: 12px;">Catering</span>
+                    <span style="font-size: 11px; color: #64748b; font-weight: 600; background: #f8fafc; border: 1px solid #e2e8f0; padding: 2px 8px; border-radius: 12px;">Catering</span>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
@@ -7665,12 +7665,12 @@ function renderAlmuerzoPage() {
                         <div>
                             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px;">
                                 <span style="font-size: 22px;">🍱</span>
-                                <span style="font-size: 9px; font-weight: 750; padding: 2px 6px; border-radius: 6px; background: ${almuerzoExtraHoyAbierto ? '#dbeafe' : '#f1f5f9'}; color: ${almuerzoExtraHoyAbierto ? '#1e40af' : '#64748b'};">
+                                <span style="font-size: 11px; font-weight: 750; padding: 2px 6px; border-radius: 6px; background: ${almuerzoExtraHoyAbierto ? '#dbeafe' : '#f1f5f9'}; color: ${almuerzoExtraHoyAbierto ? '#1e40af' : '#64748b'};">
                                     ${almuerzoExtraHoyAbierto ? 'HOY HASTA ' + limExtra.texto : 'HOY CERRADO · ANTICIPADO'}
                                 </span>
                             </div>
                             <div style="font-weight: 700; font-size: 12.5px; color: #0f172a; line-height: 1.2; margin-bottom: 3px;">Almuerzo Extra</div>
-                            <p style="font-size: 10px; color: #64748b; margin: 0 0 8px 0; line-height: 1.3;">Para visitas o clientes en planta</p>
+                            <p style="font-size: 11px; color: #64748b; margin: 0 0 8px 0; line-height: 1.3;">Para visitas o clientes en planta</p>
                         </div>
                         <button class="btn btn-sm btn-primary" 
                             onclick="window.abrirModalSolicitudInvitado('ALMUERZO_EXTRA')" 
@@ -7685,12 +7685,12 @@ function renderAlmuerzoPage() {
                         <div>
                             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px;">
                                 <span style="font-size: 22px;">🥪</span>
-                                <span style="font-size: 9px; font-weight: 750; padding: 2px 6px; border-radius: 6px; background: ${refrigerioSanducheHoyAbierto ? '#ffedd5' : '#fef3c7'}; color: ${refrigerioSanducheHoyAbierto ? '#9a3412' : '#b45309'};">
+                                <span style="font-size: 11px; font-weight: 750; padding: 2px 6px; border-radius: 6px; background: ${refrigerioSanducheHoyAbierto ? '#ffedd5' : '#fef3c7'}; color: ${refrigerioSanducheHoyAbierto ? '#9a3412' : '#b45309'};">
                                     ${refrigerioSanducheHoyAbierto ? 'SÁNDUCHE HOY 08:40' : 'ANTICIPADO / GALLETAS'}
                                 </span>
                             </div>
                             <div style="font-weight: 700; font-size: 12.5px; color: #0f172a; line-height: 1.2; margin-bottom: 3px;">Refrigerios</div>
-                            <p style="font-size: 10px; color: #64748b; margin: 0 0 8px 0; line-height: 1.3;">
+                            <p style="font-size: 11px; color: #64748b; margin: 0 0 8px 0; line-height: 1.3;">
                                 ${refrigerioSanducheHoyAbierto ? 'Sánduches u otras opciones' : 'Anticipados o Break con Galletas'}
                             </p>
                         </div>
@@ -7744,21 +7744,21 @@ function renderAlmuerzoPage() {
                         <div style="display:flex; gap:10px; align-items:center;">
                             <span style="font-size:22px; width:28px; text-align:center;">🍜</span>
                             <div>
-                                <span style="font-size:9.5px; font-weight:700; color:#64748b; text-transform:uppercase; display:block; line-height:1;">Sopa</span>
+                                <span style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; display:block; line-height:1;">Sopa</span>
                                 <span style="font-size:13px; font-weight:600; color:#334155;">${hoyMenu.sopa || 'No planificado'}</span>
                             </div>
                         </div>
                         <div style="display:flex; gap:10px; align-items:center;">
                             <span style="font-size:22px; width:28px; text-align:center;">🥩</span>
                             <div>
-                                <span style="font-size:9.5px; font-weight:700; color:#64748b; text-transform:uppercase; display:block; line-height:1;">Plato Fuerte</span>
+                                <span style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; display:block; line-height:1;">Plato Fuerte</span>
                                 <span style="font-size:13px; font-weight:600; color:#334155;">${hoyMenu.plato || 'No planificado'}</span>
                             </div>
                         </div>
                         <div style="display:flex; gap:10px; align-items:center;">
                             <span style="font-size:22px; width:28px; text-align:center;">🥤</span>
                             <div>
-                                <span style="font-size:9.5px; font-weight:700; color:#64748b; text-transform:uppercase; display:block; line-height:1;">Bebida</span>
+                                <span style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; display:block; line-height:1;">Bebida</span>
                                 <span style="font-size:13px; font-weight:600; color:#334155;">${hoyMenu.jugo || 'No planificado'}</span>
                             </div>
                         </div>
@@ -7780,7 +7780,7 @@ function renderAlmuerzoPage() {
                                 <div style="padding: 8px 10px; border-radius: 10px; background: ${isToday ? '#f0f9ff' : '#f8fafc'}; border: 1px solid ${isToday ? '#bae6fd' : '#e2e8f0'};">
                                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
                                         <span style="font-size:12.5px; font-weight:700; color:${isToday ? '#0284c7' : '#334155'};">${name}</span>
-                                        ${isToday ? '<span style="font-size:9px; background:#0284c7; color:white; padding:1px 6px; border-radius:6px; font-weight:700;">HOY</span>' : ''}
+                                        ${isToday ? '<span style="font-size:11px; background:#0284c7; color:white; padding:1px 6px; border-radius:6px; font-weight:700;">HOY</span>' : ''}
                                     </div>
                                     <div style="font-size:11.5px; color:#64748b; display:flex; flex-direction:column; gap:2px; line-height:1.3; padding-left:2px;">
                                         <span>🥩 <strong>Plato:</strong> ${dMenu.plato || 'No planificado'}</span>
@@ -7869,7 +7869,7 @@ window.abrirModalSolicitudInvitado = function (tipo) {
                             <label style="font-size: 11.5px; font-weight: 700; color: #334155; margin: 0;">
                                 <i class="fas fa-calendar-alt text-primary"></i> Fecha del Servicio *
                             </label>
-                            <span id="badgeAvisoFecha" style="font-size: 10px; font-weight: 700;"></span>
+                            <span id="badgeAvisoFecha" style="font-size: 11px; font-weight: 700;"></span>
                         </div>
                         <input type="date" id="solFecha" min="${hoyStr}" value="${fechaInicial}" required 
                             class="form-control form-control-sm" style="font-size: 12.5px; border-radius: 8px; font-weight: 700;" 
@@ -7884,12 +7884,12 @@ window.abrirModalSolicitudInvitado = function (tipo) {
                                 <label id="labelSanduche" style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer; font-size: 12px; font-weight: 600;">
                                     <input type="radio" name="subtipoRefrigerio" id="radioSanduche" value="REFRIGERIO_SANDUCHE" checked>
                                     <span>🥪 Sánduche / Opción de cocina</span>
-                                    <span id="tagSanduche" style="margin-left: auto; font-size: 10px; color: #059669; font-weight: 700;">Disponible</span>
+                                    <span id="tagSanduche" style="margin-left: auto; font-size: 11px; color: #059669; font-weight: 700;">Disponible</span>
                                 </label>
                                 <label id="labelGalletas" style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer; font-size: 12px; font-weight: 600;">
                                     <input type="radio" name="subtipoRefrigerio" id="radioGalletas" value="REFRIGERIO_GALLETAS">
                                     <span>🍪 Break con Galletas TCONTROL</span>
-                                    <span style="margin-left: auto; font-size: 10px; color: #b45309; font-weight: 700;">Disponible</span>
+                                    <span style="margin-left: auto; font-size: 11px; color: #b45309; font-weight: 700;">Disponible</span>
                                 </label>
                             </div>
                         </div>
@@ -7909,7 +7909,7 @@ window.abrirModalSolicitudInvitado = function (tipo) {
                     ${!isAlm ? `
                         <label style="display: flex; gap: 8px; align-items: flex-start; font-size: 11.5px; color: #334155; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 8px 10px; cursor: pointer; margin: 0;">
                             <input type="checkbox" id="solIncluyeAnfitrion" checked onchange="window.actualizarTotalRefrigerio()" style="margin-top: 2px;">
-                            <span><strong>Incluirme (anfitrión)</strong><br><span style="color: #9a3412; font-size: 10.5px;">Los refrigerios son solo para el anfitrión y sus invitados, no para otros colaboradores.</span></span>
+                            <span><strong>Incluirme (anfitrión)</strong><br><span style="color: #9a3412; font-size: 11px;">Los refrigerios son solo para el anfitrión y sus invitados, no para otros colaboradores.</span></span>
                         </label>
                         <div id="solTotalRefrigerio" style="font-size: 11.5px; font-weight: 700; color: #9a3412; text-align: right; margin-top: -4px;"></div>
                     ` : ''}
@@ -7923,7 +7923,7 @@ window.abrirModalSolicitudInvitado = function (tipo) {
                         <div>
                             <label style="font-size: 11.5px; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;"><i class="fab fa-whatsapp" style="color: #16a34a;"></i> WhatsApp del invitado (opcional)</label>
                             <input type="tel" id="solTelInvitado" inputmode="tel" placeholder="09XXXXXXXX" class="form-control form-control-sm" style="font-size: 12.5px; border-radius: 8px;">
-                            <small style="font-size: 10.5px; color: #64748b; display: block; margin-top: 3px;">Le llega su <strong>ticket de almuerzo</strong>, válido solo ese día. Si no tiene, te llega a ti para que se lo compartas.</small>
+                            <small style="font-size: 11px; color: #64748b; display: block; margin-top: 3px;">Le llega su <strong>ticket de almuerzo</strong>, válido solo ese día. Si no tiene, te llega a ti para que se lo compartas.</small>
                         </div>
                     ` : ''}
 
@@ -7939,7 +7939,7 @@ window.abrirModalSolicitudInvitado = function (tipo) {
                         <textarea id="solObservaciones" rows="2" placeholder="Restricciones, ubicación en planta, etc." class="form-control form-control-sm" style="font-size: 12px; border-radius: 8px; resize: none;"></textarea>
                     </div>
 
-                    <div style="font-size: 10px; color: #64748b; background: #f8fafc; padding: 6px 8px; border-radius: 6px; border: 1px solid #e2e8f0; display: flex; align-items: center; gap: 5px;">
+                    <div style="font-size: 11px; color: #64748b; background: #f8fafc; padding: 6px 8px; border-radius: 6px; border: 1px solid #e2e8f0; display: flex; align-items: center; gap: 5px;">
                         <i class="fas fa-file-invoice text-primary"></i>
                         <span>La solicitud queda registrada a tu nombre.</span>
                     </div>
@@ -9273,7 +9273,7 @@ window.dibujarEmpleadosTaller = function (lista) {
                         <div class="taller-info">
                             <h4 style="margin: 0; font-size: 13.5px; font-weight: 600; color: #1e293b; display: flex; align-items: center; gap: 6px;">
                                 ${per.nombre} 
-                                ${isCampo ? '<span class="badge bg-primary" style="font-size: 9px; padding: 2px 6px; border-radius: 4px;">CAMPO</span>' : ''}
+                                ${isCampo ? '<span class="badge bg-primary" style="font-size: 11px; padding: 2px 6px; border-radius: 4px;">CAMPO</span>' : ''}
                             </h4>
                             <p style="margin: 2px 0 0 0; font-size: 11px; color: #64748b; font-weight: 500;">
                                 ID: ${per.id} • <span style="color: var(--primary); font-weight: 600;">${per.cargo || 'OPERARIO'}</span>

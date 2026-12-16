@@ -52,7 +52,7 @@
 
 /* Insignia del menú de la app */
 #navItemPermisos { position: relative; }
-.pm-nav-badge { position: absolute; top: 2px; right: 50%; transform: translateX(18px); background: #dc2626; color: #fff; border-radius: 999px; font-size: 10px; font-weight: 800; min-width: 16px; padding: 0 4px; line-height: 16px; text-align: center; }
+.pm-nav-badge { position: absolute; top: 2px; right: 50%; transform: translateX(18px); background: #dc2626; color: #fff; border-radius: 999px; font-size: 11px; font-weight: 800; min-width: 16px; padding: 0 4px; line-height: 16px; text-align: center; }
 .pm-nav-badge[hidden] { display: none; }
 
 /* Ventana */
@@ -170,7 +170,7 @@ a.pm-btn { text-decoration: none; }
 .pm-barra-ind { width: 180px; margin-top: 10px; }
 .pm-barra-ind > span { width: 40%; animation: pm-desliza 1.2s ease-in-out infinite; }
 @keyframes pm-desliza { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
-.pm-pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; color: #94a3b8; }
+.pm-pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; color: #64748b; }
 .pm-pasos i { width: 16px; text-align: center; font-size: 12px; }
 .pm-pasos .pm-paso-act { color: #1d4ed8; font-weight: 700; }
 .pm-pasos .pm-paso-ok { color: #16a34a; }
@@ -195,7 +195,7 @@ a.pm-btn { text-decoration: none; }
 .pm-doc-txt { display: grid; gap: 1px; min-width: 0; flex: 1; }
 .pm-doc-txt strong { font-size: 13px; }
 .pm-doc-txt small { font-size: 11.5px; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pm-doc-ver { color: #94a3b8; font-size: 13px; }
+.pm-doc-ver { color: #64748b; font-size: 13px; }
 .pm-docs { display: grid; gap: 6px; }
 
 /* Detalle de empleado: tareas por realizar de una persona */
@@ -209,7 +209,7 @@ a.pm-btn { text-decoration: none; }
 .pm-tarea-tthh .pm-tarea-ico { background: #dbeafe; color: #1d4ed8; } .pm-tarea-docs .pm-tarea-ico { background: #ede9fe; color: #6d28d9; } .pm-tarea-venc .pm-tarea-ico { background: #fee2e2; color: #b91c1c; }
 .pm-tarea-txt { flex: 1; min-width: 0; } .pm-tarea-txt strong { font-size: 13px; color: #0f172a; }
 .pm-tarea-txt > span:not(.pm-tarea-toca) { display: block; font-size: 12px; color: #64748b; margin-top: 1px; line-height: 1.4; }
-.pm-tarea-toca { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 10.5px; font-weight: 800; vertical-align: middle; }
+.pm-tarea-toca { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 800; vertical-align: middle; }
 .pm-tareas-ok { display: flex; align-items: center; gap: 10px; border-color: #bbf7d0; background: #f0fdf4; color: #166534; font-size: 13px; }
 .pm-tareas-ok i { font-size: 20px; } .pm-tareas-ok strong { display: block; }
 

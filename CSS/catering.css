@@ -111,8 +111,9 @@
         }
 
         .stat-btn.total .stat-number { color: #dc2626; }
-        .stat-btn.pending .stat-number { color: #eab308; }
-        .stat-btn.consumed .stat-number { color: #22c55e; }
+        .stat-btn.pending .stat-number { color: #a16207; }
+        .stat-btn.consumed .stat-number { color: #15803d; }
+        .stat-btn.active .stat-label { color: #475569; }
 
         .search-box {
             padding: 12px;
@@ -248,7 +249,7 @@
         .empty-state {
             text-align: center;
             padding: 50px 20px;
-            color: #94a3b8;
+            color: #64748b;
         }
 
         .empty-state i {
@@ -290,8 +291,8 @@
         }
 
         .last-update {
-            font-size: 10px;
-            color: #94a3b8;
+            font-size: 11px;
+            color: #64748b;
             text-align: center;
             padding: 8px;
             background: white;
