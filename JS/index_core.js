@@ -6720,6 +6720,7 @@ async function renderProfilePage() {
                             <span style="font-size: 11px; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;"><i class="fas fa-location-crosshairs me-1"></i> Mi ubicación:</span>
                             <span style="font-size: 11px; color: #334155; font-weight: 700;">${gpsActivo && posicion.lat ? `<i class="fas fa-circle text-success me-1" style="font-size: 8px;"></i> Activa` : '<span style="color:#ef4444;"><i class="fas fa-triangle-exclamation me-1"></i> No disponible</span>'}</span>
                         </div>
+                        ${arranquesHtml()}
                     </div>
                 </div>
                 
@@ -8831,6 +8832,30 @@ function mostrarEsqueletoArranque() {
     return true;
 }
 
+// Tiempos de arranque: solo duraciones y la hora, sin datos de la persona. Se guardan las 5 últimas aperturas en este teléfono
+// y se ven en Perfil → Dispositivo y ayuda, para saber qué parte tarda.
+const CLAVE_ARRANQUES = 'tc_arranques';
+function leerArranques() {
+    try { const l = JSON.parse(localStorage.getItem(CLAVE_ARRANQUES) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+}
+function guardarArranque(t) {
+    try { localStorage.setItem(CLAVE_ARRANQUES, JSON.stringify([t, ...leerArranques().filter(x => x.cuando !== t.cuando)].slice(0, 5))); } catch (e) { /* sin espacio: no pasa nada */ }
+}
+function cronometrarArranque(t, clave, promesa) {
+    const t0 = performance.now();
+    return promesa.finally(() => { t[clave] = Math.round(performance.now() - t0); guardarArranque(t); });
+}
+function arranquesHtml() {
+    const seg = ms => ms === undefined ? '—' : (ms / 1000).toFixed(1).replace('.', ',') + ' s';
+    const lista = leerArranques();
+    if (!lista.length) return '';
+    return `<div style="background: rgba(248,250,252,0.8); padding: 10px 14px; border-radius: 10px; border: 1px solid #f1f5f9;">
+        <span style="font-size: 11px; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;"><i class="fas fa-stopwatch me-1"></i> Tiempos al abrir la app</span>
+        ${lista.map(a => `<div style="font-size: 11.5px; color: #334155; margin-top: 6px;"><b>${new Date(a.cuando).toLocaleString('es-EC', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })} · Inicio en ${seg(a.inicio)}</b><br>
+        <span style="color:#64748b;">cargar la app ${seg(a.carga)} · ajustes ${seg(a.ajustes)} · tu estado ${seg(a.estado)} · contraseña ${seg(a.clave)}</span></div>`).join('')}
+    </div>`;
+}
+
 async function verificarEstadoInicial() {
     // El splash es una marca de ~1,5 s desde que abre la app; se quita antes si los datos ya llegaron (más abajo), y a los 2,8 s como tope
     // performance.now() cuenta desde que el teléfono empezó a abrir la página
@@ -8857,11 +8882,14 @@ async function verificarEstadoInicial() {
 
                 // ✨ PARALELO: config + estado + verificación de PIN activo al mismo tiempo.
                 // La verificación de contraseña ya no frena la pantalla: corre a la par y, si falla, cierra la sesión al llegar.
-                const pinP = jsonpRequest({ accion: 'verificarEmpleadoTienePin', empleadoId: data.empleadoId }).catch(() => null);
+                const tiempos = { cuando: Date.now(), carga: Math.round(performance.now()) };
+                const pinP = cronometrarArranque(tiempos, 'clave', jsonpRequest({ accion: 'verificarEmpleadoTienePin', empleadoId: data.empleadoId })).catch(() => null);
                 const [configRes, estadoRes] = await Promise.all([
-                    cargarConfiguracionesSistema().catch(() => null),
-                    obtenerEstado(data.empleadoId, null).catch(e => ({ error: e.message }))
+                    cronometrarArranque(tiempos, 'ajustes', cargarConfiguracionesSistema()).catch(() => null),
+                    cronometrarArranque(tiempos, 'estado', obtenerEstado(data.empleadoId, null)).catch(e => ({ error: e.message }))
                 ]);
+                // Inicio se dibuja justo después, en este mismo turno: el temporizador corre cuando ya está en pantalla
+                if (estadoRes && !estadoRes.error) setTimeout(() => { tiempos.inicio = Math.round(performance.now()); guardarArranque(tiempos); }, 0);
 
                 showLoading(false);
                 quitarSplashPronto();
