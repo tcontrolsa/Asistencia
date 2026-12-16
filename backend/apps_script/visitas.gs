@@ -205,12 +205,12 @@ function enviarWhatsAppImagenVisita_(numero, base64, caption) {
   var base = PropertiesService.getScriptProperties().getProperty('TUNEL_URL_WHATSAPP');
   if (!base) return { ok: false, error: 'Sin URL del túnel de WhatsApp' };
   try {
-    var ses = JSON.parse(UrlFetchApp.fetch(base + '/api/sessions', { muteHttpExceptions: true }).getContentText());
+    var ses = JSON.parse(fetchWa_(base + '/api/sessions', { muteHttpExceptions: true }).getContentText());
     var lista = Array.isArray(ses) ? ses : (ses.data || []);
     var sesion = lista.filter(function (s) { return ['ready', 'WORKING', 'RUNNING', 'PAIRED'].indexOf(s.status) !== -1; })[0] || lista[0];
     if (!sesion) return { ok: false, error: 'Sin sesión de WhatsApp activa' };
     var chatId = numero + '@c.us';
-    var chk = UrlFetchApp.fetch(base + '/api/sessions/' + sesion.id + '/contacts/check/' + numero, { muteHttpExceptions: true });
+    var chk = fetchWa_(base + '/api/sessions/' + sesion.id + '/contacts/check/' + numero, { muteHttpExceptions: true });
     if (chk.getResponseCode() === 200) {
       var c = JSON.parse(chk.getContentText()); c = c.data || c;
       if (c.exists === false) return { ok: false, error: 'El número no tiene WhatsApp' };
@@ -224,7 +224,7 @@ function enviarWhatsAppImagenVisita_(numero, base64, caption) {
     ];
     var errores = [];
     for (var i = 0; i < payloads.length; i++) {
-      var res = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify(payloads[i]) });
+      var res = fetchWa_(url, { method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify(payloads[i]) });
       var cod = res.getResponseCode();
       if (cod >= 200 && cod < 300) return { ok: true, imagen: true, forma: i + 1 };
       errores.push('forma ' + (i + 1) + ': ' + cod + ' ' + res.getContentText().slice(0, 100));

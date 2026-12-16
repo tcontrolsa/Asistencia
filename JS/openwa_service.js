@@ -195,6 +195,29 @@
         },
 
         // Helper para armar cabeceras con API Key si existe
+        // El puente de WhatsApp es público: cada petición lleva una firma que solo se entrega con sesión iniciada
+        async _firmaWa() {
+            const c = this._firmaCache;
+            if (c && c.vence * 1000 - Date.now() > 5 * 60000) return c.firma;
+            if (this._firmaFallo && Date.now() - this._firmaFallo < 60000) return '';
+            try {
+                const u = window.firebase && firebase.auth && firebase.auth().currentUser;
+                if (!u || !window.FirebaseBackend) return '';
+                const r = await window.FirebaseBackend._post({ accion: 'tokenWhatsapp', idToken: await u.getIdToken() });
+                if (r && r.ok && r.firma) { this._firmaCache = { firma: r.firma, vence: r.vence }; return r.firma; }
+            } catch (e) { console.warn('No se pudo obtener la firma de WhatsApp:', e.message || e); }
+            this._firmaFallo = Date.now();
+            return '';
+        },
+
+        async _fetchWa(url, opciones = {}) {
+            if (String(url).startsWith('https://')) {
+                const firma = await this._firmaWa();
+                if (firma) opciones = { ...opciones, headers: { ...(opciones.headers || {}), 'X-Tcontrol-Wa': firma } };
+            }
+            return fetch(url, opciones);
+        },
+
         _obtenerHeaders(customApiKey = null) {
             const headers = {
                 'Accept': 'application/json'
@@ -450,7 +473,7 @@
                         const ctrlMeta = new AbortController();
                         const tMeta = setTimeout(() => { try { ctrlMeta.abort(); } catch(e) {} }, 3000);
 
-                        const resMeta = await fetch(`${urlBase}/api/sessions`, {
+                        const resMeta = await window.OpenWAService._fetchWa(`${urlBase}/api/sessions`, {
                             headers: reqHeaders,
                             signal: ctrlMeta.signal
                         });
@@ -537,7 +560,7 @@
             // Consultar endpoint oficial /contacts/check/ de OpenWA
             if (cleanDigits && cleanDigits.length >= 9) {
                 try {
-                    const checkRes = await fetch(`${urlBase}/api/sessions/${sessId}/contacts/check/${cleanDigits}`, {
+                    const checkRes = await window.OpenWAService._fetchWa(`${urlBase}/api/sessions/${sessId}/contacts/check/${cleanDigits}`, {
                         headers: this._obtenerHeaders()
                     });
                     if (checkRes.ok) {
@@ -605,7 +628,7 @@
 
             try {
                 // 1. Intentar endpoint OpenWA v5 sessions por UUID/nombre: POST /api/sessions/{session}/messages/send-text
-                let response = await fetch(`${urlBase}/api/sessions/${sessId}/messages/send-text`, {
+                let response = await window.OpenWAService._fetchWa(`${urlBase}/api/sessions/${sessId}/messages/send-text`, {
                     method: 'POST',
                     headers: headers,
                     body: JSON.stringify({
@@ -616,7 +639,7 @@
 
                 // 2. Fallback a POST /api/sendText
                 if (response.status === 404) {
-                    response = await fetch(`${urlBase}/api/sendText`, {
+                    response = await window.OpenWAService._fetchWa(`${urlBase}/api/sendText`, {
                         method: 'POST',
                         headers: headers,
                         body: JSON.stringify({
@@ -629,7 +652,7 @@
 
                 // 3. Fallback a POST /api/messages/sendText
                 if (response.status === 404) {
-                    response = await fetch(`${urlBase}/api/messages/sendText`, {
+                    response = await window.OpenWAService._fetchWa(`${urlBase}/api/messages/sendText`, {
                         method: 'POST',
                         headers: headers,
                         body: JSON.stringify({
@@ -724,7 +747,7 @@
 
             try {
                 // 1. Endpoint nativo OpenWA v0.23+ send-image: POST /api/sessions/{session}/messages/send-image
-                let response = await fetch(`${urlBase}/api/sessions/${sessId}/messages/send-image`, {
+                let response = await window.OpenWAService._fetchWa(`${urlBase}/api/sessions/${sessId}/messages/send-image`, {
                     method: 'POST',
                     headers: headers,
                     body: JSON.stringify({
@@ -737,7 +760,7 @@
 
                 // 2. Si el servidor devuelve 400 o 404, intentar estructura WAHA con objeto file
                 if (!response.ok && (response.status === 400 || response.status === 404)) {
-                    const fallbackWaha = await fetch(`${urlBase}/api/sessions/${sessId}/messages/send-image`, {
+                    const fallbackWaha = await window.OpenWAService._fetchWa(`${urlBase}/api/sessions/${sessId}/messages/send-image`, {
                         method: 'POST',
                         headers: headers,
                         body: JSON.stringify({
@@ -757,7 +780,7 @@
 
                 // 2. Si 404, intentar POST /api/sendImage (WAHA estándar)
                 if (response.status === 404) {
-                    response = await fetch(`${urlBase}/api/sendImage`, {
+                    response = await window.OpenWAService._fetchWa(`${urlBase}/api/sendImage`, {
                         method: 'POST',
                         headers: headers,
                         body: JSON.stringify({
@@ -775,7 +798,7 @@
 
                 // 3. Si 404, intentar POST /api/sendImage con payload OpenWA clásico (to, file con DataURI)
                 if (response.status === 404) {
-                    response = await fetch(`${urlBase}/api/sendImage`, {
+                    response = await window.OpenWAService._fetchWa(`${urlBase}/api/sendImage`, {
                         method: 'POST',
                         headers: headers,
                         body: JSON.stringify({
@@ -791,7 +814,7 @@
 
                 // 4. Si 404, intentar POST /api/sendImageBase64 (OpenWA legacy)
                 if (response.status === 404) {
-                    response = await fetch(`${urlBase}/api/sendImageBase64`, {
+                    response = await window.OpenWAService._fetchWa(`${urlBase}/api/sendImageBase64`, {
                         method: 'POST',
                         headers: headers,
                         body: JSON.stringify({
@@ -807,7 +830,7 @@
                 
                 // 5. Si 404, intentar POST /api/sessions/{session}/messages/send-file (WAHA file)
                 if (response.status === 404) {
-                    response = await fetch(`${urlBase}/api/sessions/${sessId}/messages/send-file`, {
+                    response = await window.OpenWAService._fetchWa(`${urlBase}/api/sessions/${sessId}/messages/send-file`, {
                         method: 'POST',
                         headers: headers,
                         body: JSON.stringify({
@@ -824,7 +847,7 @@
 
                 // 6. Si 404, intentar POST /api/sendFile (WAHA estándar)
                 if (response.status === 404) {
-                    response = await fetch(`${urlBase}/api/sendFile`, {
+                    response = await window.OpenWAService._fetchWa(`${urlBase}/api/sendFile`, {
                         method: 'POST',
                         headers: headers,
                         body: JSON.stringify({

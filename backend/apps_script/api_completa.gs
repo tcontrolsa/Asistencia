@@ -319,10 +319,18 @@ function doPost(e) {
         return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
       }
 
+      // Piloto de biometría (biometria.gs): huella/rostro del celular para confirmar la contraseña, solo por POST
+      if (String(data.accion || '').indexOf('bio') === 0 && typeof bioAccion === 'function') {
+        return ContentService.createTextOutput(JSON.stringify(bioAccion(data))).setMimeType(ContentService.MimeType.JSON);
+      }
       // Seguridad etapa 1 (sesion_firebase.gs): permiso de Firebase Auth tras verificar la contraseña, solo por POST
       if (data.accion === 'sesionFirebase' && typeof emitirSesionFirebase === 'function') {
         return ContentService.createTextOutput(JSON.stringify(emitirSesionFirebase(data)))
           .setMimeType(ContentService.MimeType.JSON);
+      }
+      // Firma para el puente de WhatsApp (firma_whatsapp.gs): solo con sesión
+      if (data.accion === 'tokenWhatsapp' && typeof tokenWhatsapp === 'function') {
+        return ContentService.createTextOutput(JSON.stringify(tokenWhatsapp(data))).setMimeType(ContentService.MimeType.JSON);
       }
       // Campo (campo_odoo.gs): botón «Sincronizar con Odoo» del panel; la sesión ya la comprobó rechazoSeguridad_
       if (data.accion === 'campoSincronizarOdoo' && typeof campoSincronizarManual === 'function') {

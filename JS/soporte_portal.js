@@ -158,7 +158,7 @@
 
   async function resolverSesionOpenWA() {
     try {
-      const j = await (await fetch(`${SP.base}/api/sessions`)).json();
+      const j = await (await fetch(`${SP.base}/api/sessions`, SP.ses && SP.ses.token ? { headers: { 'X-Tcontrol-Soporte': SP.ses.token } } : {})).json();
       const s = lista(j).find(x => /ready|connected|working/i.test(x.status || '')) || lista(j)[0];
       SP.sid = (s && (s.id || s.name)) || SESION_POR_DEFECTO;
     } catch (e) { SP.sid = SESION_POR_DEFECTO; }

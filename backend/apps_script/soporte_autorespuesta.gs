@@ -75,11 +75,11 @@ function soporteEnviarChat_(chatId, texto) {
   var base = PropertiesService.getScriptProperties().getProperty('TUNEL_URL_WHATSAPP');
   if (!base) return { ok: false, error: 'El túnel de WhatsApp no registró su URL (TUNEL_URL_WHATSAPP)' };
   try {
-    var ses = JSON.parse(UrlFetchApp.fetch(base + '/api/sessions', { muteHttpExceptions: true }).getContentText());
+    var ses = JSON.parse(fetchWa_(base + '/api/sessions', { muteHttpExceptions: true }).getContentText());
     var lista = Array.isArray(ses) ? ses : (ses.data || []);
     var sesion = lista.filter(function (s) { return ['ready', 'WORKING', 'RUNNING', 'PAIRED'].indexOf(s.status) !== -1; })[0] || lista[0];
     if (!sesion) return { ok: false, error: 'Sin sesión de WhatsApp activa' };
-    var res = UrlFetchApp.fetch(base + '/api/sessions/' + sesion.id + '/messages/send-text', {
+    var res = fetchWa_(base + '/api/sessions/' + sesion.id + '/messages/send-text', {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
       payload: JSON.stringify({ chatId: chatId, text: texto })
     });
