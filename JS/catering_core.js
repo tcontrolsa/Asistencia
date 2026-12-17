@@ -265,15 +265,27 @@ async function cargarDatos() {
     }
 }
 
+// Un invitado puede valer por varios almuerzos
+function totalAlmuerzos(lista) {
+    return lista.reduce((n, e) => n + (e.cantidad || 1), 0);
+}
+
 function actualizarStats() {
     const total = empleados.length;
     const consumidos = empleados.filter(e => e.consumido === true).length;
     const pendientes = total - consumidos;
-    
+
     if ($('totalCount')) $('totalCount').textContent = total;
     if ($('pendingCount')) $('pendingCount').textContent = pendientes;
     if ($('consumedCount')) $('consumedCount').textContent = consumidos;
     if ($('tabPendientes')) $('tabPendientes').textContent = pendientes;
+
+    const invitados = listaInvitadosHoy();
+    const nInv = totalAlmuerzos(invitados);
+    const entregadosInv = totalAlmuerzos(invitados.filter(e => e.consumido));
+    if ($('tabNumInvitados')) $('tabNumInvitados').textContent = nInv - entregadosInv;
+    if ($('totalServir')) $('totalServir').innerHTML = `Total a servir hoy: <b>${total + nInv}</b><small>Personal ${total} · Invitados ${nInv}</small>`;
+    if ($('totalInvitados') && ultimaCargaInvitadosOk) $('totalInvitados').innerHTML = `<b>${nInv}</b> almuerzos de invitados<small>Entregados ${entregadosInv} · Pendientes ${nInv - entregadosInv}</small>`;
 }
 
 // ============================================================
@@ -313,14 +325,20 @@ function filtrarLista() {
     }
     
     renderizarLista(filtrados);
+    const invitados = listaInvitadosHoy();
+    renderizarLista(invitados, 'listaInvitados', ultimaCargaInvitadosOk ? 'Hoy no hay invitados' : 'Cargando invitados…');
 }
 
-function renderizarLista(lista) {
-    const container = $('employeeList');
+function renderizarLista(lista, contenedor = 'employeeList', vacio = '') {
+    const container = $(contenedor);
     if (!container) return;
     
     if (!lista || lista.length === 0) {
         let mensaje = '';
+        if (vacio) {
+            container.innerHTML = `<div class="empty-state"><i class="bi bi-person-plus"></i><p>${vacio}</p></div>`;
+            return;
+        }
         if (filtroActual === 'pendientes') mensaje = '✅ No hay almuerzos pendientes';
         else if (filtroActual === 'consumidos') mensaje = '📋 Todavía no hay almuerzos entregados';
         else mensaje = '🍽️ No hay empleados que almuerzan en planta hoy';
@@ -344,6 +362,7 @@ function renderizarLista(lista) {
         const id = escapeHtml(safeString(emp.id));
         const nombre = escapeHtml(safeString(emp.nombre));
         const area = escapeHtml(safeString(emp.area || 'Sin área'));
+        const invitado = emp.invitado === true;
         let hora = safeString(emp.hora_entrada || '--:--');
         
         // Limpiar formato de hora si es necesario
@@ -367,9 +386,13 @@ function renderizarLista(lista) {
                 <div class="emp-info">
                     <div class="emp-name">${nombre}</div>
                     <div class="emp-meta">
+                        ${invitado ? `
+                        <span class="emp-invitado">Invitado${emp.cantidad > 1 ? ' · ' + emp.cantidad + ' almuerzos' : ''}</span>
+                        ${emp.area ? `<span><i class="bi bi-building"></i> ${area}</span>` : ''}
+                        ${emp.anfitrion ? `<span><i class="bi bi-person"></i> Invita ${escapeHtml(emp.anfitrion)}</span>` : ''}` : `
                         <span><i class="bi bi-person-badge"></i> ${id}</span>
                         <span><i class="bi bi-building"></i> ${area}</span>
-                        <span><i class="bi bi-clock"></i> ${hora}</span>
+                        <span><i class="bi bi-clock"></i> ${hora}</span>`}
                     </div>
                 </div>
                 <div class="emp-status ${consumido ? 'status-consumed' : 'status-pending'}">
@@ -386,16 +409,15 @@ function renderizarLista(lista) {
 async function registrarConsumo(id, nombre) {
     if (procesandoIds.has(id)) return;
     
-    const empleadoIndex = empleados.findIndex(e => safeString(e.id) === id);
-    if (empleadoIndex === -1) return;
-    
-    if (empleados[empleadoIndex].consumido === true) return;
+    const persona = listaDelDia().find(e => safeString(e.id) === id);
+    if (!persona || persona.consumido === true) return;
     
     procesandoIds.add(id);
-    const estadoAnterior = empleados[empleadoIndex].consumido;
+    const estadoAnterior = persona.consumido;
     
     // Actualizar UI optimistamente
-    empleados[empleadoIndex].consumido = true;
+    persona.consumido = true;
+    if (persona.invitado) entregasInvitados.add(id);
     actualizarStats();
     filtrarLista();
     mostrarToast(`✓ ${nombre} - Almuerzo entregado`);
@@ -404,7 +426,8 @@ async function registrarConsumo(id, nombre) {
         const res = await marcarConsumido(id, nombre);
         
         if (res && res.error) {
-            empleados[empleadoIndex].consumido = estadoAnterior;
+            persona.consumido = estadoAnterior;
+            if (persona.invitado) entregasInvitados.delete(id);
             actualizarStats();
             filtrarLista();
             mostrarToast('Error: ' + safeString(res.error), true);
@@ -414,7 +437,8 @@ async function registrarConsumo(id, nombre) {
             if (!tiempoRealActivo) setTimeout(() => cargarDatos(), 1000);
         }
     } catch (err) {
-        empleados[empleadoIndex].consumido = estadoAnterior;
+        persona.consumido = estadoAnterior;
+            if (persona.invitado) entregasInvitados.delete(id);
         actualizarStats();
         filtrarLista();
         mostrarToast('Error: ' + safeString(err.message), true);
@@ -473,6 +497,9 @@ function iniciarTiempoReal() {
         .where('fecha', '==', hoyStr)
         .onSnapshot(snap => {
             consumidosHoy = new Set(snap.docs.map(d => d.data().empleadoId));
+            horasConsumo.clear();
+            snap.docs.forEach(d => horasConsumo.set(d.data().empleadoId, d.data().hora || 'SI'));
+            entregasInvitados.clear();
             recalcularEnVivo();
         }, fallo));
     return true;
@@ -540,6 +567,7 @@ async function recalcularEnVivo() {
         for (const r of seleccion) {
             const emp = cacheEmpleados.get(String(r.empleadoId));
             if (emp === null) continue;   // sin ficha
+            if (safeString(emp && emp.area).toUpperCase() === 'PRUEBAS') continue;   // fichas de prueba
             lista.push({
                 id: r.empleadoId,
                 nombre: (emp && emp.nombre) || r.nombre,
@@ -564,28 +592,234 @@ async function recalcularEnVivo() {
     if (seq === secuenciaRecalculo) pintar();
 }
 
+// ============================================================
+//  INVITADOS Y EXPORTACIÓN (catering_reporte.gs)
+// ============================================================
+// Las solicitudes de invitados no se leen desde el navegador (llevan teléfonos): las entrega el servidor
+let invitadosHoy = [];
+const entregasInvitados = new Set();   // marcadas en este equipo y aún sin volver del servidor
+let ultimaCargaInvitadosOk = false;
+const horasConsumo = new Map();   // id → hora de entrega de hoy
+
+function listaInvitadosHoy() {
+    return invitadosHoy.map(i => ({
+        id: i.id, nombre: i.n, area: i.a, anfitrion: i.an, cantidad: i.c, invitado: true,
+        consumido: !!i.e || consumidosHoy.has(i.id) || entregasInvitados.has(i.id)
+    }));
+}
+
+function listaDelDia() {
+    return empleados.concat(listaInvitadosHoy());
+}
+
+async function pedirReporteAlmuerzos(desde, hasta) {
+    const usuario = window.firebase && window.firebase.auth().currentUser;
+    if (!usuario) return { ok: false, sinSesion: true, error: 'Sal y vuelve a entrar para ver esta información.' };
+    const res = await window.FirebaseBackend._post({ accion: 'reporteAlmuerzos', idToken: await usuario.getIdToken(), desde, hasta });
+    return res || { ok: false, error: 'Sin respuesta del servidor.' };
+}
+
+async function cargarInvitados() {
+    const hoy = hoyCatering();
+    if (!hoy) return;
+    const aviso = $('avisoInvitados');
+    try {
+        const res = await pedirReporteAlmuerzos(hoy, hoy);
+        if (!res.ok) throw new Error(res.error || 'sin respuesta');
+        invitadosHoy = res.filas.filter(f => f.t === 'Invitado');
+        ultimaCargaInvitadosOk = true;
+        aviso.classList.add('hidden');
+        actualizarStats();
+        filtrarLista();
+    } catch (e) {
+        console.warn('[CATERING] No se pudieron cargar los invitados:', e.message);
+        aviso.textContent = 'No se pudieron cargar los invitados. ' + e.message;
+        aviso.classList.remove('hidden');
+    }
+}
+
+let libreriaExcel = null;
+function cargarExcel() {
+    if (window.XLSX) return Promise.resolve();
+    if (!libreriaExcel) {
+        libreriaExcel = new Promise((ok, mal) => {
+            const s = document.createElement('script');
+            s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+            s.onload = ok;
+            s.onerror = () => { libreriaExcel = null; s.remove(); mal(new Error('Sin conexión.')); };
+            document.head.appendChild(s);
+        });
+    }
+    return libreriaExcel;
+}
+
+// Arma las dos hojas del Excel: resumen por día y detalle
+function hojasExcel(filas) {
+    const dias = new Map();
+    const detalle = filas.map(f => {
+        const fecha = f.f.split('-').reverse().join('/');
+        const d = dias.get(fecha) || { Fecha: fecha, Personal: 0, 'Servicios externos': 0, Invitados: 0, Total: 0, Entregados: 0 };
+        d[f.t === 'Invitado' ? 'Invitados' : f.t] += f.c;
+        d.Total += f.c;
+        if (f.e) d.Entregados += f.c;
+        dias.set(fecha, d);
+        return {
+            Fecha: fecha, Tipo: f.t, Nombre: f.n, 'Área o empresa': f.a, 'Invita': f.an,
+            Almuerzos: f.c, Entregado: f.e ? 'SÍ' : 'NO', 'Hora de entrega': f.e && f.e !== 'SI' ? f.e : ''
+        };
+    });
+    const resumen = [...dias.values()];
+    if (resumen.length > 1) {
+        const total = { Fecha: 'TOTAL' };
+        ['Personal', 'Servicios externos', 'Invitados', 'Total', 'Entregados']
+            .forEach(k => { total[k] = resumen.reduce((n, d) => n + d[k], 0); });
+        resumen.push(total);
+    }
+    return { resumen, detalle };
+}
+
+// Escribe el Excel (hojas Resumen y Detalle)
+async function guardarExcel(filas, nombre) {
+    await cargarExcel();
+    const hojas = hojasExcel(filas);
+    const libro = window.XLSX.utils.book_new();
+    [['Resumen', hojas.resumen, [12, 10, 18, 10, 8, 11]], ['Detalle', hojas.detalle, [12, 18, 36, 24, 28, 11, 10, 15]]]
+        .forEach(([titulo, datos, anchos]) => {
+            const h = window.XLSX.utils.json_to_sheet(datos);
+            h['!cols'] = anchos.map(wch => ({ wch }));
+            window.XLSX.utils.book_append_sheet(libro, h, titulo);
+        });
+    window.XLSX.writeFile(libro, nombre + '.xlsx');
+    mostrarToast('Excel descargado');
+}
+
+// Lo que se ve hoy en Almuerzos o en Invitados (no necesita volver a consultar)
+function filasDeHoy(cual) {
+    const f = hoyCatering();
+    if (cual === 'invitados') {
+        return invitadosHoy.map(i => ({ f, t: 'Invitado', n: i.n, a: i.a, an: i.an, c: i.c,
+            e: i.e || horasConsumo.get(i.id) || (entregasInvitados.has(i.id) ? 'SI' : '') }));
+    }
+    return empleados.map(e => ({ f, t: 'Personal', n: e.nombre, a: e.area || '', an: '', c: 1,
+        e: e.consumido ? (horasConsumo.get(e.id) || 'SI') : '' }))
+        .sort((x, y) => String(x.n).localeCompare(String(y.n)));
+}
+
+async function exportarHoy(cual) {
+    const filas = filasDeHoy(cual);
+    if (!filas.length) return mostrarToast(cual === 'invitados' ? 'Hoy no hay invitados' : 'Hoy no hay almuerzos', true);
+    try {
+        await guardarExcel(filas, (cual === 'invitados' ? 'Invitados_' : 'Almuerzos_') + hoyCatering());
+    } catch (e) {
+        mostrarToast('No se pudo exportar. ' + e.message, true);
+    }
+}
+
+// ---------------------------------------------------------------- módulo Reportes
+let periodoReporte = 'dia';
+let reporteActual = null;   // { filas, nombre }
+let secuenciaReporte = 0;
+
+function verPeriodo(cual) {
+    periodoReporte = cual;
+    $('verDia').classList.toggle('activa', cual === 'dia');
+    $('verMes').classList.toggle('activa', cual === 'mes');
+    $('diaReporte').classList.toggle('hidden', cual !== 'dia');
+    $('mesExport').classList.toggle('hidden', cual !== 'mes');
+    cargarReporte();
+}
+
+function rangoReporte() {
+    const hoy = hoyCatering();
+    if (periodoReporte === 'dia') {
+        const d = $('diaReporte').value || hoy;
+        return { desde: d, hasta: d, nombre: 'Almuerzos_' + d };
+    }
+    const mes = $('mesExport').value || hoy.slice(0, 7);
+    const [a, m] = mes.split('-').map(Number);
+    const fin = mes + '-' + String(new Date(a, m, 0).getDate()).padStart(2, '0');
+    return { desde: mes + '-01', hasta: fin > hoy ? hoy : fin, nombre: 'Almuerzos_' + mes };
+}
+
+async function cargarReporte() {
+    const caja = $('reporteContenido');
+    const seq = ++secuenciaReporte;
+    const aviso = texto => { caja.innerHTML = `<div class="empty-state"><i class="bi bi-file-earmark-bar-graph"></i><p>${escapeHtml(texto)}</p></div>`; };
+    reporteActual = null;
+    $('btnExportarReporte').disabled = true;
+    const hoy = hoyCatering();
+    if (!hoy) return;
+    const r = rangoReporte();
+    if (r.desde > hoy) return aviso('Esa fecha todavía no llega.');
+    aviso('Cargando…');
+    try {
+        const res = await pedirReporteAlmuerzos(r.desde, r.hasta);
+        if (seq !== secuenciaReporte) return;   // ya se pidió otra fecha
+        if (!res.ok) throw new Error(res.error || 'Sin respuesta del servidor.');
+        if (!res.filas.length) return aviso('No hay almuerzos en esas fechas.');
+        reporteActual = { filas: res.filas, nombre: r.nombre };
+        caja.innerHTML = htmlReporte(res.filas);
+        $('btnExportarReporte').disabled = false;
+    } catch (e) {
+        if (seq !== secuenciaReporte) return;
+        aviso('No se pudo cargar. ' + e.message);
+        caja.insertAdjacentHTML('beforeend', '<button type="button" class="btn-exportar reintentar" onclick="cargarReporte()">Reintentar</button>');
+    }
+}
+
+// Totales arriba y, debajo, un bloque por día que se abre para ver las personas
+function htmlReporte(filas) {
+    const dias = hojasExcel(filas).resumen.filter(d => d.Fecha !== 'TOTAL');
+    const suma = k => dias.reduce((n, d) => n + d[k], 0);
+    const caja = (titulo, valor) => `<div><b>${valor}</b><span>${titulo}</span></div>`;
+    const totales = `<div class="totales">${caja('Total', suma('Total'))}${caja('Personal', suma('Personal'))}${caja('Externos', suma('Servicios externos'))}${caja('Invitados', suma('Invitados'))}${caja('Entregados', suma('Entregados'))}</div>`;
+    const bloques = dias.map(d => {
+        const personas = filas.filter(f => f.f.split('-').reverse().join('/') === d.Fecha).map(f => `
+            <li><div><b>${escapeHtml(f.n)}</b><small>${escapeHtml([f.t, f.a, f.an ? 'Invita ' + f.an : ''].filter(Boolean).join(' · '))}</small></div>
+                <span class="${f.e ? 'si' : ''}">${f.c > 1 ? f.c + ' · ' : ''}${f.e ? 'Entregado' : 'Sin marcar'}</span></li>`).join('');
+        return `<details${dias.length === 1 ? ' open' : ''}><summary><b>${d.Fecha}</b><span>${d.Total} almuerzos</span></summary><ul>${personas}</ul></details>`;
+    }).reverse().join('');
+    return totales + bloques;
+}
+
+async function exportarReporte() {
+    if (!reporteActual) return;
+    try {
+        await guardarExcel(reporteActual.filas, reporteActual.nombre);
+    } catch (e) {
+        mostrarToast('No se pudo exportar. ' + e.message, true);
+    }
+}
+
 function iniciarRecargaAutomatica() {
     if (timeoutAutoRefresh) clearInterval(timeoutAutoRefresh);
     // Respaldo cada 45 segundos: reconecta el tiempo real si se cayó o cambió el día
     timeoutAutoRefresh = setInterval(() => {
-        if (document.visibilityState === 'visible') asegurarTiempoReal();
+        if (document.visibilityState !== 'visible') return;
+        asegurarTiempoReal();
+        if ($('login-catering').classList.contains('hidden')) cargarInvitados();
     }, 45000);
 }
 
 // Cambia entre las pestañas Menú y Almuerzos y recuerda la última usada
+const MODULOS = { menu: ['tabMenu', 'panelMenu'], almuerzos: ['tabAlmuerzos', 'panelAlmuerzos'],
+    invitados: ['tabInvitados', 'panelInvitados'], reportes: ['tabReportes', 'panelReportes'] };
+
 function verPestana(nombre) {
-    const almuerzos = nombre === 'almuerzos';
-    $('panelMenu').classList.toggle('hidden', almuerzos);
-    $('panelAlmuerzos').classList.toggle('hidden', !almuerzos);
-    [['tabMenu', !almuerzos], ['tabAlmuerzos', almuerzos]].forEach(([id, activa]) => {
-        $(id).classList.toggle('activa', activa);
-        $(id).setAttribute('aria-selected', String(activa));
+    if (!MODULOS[nombre]) nombre = 'menu';
+    Object.entries(MODULOS).forEach(([clave, [tab, panel]]) => {
+        const activa = clave === nombre;
+        $(panel).classList.toggle('hidden', !activa);
+        $(tab).classList.toggle('activa', activa);
+        $(tab).setAttribute('aria-selected', String(activa));
     });
-    localStorage.setItem('catering_pestana', almuerzos ? 'almuerzos' : 'menu');
+    localStorage.setItem('catering_pestana', nombre);
+    if (nombre === 'reportes' && !reporteActual) cargarReporte();
 }
 
 function restaurarPreferencias() {
-    if (localStorage.getItem('catering_pestana') === 'almuerzos') verPestana('almuerzos');
+    const modulo = localStorage.getItem('catering_pestana');
+    if (modulo && modulo !== 'reportes') verPestana(modulo);
     const filtroGuardado = localStorage.getItem('catering_filtro');
     if (filtroGuardado && ['todos', 'pendientes', 'consumidos'].includes(filtroGuardado)) {
         filtroActual = filtroGuardado;
@@ -601,6 +835,7 @@ function restaurarPreferencias() {
 window.manualRefresh = function() {
     console.log('🔄 Refresh manual solicitado');
     cargarDatos();
+    cargarInvitados();
 };
 
 // ============================================================
@@ -642,6 +877,7 @@ async function intentarLoginCatering() {
                 $('login-catering').classList.add('hidden');
                 asegurarTiempoReal();
                 revisarPermisoMenu();
+                setTimeout(cargarInvitados, 3000);   // la sesión de Firebase tarda en abrirse
             } else {
                 mostrarError('Rango insuficiente.');
             }
@@ -677,6 +913,8 @@ function verificarEstadoSesion() {
         $('login-catering').classList.add('hidden');
         asegurarTiempoReal();
         revisarPermisoMenu();
+        // Firebase recupera la sesión un instante después de abrir la página
+        if (window.firebase && window.firebase.auth) window.firebase.auth().onAuthStateChanged(u => { if (u) cargarInvitados(); });
     } else {
         $('login-catering').classList.remove('hidden');
     }
@@ -685,6 +923,9 @@ function verificarEstadoSesion() {
 document.addEventListener('DOMContentLoaded', () => {
     console.log('🚀 App de Catering v2.0 iniciada');
     restaurarPreferencias();
+    $('mesExport').value = new Date().toLocaleDateString('en-CA').slice(0, 7);
+    $('mesExport').max = $('mesExport').value;
+    $('diaReporte').value = $('diaReporte').max = new Date().toLocaleDateString('en-CA');
     iniciarMenuEnVivo();
     verificarEstadoSesion();
     iniciarRecargaAutomatica();
@@ -925,6 +1166,7 @@ async function canjearCodigoExterno() {
         $('login-catering').classList.add('hidden');
         asegurarTiempoReal();
         revisarPermisoMenu();
+        cargarInvitados();
     } catch (e) {
         mostrarErrorExterno('Error de conexión. Intenta de nuevo.');
     } finally {

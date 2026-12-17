@@ -383,6 +383,10 @@ function doPost(e) {
       if (data.accion === 'canjearCodigoExterno' && typeof canjearCodigoExterno === 'function') {
         return ContentService.createTextOutput(JSON.stringify(canjearCodigoExterno(data))).setMimeType(ContentService.MimeType.JSON);
       }
+      // Catering (catering_reporte.gs): invitados y detalle de almuerzos, con la sesión de Firebase de quien llama
+      if (data.accion === 'reporteAlmuerzos' && typeof reporteAlmuerzos === 'function') {
+        return ContentService.createTextOutput(JSON.stringify(reporteAlmuerzos(data))).setMimeType(ContentService.MimeType.JSON);
+      }
       if (data.accion === 'sesionFirebaseGuardia' && typeof emitirSesionFirebaseGuardia === 'function') {
         return ContentService.createTextOutput(JSON.stringify(emitirSesionFirebaseGuardia(data)))
           .setMimeType(ContentService.MimeType.JSON);
