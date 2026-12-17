@@ -185,12 +185,14 @@ self.addEventListener('fetch', event => {
         return networkResponse;
       })
       .catch(() => {
+        // Una copia que llegó por redirección (Cloudflare quita el .html) no sirve para navegar: se reconstruye
+        const limpiar = r => (r && r.redirected) ? new Response(r.body, { status: r.status, headers: r.headers }) : r;
         return caches.match(event.request).then(cachedResponse => {
           if (cachedResponse) {
-            return cachedResponse;
+            return limpiar(cachedResponse);
           }
           if (event.request.mode === 'navigate') {
-            return caches.match('./index.html').then(r => r || caches.match(OFFLINE_URL));
+            return caches.match('./index.html').then(r => r || caches.match(OFFLINE_URL)).then(limpiar);
           }
           return new Response('', {
             status: 503,
