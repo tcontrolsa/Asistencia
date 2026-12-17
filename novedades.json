@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "id": "2026-12-17-inicio-hoy",
+      "fecha": "2026-12-17",
+      "titulo": "Inicio tiene nueva cara",
+      "texto": "En Inicio → Hoy ves tu entrada, tu salida y el tiempo transcurrido, con una línea de producción que arma un tablero a medida que avanza tu jornada.",
+      "para": "todos",
+      "tarjeta": false
+    },
+    {
       "id": "2026-12-17-visitas-porteria",
       "fecha": "2026-12-17",
       "titulo": "Visitas sin cita: estado más claro",

@@ -4677,6 +4677,250 @@ function calcularStatusActual() {
 }
 
 // ========== RENDER HOME (CREDENCIAL) ==========
+// Tarjeta «Hoy» del Inicio: saludo, fecha, en qué estado está la jornada y las dos marcas del día
+function tarjetaHoyHtml(d) {
+    const ahora = new Date(), h = ahora.getHours();
+    const saludo = h >= 5 && h < 12 ? 'Buenos días' : (h >= 12 && h < 18 ? 'Buenas tardes' : 'Buenas noches');
+    let fecha = ahora.toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'long' });
+    fecha = fecha.charAt(0).toUpperCase() + fecha.slice(1);
+    const nombre = escapeHtml(d.primerNombre.charAt(0) + d.primerNombre.slice(1).toLowerCase());
+
+    const [clase, texto] = d.ausente ? ['aviso', 'Reportado']
+        : d.actual.includes('PERMISO') && d.tieneEntrada ? ['aviso', 'En permiso']
+        : d.tieneSalida ? ['fin', 'Jornada completa']
+        : d.actual.includes('CAMPO') ? ['aviso', 'En campo']
+        : d.tieneEntrada ? ['activa', 'En jornada']
+        : ['espera', 'Sin marcar'];
+
+    // Tiempo entre las marcas (o desde la entrada hasta ahora); con permisos o campo de por medio no se muestra
+    const hhmm = v => /^\d{1,2}:\d{2}/.test(v) ? v.slice(0, 5) : '';
+    const desde = hhmm(d.horaEntradaMostrar), hasta = d.tieneSalida ? hhmm(d.horaSalidaMostrar) : '';
+    const conTiempo = desde && (clase === 'activa' || (clase === 'fin' && hasta));
+    const marca = (rotulo, icono, hecha, valor, comprobante) => `
+        <div class="hoy-marca${hecha ? ' hecha' : ''}">
+            <span class="hoy-punto"><i class="fas ${hecha ? 'fa-check' : icono}"></i></span>
+            <span class="hoy-rotulo">${rotulo}</span>
+            <b class="hoy-hora">${hecha ? escapeHtml(valor) : '--:--'}</b>
+            ${comprobante}
+        </div>`;
+
+    return `<section class="hoy-card">
+        <header class="hoy-cab">
+            <div class="hoy-saludo"><small>${fecha}</small><strong>${saludo}, ${nombre}</strong></div>
+            <span class="hoy-estado ${clase}">${texto}</span>
+        </header>
+        <div class="hoy-marcas">
+            ${marca('Entrada', 'fa-sign-in-alt', d.tieneEntrada, d.horaEntradaMostrar, d.compEntrada)}
+            ${marca('Salida', 'fa-sign-out-alt', d.tieneSalida, d.horaSalidaMostrar, d.compSalida)}
+        </div>
+        ${conTiempo ? `<div class="hoy-tiempo"><i class="fas fa-hourglass-half"></i> ${hasta ? 'Entre entrada y salida' : 'Desde tu entrada'}
+            <b id="hoyTranscurrido" data-desde="${desde}" data-hasta="${hasta}">${tiempoTranscurrido(desde, hasta)}</b></div>` : ''}
+    </section>`;
+}
+
+function tiempoTranscurrido(desde, hasta) {
+    const min = v => { const [a, b] = v.split(':'); return Number(a) * 60 + Number(b); };
+    const ahora = new Date();
+    const n = Math.max(0, (hasta ? min(hasta) : ahora.getHours() * 60 + ahora.getMinutes()) - min(desde));
+    return `${Math.floor(n / 60)} h ${String(n % 60).padStart(2, '0')} min`;
+}
+
+// Línea de producción del Inicio: un tablero eléctrico que se arma sobre la banda conforme avanza la jornada
+const LINEA_PIEZAS = ['Gabinete', 'Placa de montaje', 'Protecciones', 'Cableado', 'Puerta y pilotos'];
+const LINEA_UMBRAL = [0, 15, 35, 60, 82];   // % de la jornada en que entra cada pieza
+
+// Avance: desde la entrada hasta la hora de salida del horario propio. Con la salida marcada, el tablero queda listo.
+function estadoLinea(d) {
+    const min = v => { const m = /^(\d{1,2}):(\d{2})/.exec(v || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+    const ent = min(d.desde);
+    if (d.modo === 'espera' || ent === null) return { pct: 0, piezas: 0, texto: d.modo === 'pausa' ? 'Línea en pausa' : 'Marca tu entrada para encender la línea' };
+    if (d.modo === 'listo') return { pct: 100, piezas: 5, texto: '¡Tablero terminado y entregado!' };
+    const ahora = new Date();
+    const hasta = min(d.hasta) ?? (ahora.getHours() * 60 + ahora.getMinutes());
+    const pct = Math.max(0, Math.min(100, Math.round((hasta - ent) * 100 / Math.max(60, d.meta - ent))));
+    const piezas = LINEA_UMBRAL.filter(u => pct >= u).length;
+    const texto = d.modo === 'pausa' ? 'Línea en pausa' : pct >= 100 ? 'Tablero completo: registra tu salida' : 'Armando: ' + LINEA_PIEZAS[piezas - 1].toLowerCase();
+    return { pct, piezas, texto };
+}
+
+// Tres técnicos que se turnan: cada etapa del armado la hace uno, con su herramienta; los demás esperan atrás
+const LINEA_TECNICOS = [{ casco: '#facc15', base: 112 }, { casco: '#f8fafc', base: 160 }, { casco: '#38bdf8', base: 208 }];
+const LINEA_TURNO = [null, [0, 'guiar'], [0, 'placa'], [1, 'destornillador'], [2, 'cable'], [0, 'taladro']];   // según piezas puestas
+
+function tecnicoSvg(tec, i) {
+    const pierna = c => `<g class="tc-pierna ${c}"><path class="tc-pantalon" d="M-4.5 72h9l-1 23h-7z"/><path class="tc-bota" d="M-5 93h9q4 0 4 4h-13z"/></g>`;
+    return `<g class="ln-tec" data-i="${i}" data-x="${tec.base}" style="transform: translate(${tec.base}px, 94px) scale(.96) translate(0px, -94px)"><g class="tc-lado"><g class="tc-cuerpo" style="--o:${i}">
+        <ellipse class="tc-sombra" cx="1" cy="95" rx="15" ry="3"/>
+        <g class="tc-brazo-atras"><path class="tc-manga-atras" d="M-5 54l-4 11 5 8"/></g>
+        ${pierna('atras')}${pierna('delante')}
+        <path class="tc-camisa" d="M-10 74l-1-20q1-8 11-8t11 8l-1 20z"/>
+        <path class="tc-chaleco" d="M-10 72v-18q1-6 6-7l3 8 5-8q6 2 6 8v17z"/>
+        <path class="tc-reflejo" d="M-10 62h20M-10 67h20"/>
+        <rect class="tc-cinturon" x="-10" y="71" width="20" height="4" rx="1"/><rect class="tc-bolsa" x="-9" y="73" width="6" height="7" rx="1"/>
+        <rect class="tc-piel" x="-2" y="42" width="6" height="6"/>
+        <g class="tc-cabeza">
+            <path class="tc-piel" d="M-6 37q0-9 8-9t8 9l2 3-2 1q-1 6-7 6-9 0-9-10z"/>
+            <circle class="tc-oreja" cx="-1" cy="38" r="2"/><circle class="tc-ojo" cx="6" cy="36.5" r="1.1"/>
+            <path class="tc-trazo" d="M4 33.5h4M5 43q2 1 3 0"/>
+            <path class="tc-casco" style="fill:${tec.casco}" d="M-9 33q0-11 11-11t10 11z"/><rect class="tc-casco" style="fill:${tec.casco}" x="-10" y="32" width="25" height="2.6" rx="1.3"/>
+            <path class="tc-brillo" d="M-5 28q3-4 8-4"/>
+        </g>
+        <g class="tc-brazo">
+            <path class="tc-manga" d="M2 53l7 12"/>
+            <g class="tc-ante">
+                <path class="tc-manga" d="M9 65l11-3"/><circle class="tc-mano" cx="21" cy="62" r="3"/>
+                <g class="h h-placa"><rect x="20" y="52" width="13" height="18" rx="1.5"/><path d="M23 56h7M23 61h7M23 66h7"/></g>
+                <g class="h h-destornillador"><rect x="21" y="60" width="8" height="4.5" rx="2"/><path d="M29 62.2h10"/></g>
+                <g class="h h-cable"><circle cx="23" cy="68" r="6"/><circle cx="23" cy="68" r="3.5"/><path d="M25 61q8-6 14 1"/></g>
+                <g class="h h-taladro"><path class="tl-cuerpo" d="M19 56h13v7h-6l-2 8h-5l2-9z"/><path class="tl-broca" d="M32 59.5h8"/></g>
+                <g class="tc-chispa"><path d="M42 58l4-4M43 61h6M42 64l4 4M39 55l1-5"/></g>
+            </g>
+        </g>
+    </g></g></g>`;
+}
+
+// Fondo del taller: techo, engranajes, tablero de mando, operarios y brazo robótico (quedan detrás de la banda)
+function lineaTallerSvg() {
+    const engrane = (x, y, r, clase) => `<g class="ln-engrane ${clase || ''}" style="transform-origin:${x}px ${y}px"><circle class="ln-diente" cx="${x}" cy="${y}" r="${r}"/><circle cx="${x}" cy="${y}" r="${r - 3}"/><circle class="ln-eje" cx="${x}" cy="${y}" r="${Math.max(2, r / 4)}"/></g>`;
+    const agrandar = (x, k, contenido) => `<g transform="translate(${x} 94) scale(${k}) translate(${-x} -94)">${contenido}</g>`;
+    const lampara = (x, n) => `<g class="ln-lampara" style="--o:${n}"><path class="ln-luz" d="M${x - 5} -5L${x - 26} 60h52L${x + 5} -5z"/><path class="ln-cordon" d="M${x} -20v11"/><path class="ln-pantalla-l" d="M${x - 8} -4q0-7 8-7t8 7z"/></g>`;
+    const ahora = new Date(), giroH = (ahora.getHours() % 12) * 30 + ahora.getMinutes() / 2, giroM = ahora.getMinutes() * 6;
+    return `
+        <path class="ln-techo" d="M0 30l26-13v13l26-13v13l26-13v13l26-13v13h112v-13l26 13v-13l26 13v-13l26 13v-13l26 13"/>
+        ${lampara(108, 0)}${lampara(204, 1)}
+        ${engrane(22, 30, 15)}${engrane(45, 48, 10, 'inv')}${engrane(303, 22, 12, 'inv')}
+        <g class="ln-reloj"><circle cx="158" cy="8" r="11"/><path id="lnHora" d="M158 8v-6" style="transform-origin:158px 8px; transform: rotate(${giroH}deg)"/><path id="lnMinuto" d="M158 8v-9" style="transform-origin:158px 8px; transform: rotate(${giroM}deg)"/></g>
+        <g class="ln-peaton"><g class="ln-paso">
+            <path class="ln-pierna a" style="transform-origin:0px 80px" d="M0 80v14"/><path class="ln-pierna b" style="transform-origin:0px 80px" d="M0 80v14"/>
+            <path class="ln-overol" d="M-7 82V66q0-6 7-6t7 6v16z"/><circle class="ln-piel" cx="0" cy="53" r="6"/><path class="ln-casco amarillo" d="M-8 52q0-9 8-9t8 9z"/>
+            <rect class="ln-paquete" x="2" y="64" width="15" height="12" rx="1.5"/><path class="ln-cinta-p" d="M9.5 64v12"/><path class="ln-manga" d="M-2 66l7 9h6"/>
+        </g></g>
+        <g class="ln-vapor"><circle cx="63" cy="40" r="3"/><circle cx="68" cy="40" r="4"/><circle cx="72" cy="40" r="3"/></g>
+        <g transform="translate(66 94) scale(1.22) translate(-66 -94)"><g class="ln-mando">
+            <rect x="52" y="50" width="28" height="44" rx="3"/><rect class="ln-pantalla" x="56" y="54" width="20" height="13" rx="2"/>
+            <path class="ln-onda" d="M57 61h4l2-4 3 7 2-5 2 2h5"/>
+            <circle class="ln-led a" cx="59" cy="74" r="2.2"/><circle class="ln-led b" cx="66" cy="74" r="2.2"/><circle class="ln-led c" cx="73" cy="74" r="2.2"/>
+            <path class="ln-rejilla" d="M57 81h18M57 85h18M57 89h18"/>
+        </g></g>
+        <g transform="translate(266 94) scale(1.35) translate(-266 -94)"><g class="ln-robot">
+            <rect x="254" y="82" width="24" height="12" rx="2"/>
+            <g class="ln-robot-brazo" style="transform-origin:266px 82px"><path d="M266 82l6-32-28-6"/><circle cx="272" cy="50" r="4"/><circle cx="266" cy="82" r="5"/><path class="ln-pinza" d="M244 44l-7 3M244 44l-3 8"/></g>
+            <g class="ln-chispas"><path d="M236 52l-6 3M238 56l-2 7M242 55l3 6M234 49l-7-2"/></g>
+        </g></g>`;
+}
+
+// Festejo al completar la jornada: cohetes, globos y confeti
+function fiestaSvg() {
+    const colores = ['#fde047', '#38bdf8', '#4ade80', '#fb7185', '#c084fc', '#fb923c'];
+    const confeti = Array.from({ length: 60 }, (_, i) => `<rect class="fi-confeti" x="${(i * 47) % 312 + 4}" y="-30" width="4" height="7" rx="1" fill="${colores[i % 6]}" style="--t:${2 + (i % 5) * .35}s; --d:${-(i % 9) * .37}s"/>`).join('');
+    const cohete = (x, y, c, d) => `<g transform="translate(${x} ${y})"><g class="fi-cohete" style="--d:${d}s" stroke="${c}"><path d="M0-6v-9M0 6v9M-6 0h-9M6 0h9M-4-4l-7-7M4-4l7-7M-4 4l-7 7M4 4l7 7"/></g></g>`;
+    const globo = (x, c, d) => `<g class="fi-globo" style="--d:${d}s"><path class="fi-hilo" d="M${x} 90q-4 8 0 16"/><ellipse cx="${x}" cy="78" rx="9" ry="12" fill="${c}"/><path d="M${x - 3} 92l3-3 3 3z" fill="${c}"/></g>`;
+    return `<g class="ln-fiesta">${cohete(62, 2, '#fde047', 0)}${cohete(248, -4, '#4ade80', .5)}${cohete(160, -12, '#38bdf8', 1)}${cohete(112, 14, '#fb7185', .25)}${cohete(206, 12, '#c084fc', .75)}${cohete(24, -8, '#fb923c', 1.25)}${cohete(296, 16, '#fde047', .4)}
+        ${globo(30, '#38bdf8', 0)}${globo(292, '#4ade80', 1.3)}${globo(84, '#fde047', 2.4)}${globo(236, '#fb7185', 3.1)}${globo(180, '#c084fc', 4.2)}${confeti}
+        <g class="fi-letrero"><path class="fi-cinta" d="M96-12h128l-8 11 8 11H96l8-11z"/><text x="160" y="4" text-anchor="middle">¡Lo logramos!</text></g></g>`;
+}
+
+// Adornos de temporada: árboles a los lados, guirnalda de luces, regalos y nieve
+function navidadSvg() {
+    const colores = ['#fde047', '#38bdf8', '#4ade80', '#fb7185', '#c084fc'];
+    const bola = (x, y, i) => `<circle class="na-luz" cx="${x}" cy="${y}" r="2.4" fill="${colores[i % 5]}" style="--d:${(i % 5) * .28}s"/>`;
+    const arbol = x => `<g transform="translate(${x} 0)">
+        <rect class="na-tronco" x="-4" y="84" width="8" height="10"/>
+        <path class="na-pino" d="M0 30L14 52H7L19 68H11L23 86H-23L-11 68H-19L-7 52H-14Z"/>
+        <path class="na-nieve" d="M-10 46q5 4 10 0t10 0M-14 63q7 5 14 0t14 0M-17 80q8 5 17 0t17 0"/>
+        ${[[-5, 48], [6, 55], [-8, 66], [8, 70], [0, 62], [-13, 81], [2, 77], [15, 82]].map(([bx, by], i) => bola(bx, by, i)).join('')}
+        <path class="na-estrella" d="M0 20l2.8 6 6.4.7-4.8 4.3 1.4 6.4L0 34l-5.8 3.4 1.4-6.4-4.8-4.3 6.4-.7z"/></g>`;
+    const regalo = (x, y, l, c) => `<g transform="translate(${x} ${y})"><rect width="${l}" height="${l}" rx="1" fill="${c}"/><path class="na-lazo" d="M${l / 2} 0v${l}M0 ${l / 2}h${l}M${l / 2} 0l-3-3M${l / 2} 0l3-3"/></g>`;
+    const guirnalda = Array.from({ length: 6 }, (_, i) => `M${i * 53.4} -27q26.7 14 53.4 0`).join('');
+    const focos = Array.from({ length: 24 }, (_, i) => { const f = (i % 4 + .5) / 4; return bola(Math.round(Math.floor(i / 4) * 53.4 + 53.4 * f), Math.round(-26 + 28 * f * (1 - f)), i); }).join('');
+    const nieve = Array.from({ length: 22 }, (_, i) => `<circle class="na-copo" cx="${(i * 67) % 316 + 2}" cy="-30" r="${1 + (i % 3) * .5}" style="--t:${5 + (i % 4)}s; --d:${-(i % 11) * .6}s"/>`).join('');
+    return `<g class="ln-navidad"><path class="na-cuerda" d="${guirnalda}"/>${focos}${arbol(24)}${arbol(298)}
+        ${regalo(2, 81, 12, '#fbbf24')}${regalo(36, 84, 10, '#38bdf8')}${regalo(272, 83, 11, '#4ade80')}${regalo(309, 82, 11, '#c084fc')}${nieve}</g>`;
+}
+
+const esFiestaNavidad = () => { const h = new Date(); return h.getMonth() === 11 || (h.getMonth() === 0 && h.getDate() <= 6); };
+
+function lineaHoyHtml(d) {
+    const s = estadoLinea(d);
+    const rodillos = [22, 72, 122, 172, 222, 272, 298].map(x => `<g class="ln-rodillo" style="transform-origin:${x}px 101px"><circle cx="${x}" cy="101" r="6"/><path d="M${x - 4} 101h8M${x} 97v8"/></g>`).join('');
+    return `<section class="hoy-linea ${d.modo}${s.pct >= 100 ? ' fiesta' : ''}" data-desde="${d.desde}" data-hasta="${d.hasta}" data-meta="${d.meta}" data-modo="${d.modo}">
+        <svg viewBox="0 -28 320 140" role="img" aria-label="Línea de producción: ${s.texto}, ${s.pct} por ciento">
+            ${lineaTallerSvg()}
+            ${esFiestaNavidad() ? navidadSvg() : ''}
+            ${LINEA_TECNICOS.map(tecnicoSvg).join('')}
+            <path class="ln-riel" d="M8 -20H312"/>
+            <g class="ln-producto" style="transform: translateX(${s.pct * 1.9}px)">
+                <g transform="translate(49 92) scale(1.16) translate(-49 -92)">
+                <rect class="ln-molde" x="24" y="34" width="50" height="58" rx="4"/>
+                <g class="ln-pieza" style="--n:0"><rect class="ln-caja" x="24" y="34" width="50" height="58" rx="4"/></g>
+                <g class="ln-pieza" style="--n:1"><rect class="ln-placa" x="29" y="39" width="40" height="48" rx="2"/></g>
+                <g class="ln-pieza" style="--n:2"><g class="ln-breaker"><rect x="33" y="43" width="8" height="14"/><rect x="45" y="43" width="8" height="14"/><rect x="57" y="43" width="8" height="14"/></g></g>
+                <g class="ln-pieza" style="--n:3"><path class="ln-cable-r" d="M37 57v10q0 5 8 5h8"/><path class="ln-cable-a" d="M49 57v22"/><path class="ln-cable-v" d="M61 57v10q0 8-12 12"/><rect class="ln-bornes" x="34" y="78" width="30" height="6"/></g>
+                <g class="ln-pieza" style="--n:4"><rect class="ln-puerta" x="24" y="34" width="50" height="58" rx="4"/><circle class="ln-piloto a" cx="37" cy="47" r="4"/><circle class="ln-piloto b" cx="49" cy="47" r="4"/><circle class="ln-piloto c" cx="61" cy="47" r="4"/><rect class="ln-visor" x="35" y="57" width="28" height="13" rx="2"/><path class="ln-rayo" d="M51 73l-7 9h5l-2 8 8-11h-5z"/></g>
+                <g class="ln-carga"></g>
+                <g class="ln-fogonazo"><path d="M49 34v-9M36 37l-7-7M62 37l7-7M28 48h-9M70 48h9"/></g>
+            </g></g>
+            <g class="ln-grua" style="transform: translateX(${s.pct * 1.9}px)">
+                <rect x="34" y="-24" width="30" height="8" rx="2"/>
+                <path class="ln-cable" d="M49 -16v27"/><g class="ln-gancho"><path d="M49 11v5M39 16h20M41 16l-3 7M57 16l3 7"/></g>
+            </g>
+            <rect class="ln-faja" x="10" y="93" width="300" height="16" rx="8"/>
+            <path class="ln-dientes" d="M18 93.5H302"/>
+            ${rodillos}
+            ${fiestaSvg()}
+        </svg>
+        <div class="ln-pie"><span id="lineaTexto">${s.texto}</span><b id="lineaPct">${s.pct}%</b></div>
+        <div class="ln-barra"><i id="lineaBarra" style="width:${s.pct}%"></i></div>
+    </section>`;
+}
+
+// Mueve el tablero y agrega las piezas que ya tocan (al dibujar y en cada segundo del reloj)
+function actualizarLinea() {
+    const el = document.querySelector('.hoy-linea');
+    if (!el) return;
+    const s = estadoLinea({ ...el.dataset, meta: Number(el.dataset.meta) });
+    el.querySelectorAll('.ln-pieza').forEach((p, i) => p.classList.toggle('on', i < s.piezas));
+    el.querySelectorAll('.ln-grua, .ln-producto').forEach(g => { g.style.transform = `translateX(${s.pct * 1.9}px)`; });
+    const modo = el.dataset.modo, turno = modo === 'activa' && s.pct < 100 ? LINEA_TURNO[s.piezas] : null;
+    const centro = 49 + s.pct * 1.9;
+    const puesto = c => Math.round(c + (s.pct < 35 ? 52 : -52));   // al inicio de la banda no cabe a la izquierda
+    // los que esperan ocupan puestos libres: lejos del tablero y del compañero que trabaja
+    const libres = [104, 140, 176, 212, 244].filter(c => Math.abs(c - centro) > 46 && (!turno || Math.abs(c - puesto(centro)) > 34));
+    el.querySelectorAll('.ln-tec').forEach((g, i) => {
+        const tec = LINEA_TECNICOS[i], trabaja = Boolean(turno && turno[0] === i);
+        const derecha = trabaja && s.pct < 35;
+        let x = trabaja ? puesto(centro) : tec.base;
+        if (!trabaja && modo === 'activa' && libres.length) {
+            const cerca = libres.reduce((a, b) => Math.abs(b - tec.base) < Math.abs(a - tec.base) ? b : a);
+            x = libres.splice(libres.indexOf(cerca), 1)[0];
+            g.style.opacity = '';
+        } else g.style.opacity = !trabaja && modo === 'activa' ? '0' : '';
+        g.classList.toggle('trabaja', trabaja);
+        g.classList.toggle('izq', derecha);
+        g.dataset.tarea = trabaja ? turno[1] : '';
+        g.style.transform = `translate(${x}px, 94px) scale(${trabaja ? 1.14 : .96}) translate(0px, -94px)`;
+        if (Number(g.dataset.x) !== x) {                          // camina mientras cambia de puesto
+            g.dataset.x = x;
+            g.classList.add('camina');
+            clearTimeout(g._paso);
+            g._paso = setTimeout(() => g.classList.remove('camina'), 1600);
+        }
+    });
+    el.classList.toggle('fiesta', s.pct >= 100);
+    const actual = el.querySelectorAll('.ln-pieza')[s.piezas - 1], carga = el.querySelector('.ln-carga');
+    el.querySelectorAll('.ln-pieza').forEach(p => p.classList.toggle('montando', p === actual));
+    if (carga && carga.dataset.pieza !== String(s.piezas)) {       // copia de la pieza en curso, colgada del gancho
+        carga.dataset.pieza = String(s.piezas);
+        carga.innerHTML = actual ? actual.innerHTML : '';
+    }
+    el.classList.toggle('soldando', Boolean(turno && s.piezas === 5));
+    const hoy = new Date(), mano = (id, g) => { const m = document.getElementById(id); if (m) m.style.transform = `rotate(${g}deg)`; };
+    mano('lnHora', (hoy.getHours() % 12) * 30 + hoy.getMinutes() / 2); mano('lnMinuto', hoy.getMinutes() * 6);
+    const poner = (id, v) => { const n = document.getElementById(id); if (n && n.textContent !== v) n.textContent = v; };
+    poner('lineaTexto', s.texto); poner('lineaPct', s.pct + '%');
+    const barra = document.getElementById('lineaBarra'); if (barra) barra.style.width = s.pct + '%';
+}
+
 function renderHomePage() {
     currentMode = modoAutomatico();
     currentPage = 'home';
@@ -4853,6 +5097,7 @@ function renderHomePage() {
         document.body.appendChild(balloonContainer);
     }
 
+    const hoyEntra = !mainContent.querySelector('.hoy-card');   // la animación de entrada solo al llegar, no en cada repintado
     mainContent.innerHTML = `
             <div class="credencial-wrapper">
                 ${!empleado.foto_url || empleado.foto_url.trim() === '' ? `
@@ -4874,26 +5119,16 @@ function renderHomePage() {
                 ${window.TcPestanas.barra('inicio', [
                     { id: 'hoy', texto: 'Hoy', icono: 'fa-clock' },
                     { id: 'credencial', texto: 'Mi credencial', icono: 'fa-id-card' }])}
-                <div data-pest="hoy">
-                <div style="border-radius: 20px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 8px 24px -8px rgba(15,23,42,.12); background: #fff;">
-                    <div class="status-section">
-                        <div class="status-title" style="white-space: nowrap !important; font-size: clamp(9px, 2.8vw, 11.5px) !important; text-align: center; display: block; width: 100%; letter-spacing: 0.5px; margin-bottom: 10px;">ESTADO DE ASISTENCIA - HOY</div>
-                        <div class="status-grid">
-                            <!-- Tarjeta Unificada de Entrada y Salida Lado a Lado (1 sola fila) -->
-                            <div class="status-card unified" style="width: 100%; display: flex; flex-direction: row !important; align-items: center; justify-content: space-around; padding: 12px 16px; border-radius: 14px;">
-                                <div class="unified-item" style="flex: 1; text-align: center;">
-                                    <div class="unified-label" style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">ENTRADA</div>
-                                    <div class="unified-value ${tieneEntrada ? 'success' : 'pending'}" style="font-size: 17px; font-weight: 800; margin-top: 2px;">${horaEntradaMostrar}</div>${tieneEntrada ? comprobanteHoyHtml('ENTRADA', entradaHoyReg) : ''}
-                                </div>
-                                <div class="unified-divider" style="width: 1px; height: 32px; background: #e2e8f0; margin: 0 10px;"></div>
-                                <div class="unified-item" style="flex: 1; text-align: center;">
-                                    <div class="unified-label" style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">SALIDA</div>
-                                    <div class="unified-value ${tieneSalida ? 'success' : 'pending'}" style="font-size: 17px; font-weight: 800; margin-top: 2px;">${horaSalidaMostrar}</div>${tieneSalida ? comprobanteHoyHtml('SALIDA', salidaHoyReg) : ''}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <div data-pest="hoy" class="hoy-pagina${hoyEntra ? ' hoy-entra' : ''}">
+                ${tarjetaHoyHtml({ primerNombre, tieneEntrada, tieneSalida, horaEntradaMostrar, horaSalidaMostrar,
+                    ausente: Boolean(configEstado && !tieneEntrada && !tieneSalida), actual: statusActual.label,
+                    compEntrada: tieneEntrada ? comprobanteHoyHtml('ENTRADA', entradaHoyReg) : '', compSalida: tieneSalida ? comprobanteHoyHtml('SALIDA', salidaHoyReg) : '' })}
+                ${lineaHoyHtml({
+                    modo: (configEstado && !tieneEntrada && !tieneSalida) || (tieneEntrada && statusActual.label.includes('PERMISO')) ? 'pausa'
+                        : tieneSalida ? 'listo' : tieneEntrada ? 'activa' : 'espera',
+                    desde: /^\d{1,2}:\d{2}/.test(horaEntradaMostrar) ? horaEntradaMostrar.slice(0, 5) : '',
+                    hasta: tieneSalida && /^\d{1,2}:\d{2}/.test(horaSalidaMostrar) ? horaSalidaMostrar.slice(0, 5) : '',
+                    meta: horarioPropioApp().salida })}
                 <!-- SECCIÓN REPORTE FUERA DE ÁREA / ESTADO DE HOY -->
                 ${(configEstado && !tieneEntrada && !tieneSalida) ? `
                     <div class="card-reporte-fuera-confirmado" style="margin-top: 14px; margin-bottom: 8px; border-radius: 16px; border: 1.5px solid ${configEstado.border}; background: ${configEstado.bg}; padding: 14px 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.04); text-align: left;">
@@ -5062,6 +5297,8 @@ function renderHomePage() {
         `;
 
     window.TcPestanas.montar(mainContent, 'inicio', { inicial: 'hoy' });
+    // Las piezas caen una tras otra al llegar; en los repintados aparecen ya puestas
+    if (hoyEntra) setTimeout(actualizarLinea, 350); else actualizarLinea();
     actualizarBotonPrincipal();
 
     // ====== RELOJ EN VIVO ======
@@ -5092,6 +5329,9 @@ function renderHomePage() {
         const timeStr = `${hh}:${mm}:${ss}`;
 
         if (clockEl) clockEl.textContent = timeStr;
+        const tr = document.getElementById('hoyTranscurrido');
+        if (tr) tr.textContent = tiempoTranscurrido(tr.dataset.desde, tr.dataset.hasta);
+        if (ahora.getSeconds() === 0) actualizarLinea();
         if (btnTime) {
             if (btnTime.getAttribute('data-completa') === 'true') {
                 if (!btnTime.textContent || btnTime.textContent === '--:--:--') {
