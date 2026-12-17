@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "id": "2026-12-17-visitas-porteria",
+      "fecha": "2026-12-17",
+      "titulo": "Visitas sin cita: estado más claro",
+      "texto": "Un visitante sin cita que ya llegó ahora aparece «En portería» en lugar de «Por llegar». Si no llegó a registrarse su entrada, aparece «No ingresó».",
+      "para": "todos",
+      "tarjeta": false
+    },
+    {
       "id": "2026-12-17-app-externos",
       "fecha": "2026-12-17",
       "titulo": "App más simple para servicios externos",

@@ -81,6 +81,9 @@
     if (e === 'en_curso') return `<span class="va-est va-est-dentro"><i class="gv-pulso"></i>En las instalaciones${v.entradaEn ? `<small>desde ${horaDe(v.entradaEn)}</small>` : ''}</span>`;
     if (e === 'pendiente') return `<span class="va-est va-est-pendiente"><i class="gv-parpadeo"></i>Por aprobar</span>`;
     if (e === 'invitada') return `<span class="va-est va-est-invitada"><i class="fas fa-hourglass-half va-gira"></i> Esperando sus datos</span>`;
+    // Sin cita: ya está en la puerta; 'aprobada' solo significa que la portería aún no registra la entrada
+    if (v.origen === 'porteria' && e === 'aprobada' && v.fecha === hoy) return `<span class="va-est va-est-llegar"><i class="fas fa-door-open gv-tic"></i> En portería</span>`;
+    if (v.origen === 'porteria' && (e === 'aprobada' || e === 'no_asistio')) return `<span class="va-est va-est-no"><i class="fas fa-ban"></i> No ingresó</span>`;
     if (e === 'aprobada' && v.fecha === hoy) return `<span class="va-est va-est-llegar"><i class="fas fa-clock gv-tic"></i> Por llegar</span>`;
     if (e === 'aprobada') return `<span class="va-est va-est-ok"><i class="fas fa-calendar-check"></i> Confirmada</span>`;
     if (e === 'concluida') return `<span class="va-est va-est-fin"><i class="fas fa-check"></i> Concluida${v.salidaEn ? `<small>salió ${horaDe(v.salidaEn)}</small>` : ''}</span>`;
