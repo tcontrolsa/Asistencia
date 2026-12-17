@@ -108,6 +108,7 @@ self.addEventListener('fetch', event => {
       url.hostname.includes('drive.google.com') ||
       url.hostname === '192.168.10.129' ||
       url.hostname.includes('trycloudflare.com') ||
+      url.hostname.endsWith('tcontrolapp.com') ||
       (url.hostname.includes('cloudflare.com') && url.hostname !== 'cdnjs.cloudflare.com') || // cdnjs sí se cachea (paso 4)
       url.port === '2785' ||
       url.port === '8081') {

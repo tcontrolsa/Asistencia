@@ -240,7 +240,8 @@ function registrarUrlTunel_(p) {
   var nombre = String(p.nombre || '').toUpperCase();
   var url = String(p.url || '').trim();
   if (['WHATSAPP', 'HISTORICO'].indexOf(nombre) === -1) return { ok: false, error: 'Nombre de túnel no válido' };
-  if (url && !/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(url)) return { ok: false, error: 'URL no válida' };
+  // temporal (trycloudflare) o fija, del dominio propio del sistema
+  if (url && !/^https:\/\/[a-z0-9-]+\.(trycloudflare|tcontrolapp)\.com$/.test(url)) return { ok: false, error: 'URL no válida' };
   props.setProperty('TUNEL_URL_' + nombre, url);
   // Seguridad etapa 1: la URL que lee la app (Firestore) la escribe Apps Script con la cuenta de servicio, para que
   // los túneles no necesiten la llave pública cuando se cierren las reglas de 'configuracion'
