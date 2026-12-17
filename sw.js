@@ -192,7 +192,11 @@ self.addEventListener('fetch', event => {
             return limpiar(cachedResponse);
           }
           if (event.request.mode === 'navigate') {
-            return caches.match('./index.html').then(r => r || caches.match(OFFLINE_URL)).then(limpiar);
+            // Con Cloudflare la app se guarda como './' y no como './index.html' (y la actualización forzada borra la copia inicial)
+            return caches.match('./index.html', { ignoreSearch: true })
+              .then(r => r || caches.match('./', { ignoreSearch: true }))
+              .then(r => r || caches.match(OFFLINE_URL))
+              .then(r => limpiar(r) || new Response('Sin conexión', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));
           }
           return new Response('', {
             status: 503,
