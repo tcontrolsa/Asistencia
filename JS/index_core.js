@@ -6621,8 +6621,8 @@ async function renderProfilePage() {
         { id: 'datos', texto: 'Mis datos', icono: 'fa-user-gear' },
         { id: 'ajustes', texto: 'Dispositivo y ayuda', icono: 'fa-sliders' }])}
 
-                <!-- Tarjeta de Vacaciones / Régimen de Modalidad -->
-                ${(typeof esEmpleadoPasante === 'function' && esEmpleadoPasante(empleado)) ? `
+                <!-- Tarjeta de Vacaciones / Régimen de Modalidad (no aplica a servicios externos) -->
+                ${esPersonalExternoApp() ? '' : ((typeof esEmpleadoPasante === 'function' && esEmpleadoPasante(empleado)) ? `
                 <div class="glass-card mt-3" data-pest="datos" style="padding: 20px 18px; border-radius: 20px; background: linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(245,243,255,0.9) 100%); box-shadow: 0 8px 30px rgba(0,0,0,0.04); border: 1px solid rgba(221,214,254,0.8); display: flex; align-items: center; justify-content: space-between; position: relative; overflow: hidden;">
                     <div style="text-align: left;">
                         <h5 class="fw-bold mb-1" style="font-size: 14.5px; color: #6d28d9; display: flex; align-items: center; gap: 8px; letter-spacing: -0.2px;"><i class="fas fa-user-graduate" style="color: #7c3aed;"></i> Régimen de Pasantía</h5>
@@ -6642,7 +6642,7 @@ async function renderProfilePage() {
                         <div class="spinner-border text-light" role="status" style="width:16px; height:16px; border-width:2px;"></div>
                     </div>
                 </div>
-                `}
+                `)}
 
                 <!-- Tarjeta de Edición de Perfil y Contraseña -->
                 <div class="glass-card mt-3" data-pest="datos" style="padding: 22px 18px; border-radius: 20px; background: rgba(255,255,255,0.9); box-shadow: 0 8px 30px rgba(0,0,0,0.04); border: 1px solid rgba(255,255,255,0.8); text-align: left;">
@@ -8493,6 +8493,8 @@ function ordenPagina(p) {
 }
 
 async function navigateTo(page) {
+    // un aviso o enlace no abre a un externo una sección que no tiene
+    if (esPersonalExternoApp() && PAGINAS_NO_EXTERNOS.includes(page)) page = 'home';
     const anterior = currentPage;
     currentPage = page;
     document.body.dataset.pagina = page;   // los elementos flotantes (p. ej. la distancia) se ocultan fuera de Inicio
@@ -8696,7 +8698,25 @@ function renderCampoPage() {
 }
 
 // El botón «Campo» existe para el encargado de un proyecto y para quien necesita seguir en uno cuyas fechas vencieron
+// Servicios externos (2026-12-17): la app solo les muestra lo que usan (Inicio, Almuerzo, Resumen, Perfil, Novedades;
+// Desarrollo si se les evalúa y Consultorio a quien atiende las citas médicas)
+const PAGINAS_NO_EXTERNOS = ['permisos', 'pagos', 'carne', 'visitas', 'citas', 'campo', 'extras', 'epp', 'eppdespacho', 'sugerencias'];
+function actualizarVistaExterno() {
+    const externo = esPersonalExternoApp();
+    document.body.classList.toggle('es-externo', externo);
+    document.body.classList.remove('externo-evaluado', 'externo-medico');
+    if (!externo || !empleado || !empleado.id) return;
+    firebase.firestore().collection('empleados').doc(String(empleado.id)).get().then(d => {
+        const f = d.data() || {};
+        const rol = String(f.evaluacion_rol || '').toUpperCase();
+        document.body.classList.toggle('externo-evaluado', !!rol && rol !== 'NO APLICA');
+        document.body.classList.toggle('externo-medico', f.medico_citas === true);
+        ajustarLayout();
+    }).catch(() => { });
+}
+
 function actualizarAccesoCampo() {
+    actualizarVistaExterno();
     // Citas médicas: solo personal de la empresa
     const navCitas = document.getElementById('navItemCitas');
     if (navCitas && empleado && empleado.id) {

@@ -68,6 +68,15 @@
     </script>
     <!-- =================================== -->
     <link rel="stylesheet" href="./CSS/emergencias.css?v=20261216_leg">
+    <style>
+        /* Servicios externos: solo lo que usan (JS/index_core.js actualizarVistaExterno) */
+        body.es-externo #navItemPermisos, body.es-externo #navItemPagos, body.es-externo #navItemCarne,
+        body.es-externo #navItemVisitas, body.es-externo #navItemCitas, body.es-externo #navItemCampo,
+        body.es-externo #navItemExtras, body.es-externo #navItemMisEpp, body.es-externo #navItemEpp,
+        body.es-externo #navItemSugerencias { display: none !important; }
+        body.es-externo:not(.externo-evaluado) #navItemDesarrollo { display: none !important; }
+        body:not(.externo-medico) #navItemConsultorio { display: none !important; }
+    </style>
 </head>
 
 <body>
@@ -258,6 +267,9 @@
                         <span>Visitas</span>
                     </button>
                     <!-- Citas médicas (JS/citas.js): oculto hasta que el administrador principal lo habilita; nunca para servicios externos -->
+                    <button class="nav-item" id="navItemConsultorio" type="button" onclick="location.href='consultorio.html'">
+                        <i class="fas fa-stethoscope"></i><span>Consultorio</span>
+                    </button>
                     <button class="nav-item" id="navItemCitas" data-page="citas" style="display:none">
                         <i class="fas fa-user-doctor"></i>
                         <span>Citas médicas</span>
@@ -327,7 +339,7 @@
     <script src="./JS/credencial_campo.js?v=20261208_c4"></script>
     <script src="./JS/supervisor/supervisor_emergencias.js?v=20261029_03"></script>
     <script src="./JS/citas.js?v=20261211_cit2"></script>
-    <script src="./JS/index_core.js?v=20261216_leg"></script>
+    <script src="./JS/index_core.js?v=20261217_ext"></script>
 </body>
 
 </html>

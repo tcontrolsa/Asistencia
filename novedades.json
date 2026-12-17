@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "id": "2026-12-17-app-externos",
+      "fecha": "2026-12-17",
+      "titulo": "App más simple para servicios externos",
+      "texto": "El personal externo ve solo lo que usa: Inicio, Almuerzo, Resumen, Perfil y Novedades, más Desarrollo si se le evalúa o Consultorio para quien atiende las citas médicas.",
+      "para": "supervisores",
+      "tarjeta": false
+    },
+    {
       "id": "2026-12-16-legibilidad",
       "fecha": "2026-12-16",
       "titulo": "Textos más fáciles de leer",
