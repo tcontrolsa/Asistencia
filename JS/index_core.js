@@ -4728,28 +4728,32 @@ function tiempoTranscurrido(desde, hasta) {
 // Línea de producción del Inicio: un tablero eléctrico que se arma sobre la banda conforme avanza la jornada
 const LINEA_PIEZAS = ['Gabinete', 'Placa de montaje', 'Protecciones', 'Cableado', 'Puerta y pilotos'];
 const LINEA_UMBRAL = [0, 15, 35, 60, 82];   // % de la jornada en que entra cada pieza
+// En Navidad el tablero lleva una sexta pieza: la estrella que luego se coloca en el árbol
+const piezasLinea = () => esFiestaNavidad() ? [...LINEA_PIEZAS, 'Estrella de Navidad'] : LINEA_PIEZAS;
+const umbralesLinea = () => esFiestaNavidad() ? [...LINEA_UMBRAL, 92] : LINEA_UMBRAL;
 
 // Avance: desde la entrada hasta la hora de salida del horario propio. Con la salida marcada, el tablero queda listo.
 function estadoLinea(d) {
     const min = v => { const m = /^(\d{1,2}):(\d{2})/.exec(v || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
     const ent = min(d.desde);
     if (d.modo === 'espera' || ent === null) return { pct: 0, piezas: 0, texto: d.modo === 'pausa' ? 'Línea en pausa' : 'Marca tu entrada para encender la línea' };
-    if (d.modo === 'listo') return { pct: 100, piezas: 5, texto: '¡Tablero terminado y entregado!' };
+    if (d.modo === 'listo') return { pct: 100, piezas: umbralesLinea().length, texto: '¡Tablero terminado y entregado!' };
     const ahora = new Date();
     const hasta = min(d.hasta) ?? (ahora.getHours() * 60 + ahora.getMinutes());
     const pct = Math.max(0, Math.min(100, Math.round((hasta - ent) * 100 / Math.max(60, d.meta - ent))));
-    const piezas = LINEA_UMBRAL.filter(u => pct >= u).length;
-    const texto = d.modo === 'pausa' ? 'Línea en pausa' : pct >= 100 ? 'Tablero completo: registra tu salida' : 'Armando: ' + LINEA_PIEZAS[piezas - 1].toLowerCase();
+    const piezas = umbralesLinea().filter(u => pct >= u).length;
+    const texto = d.modo === 'pausa' ? 'Línea en pausa' : pct >= 100 ? 'Tablero completo: registra tu salida' : 'Armando: ' + piezasLinea()[piezas - 1].toLowerCase();
     return { pct, piezas, texto };
 }
 
 // Tres técnicos que se turnan: cada etapa del armado la hace uno, con su herramienta; los demás esperan atrás
-const LINEA_TECNICOS = [{ casco: '#facc15', base: 112 }, { casco: '#f8fafc', base: 160 }, { casco: '#38bdf8', base: 208 }];
-const LINEA_TURNO = [null, [0, 'guiar'], [0, 'placa'], [1, 'destornillador'], [2, 'cable'], [0, 'taladro']];   // según piezas puestas
+const LINEA_TECNICOS = [{ casco: '#facc15', base: 112, piel: '#e8b48c' }, { casco: '#f8fafc', base: 160, piel: '#b9794d' }, { casco: '#38bdf8', base: 208, piel: '#e8b48c', coleta: true }];
+const LINEA_TURNO = [null, [0, 'guiar'], [0, 'placa'], [1, 'destornillador'], [2, 'cable'], [0, 'taladro'], [1, 'guiar']];   // según piezas puestas
 
-function tecnicoSvg(tec, i) {
+function tecnicoSvg(tec, i, arbol, extra) {
     const pierna = c => `<g class="tc-pierna ${c}"><path class="tc-pantalon" d="M-4.5 72h9l-1 23h-7z"/><path class="tc-bota" d="M-5 93h9q4 0 4 4h-13z"/></g>`;
-    return `<g class="ln-tec" data-i="${i}" data-x="${tec.base}" style="transform: translate(${tec.base}px, 94px) scale(.96) translate(0px, -94px)"><g class="tc-lado"><g class="tc-cuerpo" style="--o:${i}">
+    const raiz = arbol ? `<g class="tec-arbol tec-${arbol}" style="--o:${i}">` : `<g class="ln-tec" data-i="${i}" data-x="${tec.base}" style="transform: translate(${tec.base}px, 94px) scale(.96) translate(0px, -94px)">`;
+    return `${raiz}<g class="tc-lado"><g class="tc-cuerpo" style="--o:${i}">
         <ellipse class="tc-sombra" cx="1" cy="95" rx="15" ry="3"/>
         <g class="tc-brazo-atras"><path class="tc-manga-atras" d="M-5 54l-4 11 5 8"/></g>
         ${pierna('atras')}${pierna('delante')}
@@ -4757,10 +4761,11 @@ function tecnicoSvg(tec, i) {
         <path class="tc-chaleco" d="M-10 72v-18q1-6 6-7l3 8 5-8q6 2 6 8v17z"/>
         <path class="tc-reflejo" d="M-10 62h20M-10 67h20"/>
         <rect class="tc-cinturon" x="-10" y="71" width="20" height="4" rx="1"/><rect class="tc-bolsa" x="-9" y="73" width="6" height="7" rx="1"/>
-        <rect class="tc-piel" x="-2" y="42" width="6" height="6"/>
+        <rect class="tc-piel" x="-2" y="42" width="6" height="6" style="fill:${tec.piel}"/>
         <g class="tc-cabeza">
-            <path class="tc-piel" d="M-6 37q0-9 8-9t8 9l2 3-2 1q-1 6-7 6-9 0-9-10z"/>
-            <circle class="tc-oreja" cx="-1" cy="38" r="2"/><circle class="tc-ojo" cx="6" cy="36.5" r="1.1"/>
+            ${tec.coleta ? `<path class="tc-pelo" d="M-6 34q-9 1-9 11q1 6 5 7q-2-6 1-9q3-3 4-5z"/>` : `<path class="tc-pelo" d="M-6 36q-2 6 0 10l3-2z"/>`}
+            <path class="tc-piel" style="fill:${tec.piel}" d="M-6 37q0-9 8-9t8 9l2 3-2 1q-1 6-7 6-9 0-9-10z"/>
+            <circle class="tc-oreja" cx="-1" cy="38" r="2" style="fill:${tec.piel}"/><circle class="tc-ojo" cx="6" cy="36.5" r="1.1"/>
             <path class="tc-trazo" d="M4 33.5h4M5 43q2 1 3 0"/>
             <path class="tc-casco" style="fill:${tec.casco}" d="M-9 33q0-11 11-11t10 11z"/><rect class="tc-casco" style="fill:${tec.casco}" x="-10" y="32" width="25" height="2.6" rx="1.3"/>
             <path class="tc-brillo" d="M-5 28q3-4 8-4"/>
@@ -4768,15 +4773,24 @@ function tecnicoSvg(tec, i) {
         <g class="tc-brazo">
             <path class="tc-manga" d="M2 53l7 12"/>
             <g class="tc-ante">
-                <path class="tc-manga" d="M9 65l11-3"/><circle class="tc-mano" cx="21" cy="62" r="3"/>
+                <path class="tc-manga" d="M9 65l11-3"/><circle class="tc-mano" cx="21" cy="62" r="3" style="fill:${tec.piel}"/>
                 <g class="h h-placa"><rect x="20" y="52" width="13" height="18" rx="1.5"/><path d="M23 56h7M23 61h7M23 66h7"/></g>
                 <g class="h h-destornillador"><rect x="21" y="60" width="8" height="4.5" rx="2"/><path d="M29 62.2h10"/></g>
                 <g class="h h-cable"><circle cx="23" cy="68" r="6"/><circle cx="23" cy="68" r="3.5"/><path d="M25 61q8-6 14 1"/></g>
                 <g class="h h-taladro"><path class="tl-cuerpo" d="M19 56h13v7h-6l-2 8h-5l2-9z"/><path class="tl-broca" d="M32 59.5h8"/></g>
+                <g class="h h-estrella"><path d="${estrellaD(27, 49, 10, 4.2)}"/></g>
+                <g class="h h-enchufe"><rect x="20" y="58" width="8" height="9" rx="1.6"/><path d="M28 60.5h4M28 64.5h4"/></g>
                 <g class="tc-chispa"><path d="M42 58l4-4M43 61h6M42 64l4 4M39 55l1-5"/></g>
             </g>
         </g>
-    </g></g></g>`;
+    </g></g>${extra || ''}</g>`;
+}
+
+// Estrella de cinco puntas centrada en (cx, cy): R punta, r hueco
+function estrellaD(cx, cy, R, r) {
+    let d = '';
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? r : R; d += (i ? 'L' : 'M') + (cx + k * Math.cos(a)).toFixed(1) + ' ' + (cy + k * Math.sin(a)).toFixed(1); }
+    return d + 'z';
 }
 
 // Fondo del taller: techo, engranajes, tablero de mando, operarios y brazo robótico (quedan detrás de la banda)
@@ -4838,6 +4852,175 @@ function navidadSvg() {
         ${regalo(2, 81, 12, '#fbbf24')}${regalo(36, 84, 10, '#38bdf8')}${regalo(272, 83, 11, '#4ade80')}${regalo(309, 82, 11, '#c084fc')}${nieve}</g>`;
 }
 
+// Segunda escena de Navidad: un técnico sube la estrella al gran árbol; otros traen la caja de TCONTROL que da la electricidad.
+// Conectan el árbol, se encienden las luces (que titilan) y la estrella, y su luz guía al pesebre.
+function cajaTcontrolSvg() {
+    return `<g class="ar-carro">
+        <rect x="-72" y="80" width="50" height="4" rx="1" fill="#475569"/>
+        <g class="ca-rueda"><circle cx="-64" cy="89" r="6" fill="#1f2937" stroke="#94a3b8" stroke-width="1.5"/><path d="M-64 84v10M-69 89h10" stroke="#94a3b8" stroke-width="1.2"/></g><g class="ca-rueda"><circle cx="-30" cy="89" r="6" fill="#1f2937" stroke="#94a3b8" stroke-width="1.5"/><path d="M-30 84v10M-35 89h10" stroke="#94a3b8" stroke-width="1.2"/></g>
+        <path d="M-24 82L-19 60" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+        <rect x="-70" y="46" width="46" height="34" rx="3" fill="#1f2937" stroke="#e2e8f0" stroke-width="1.5"/>
+        <rect x="-70" y="46" width="46" height="5" rx="2" fill="#dc2626"/>
+        <rect class="ca-luz" x="-72" y="44" width="50" height="38" rx="5" fill="none" stroke="#fde047" stroke-width="3"/>
+        <image href="./assets/images/logo-blanco.png" x="-66" y="54" width="38" height="13"/>
+        <path class="ca-rayo" d="M-40 68l-5 6h4l-2 5 7-7h-4z"/>
+        <circle class="ca-led" cx="-58" cy="75" r="2.2"/><circle class="ca-led b" cx="-51" cy="75" r="2.2"/>
+        <path d="M-71 52h4M-27 52h4M-71 78h4M-27 78h4" stroke="#94a3b8" stroke-width="1.4"/>
+        <circle cx="-72" cy="73" r="2.6" fill="#0f172a" stroke="#94a3b8" stroke-width="1"/>
+    </g>`;
+}
+
+function escenaArbolSvg() {
+    const colores = ['#fde68a', '#f87171', '#60a5fa', '#4ade80', '#fb923c', '#e879f9'];
+    const piso = [[196, 4], [186, 14], [207, 14], [178, 28], [196, 26], [214, 28], [168, 44], [186, 42], [206, 42], [224, 44], [158, 62], [178, 60], [196, 58], [214, 60], [234, 62], [146, 80], [166, 78], [186, 76], [206, 76], [226, 78], [246, 80], [138, 90], [162, 92], [196, 90], [232, 92], [254, 90]];
+    const focos = piso.map(([x, y], i) => {
+        const c = colores[(i * 5 + (i >> 2)) % 6], p = (1.5 + (i * 37 % 29) / 10).toFixed(1), d = -((i * 53 % 31) / 10).toFixed(1), e = ((100 - y) / 104 * 2).toFixed(2);
+        return `<g class="ar-foco v${i % 3}" style="--e:${e}s; --p:${p}s; --d:${d}s"><circle class="ar-bruma" cx="${x}" cy="${y}" r="7" fill="${c}"/><circle class="ar-bombilla" cx="${x}" cy="${y}" r="2.4" fill="${c}"/><circle cx="${x - .8}" cy="${y - .8}" r=".8" fill="#fff" opacity=".85"/></g>`;
+    }).join('');
+    const bolas = [[188, 36, '#dc2626'], [208, 52, '#f59e0b'], [172, 70, '#dc2626'], [220, 72, '#38bdf8'], [196, 70, '#f59e0b'], [152, 86, '#a855f7'], [240, 86, '#dc2626']].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="3.2" fill="${c}" stroke="rgba(0,0,0,.25)" stroke-width=".6"/>`).join('');
+    const cielo = Array.from({ length: 16 }, (_, i) => `<circle class="na-luz" cx="${(i * 53 + 11) % 316 + 2}" cy="${-24 + (i * 29) % 70}" r="${i % 3 ? .9 : 1.4}" fill="#fff" style="--d:${(i % 7) * .35}s"/>`).join('');
+    const copos = Array.from({ length: 18 }, (_, i) => `<circle class="na-copo" cx="${(i * 71) % 316 + 2}" cy="-30" r="${1 + (i % 3) * .5}" style="--t:${5 + (i % 4)}s; --d:${-(i % 9) * .7}s"/>`).join('');
+    const peldanos = Array.from({ length: 9 }, (_, i) => { const u = .06 + i * .105; return `M${(258 - 48 * u - 4).toFixed(1)} ${(98 - 86 * u).toFixed(1)}h8`; }).join('');
+    const camino = 'M265 85C262 99 240 106 226 102S216 100 211 97';
+    return `<g class="esc-arbol">
+        <defs>
+            <linearGradient id="arCielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1736"/><stop offset="1" stop-color="#1e3a8a"/></linearGradient>
+            <radialGradient id="arHalo"><stop offset="0" stop-color="#fef08a" stop-opacity=".95"/><stop offset="1" stop-color="#fde047" stop-opacity="0"/></radialGradient>
+            <linearGradient id="arHaz" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fef08a" stop-opacity=".05"/><stop offset="1" stop-color="#fef08a" stop-opacity=".7"/></linearGradient>
+        </defs>
+        <rect x="-4" y="-30" width="328" height="144" fill="url(#arCielo)"/>
+        ${cielo}
+        <path class="ar-nieve" d="M-4 97q40-5 80 0t80 0 80 0 80 0 40 0V114H-4z"/>
+        <ellipse class="ar-suelo-luz" cx="196" cy="98" rx="90" ry="9" fill="url(#arHalo)"/>
+        <path class="ar-haz" d="M193 -6L199 -6L74 46L34 46z" fill="url(#arHaz)"/>
+        <g class="ar-pesebre" transform="translate(1 97) scale(1.1) translate(-32 -97)">
+            <rect class="ar-fondo" x="46" y="56" width="78" height="41"/>
+            <ellipse class="ar-ox" cx="61" cy="86" rx="10" ry="7"/><circle class="ar-ox" cx="51" cy="80" r="4.4"/><path class="ar-ox" d="M47 77l-3-5 5 2zM55 76l2-5 2 5z"/>
+            <ellipse class="ar-burro" cx="109" cy="86" rx="9" ry="6.5"/><circle class="ar-burro" cx="118" cy="80" r="4"/><path class="ar-burro" d="M115 77l-1-8 4 6zM121 77l3-7 1 8z"/>
+            <rect class="ar-poste" x="42" y="50" width="6" height="47"/><rect class="ar-poste" x="122" y="50" width="6" height="47"/>
+            <path class="ar-techo" d="M32 56L85 28l53 28z"/><path class="ar-paja" d="M44 53l41-22M58 55l27-15M126 53L85 31M112 55L85 40"/><path class="ar-techo-nieve" d="M34 55q12-5 22-9t18-13q4-3 11-5 7 2 11 5 8 9 18 13t24 9"/>
+            <ellipse class="ar-heno" cx="85" cy="96" rx="36" ry="4"/>
+            <path class="ar-cuna" d="M71 89h28l-4 8H75z"/><ellipse class="ar-paja-cuna" cx="85" cy="89" rx="12" ry="2.5"/>
+            <circle class="ar-aureola" cx="85" cy="86" r="15" fill="url(#arHalo)"/>
+            <ellipse class="ar-pañal" cx="85" cy="88" rx="6" ry="3"/><circle class="ar-piel" cx="85" cy="85" r="3.6"/>
+            <path class="ar-maria" d="M54 97q0-17 9-20 9 3 9 20z"/><circle class="ar-piel" cx="63" cy="74" r="4.4"/><path class="ar-velo" d="M57 76q6-12 12 0q-2 2-6 2t-6-2z"/>
+            <path class="ar-jose" d="M98 97q0-20 9-24 9 4 9 24z"/><circle class="ar-piel" cx="107" cy="70" r="4.4"/><path class="ar-barba" d="M103 71q4 7 8 0z"/><path class="ar-baston" d="M118 97V64"/>
+            <g transform="translate(16 0)"><ellipse class="ar-oveja" cx="26" cy="92" rx="7" ry="5"/><circle class="ar-cabeza-oveja" cx="19" cy="91" r="2.8"/><path class="ar-pata-oveja" d="M22 96v3M30 96v3"/></g>
+            <g transform="translate(55 97) scale(.62) translate(-26 -97)"><g style="animation-delay:-.6s"><ellipse class="ar-oveja" cx="26" cy="92" rx="7" ry="5"/><circle class="ar-cabeza-oveja" cx="19" cy="91" r="2.8"/><path class="ar-pata-oveja" d="M22 96v3M30 96v3"/></g></g>
+            <g class="ar-llama" transform="translate(139 0)"><path class="ar-pata-llama" d="M-5 93v6M-1.5 93v6M3 93v6M6.5 93v6"/><ellipse class="ar-lana-llama" cx="1" cy="90" rx="8.6" ry="5.2"/><path class="ar-cola-llama" d="M9 88q3-1 3 2z"/><g class="ar-cuello-llama"><path class="ar-lana-llama" d="M-5 88L-9.4 73.5 -5.8 72.5 -1.6 87z"/><ellipse class="ar-cara-llama" cx="-9.2" cy="71.6" rx="3.3" ry="2.3"/><ellipse class="ar-cara-llama" cx="-11.4" cy="72.4" rx="1.7" ry="1.3"/><path class="ar-cara-llama" d="M-8.2 69.6l.3-3.2 1.7 2.6zM-6 70.4l1-3 1.2 2.9z"/><circle class="ar-perro-ojo" cx="-9.6" cy="71" r=".6"/><path class="ar-bufanda" d="M-5.6 79.5l5-2.4"/></g></g>
+            <g class="ar-perro"><g transform="translate(-58 1)"><ellipse cx="176" cy="92.2" rx="6.5" ry="3.7"/><circle cx="170" cy="88.6" r="3"/><ellipse cx="167.2" cy="89.9" rx="2.2" ry="1.4"/><circle class="ar-perro-ojo" cx="165.7" cy="89.5" r=".75"/><path class="ar-perro-oreja" d="M168 86.4l-1.4 4.2 3-1.8z"/><path class="ar-perro-cola" d="M181.5 90.8q2.2-.4 3.2-3.6"/><path class="ar-pata-perro" d="M172 95.5v2.8M180 95.5v2.8"/><circle class="ar-perro-ojo" cx="168.6" cy="88" r=".6"/></g></g>
+            <g transform="translate(46 47) rotate(-27)"><g class="ar-gallo"><path class="ar-gallo-cola" d="M3.4 -1.4q5-6 6.6-1.6-3 .2-4.4 3z"/><ellipse class="ar-gallo-cuerpo" cx="0" cy="0" rx="4.2" ry="2.9"/><circle class="ar-gallo-cuerpo" cx="-4" cy="-3.4" r="2"/><path class="ar-gallo-cresta" d="M-5.4 -5.4q.8-1.6 1.6-.3q.8-1.4 1.4.2z"/><path class="ar-paloma-pico" d="M-6 -3.2l-1.8.6 1.8.6z"/><path class="ar-gallo-pata" d="M-.8 2.6v1.6M1 2.6v1.6"/></g></g>
+            <g class="ar-paloma"><ellipse cx="85" cy="23.4" rx="4.2" ry="2.7"/><circle cx="88.6" cy="21" r="1.9"/><path class="ar-paloma-pico" d="M90.4 21.2l2 .5-2 .6z"/><path class="ar-paloma-ala" d="M83.4 23q2.6-2.8 5-.4q-2.6 2.2-5 .4z"/><path d="M80.6 24l-3.6 1.4 3.6.6z"/></g>
+        </g>
+        <rect class="ar-tronco" x="190" y="92" width="12" height="8"/>
+        <path class="ar-pino" d="M196 -2L226 30H166z"/><path class="ar-pino" d="M196 14L240 56H152z"/><path class="ar-pino" d="M196 36L252 78H140z"/><path class="ar-pino" d="M196 58L262 96H130z"/>
+        <path class="ar-hielo" d="M178 24q9 5 18 0t18 0M166 50q15 6 30 0t30 0M152 72q22 7 44 0t44 0M142 90q27 7 54 0t54 0"/>
+        ${bolas}${focos}
+        <rect class="ar-pedestal" x="206" y="77" width="9" height="21" rx="1.6"/><rect class="ar-toma-cara" x="211.5" y="79.5" width="3" height="7" rx=".8"/>
+        <g class="ar-conexion"><path class="ar-cordon" d="M221 83Q227 90 220 97"/><rect class="ar-enchufe-fijo" x="214" y="80" width="7" height="6" rx="1.3"/></g>
+        <path class="ar-chispa" d="M216 83l-5-6M216 83l6-5M216 83l1-8M216 83l7 1M216 83l5 4"/>
+        <path class="ar-escalera" d="M258 98L210 12M266 98L218 12"/><path class="ar-peldanos" d="${peldanos}"/>
+        <path class="ar-cable" d="${camino}" pathLength="100"/><path class="ar-flujo" d="${camino}" pathLength="100"/>
+        ${tecnicoSvg(LINEA_TECNICOS[0], 0, 'a')}
+        ${tecnicoSvg(LINEA_TECNICOS[1], 1, 'b', cajaTcontrolSvg())}
+        ${tecnicoSvg(LINEA_TECNICOS[2], 2, 'c')}
+        <g class="ar-estrella">
+            <circle class="ar-halo" cx="196" cy="-8" r="26" fill="url(#arHalo)"/>
+            <circle class="ar-onda" cx="196" cy="-8" r="6"/>
+            <path class="ar-destello" d="M196 -26v-5M196 10v5M178 -8h-5M214 -8h5M183 -21l-4-4M209 -21l4-4M183 5l-4 4M209 5l4 4"/>
+            <path class="ar-rayos" d="M196 -32v-6M196 16v6M172 -8h-6M220 -8h6M179 -25l-4-4M213 -25l4-4M179 9l-4 4M213 9l4 4"/>
+            <path class="ar-estrella-apagada" d="${estrellaD(196, -8, 12, 5)}"/>
+            <path class="ar-estrella-p" d="${estrellaD(196, -8, 12, 5)}"/>
+        </g>
+        ${copos}
+    </g>`;
+}
+
+// El camión de TCONTROL: lleva el letrero con el logo de una escena a la otra mientras la cámara se desplaza
+function camionSvg() {
+    const focos = Array.from({ length: 11 }, (_, i) => {
+        const x = 8 + i * 4.6;
+        return `<circle class="cm-foco" cx="${x.toFixed(1)}" cy="43" r="1.3" style="--d:${(i % 4) * -.25}s" fill="${['#fde68a', '#f87171', '#60a5fa', '#4ade80'][i % 4]}"/>`;
+    }).join('');
+    const rueda = cx => `<g class="cm-rueda"><circle cx="${cx}" cy="96" r="7" fill="#1f2937" stroke="#94a3b8" stroke-width="1.5"/><circle cx="${cx}" cy="96" r="2.2" fill="#94a3b8"/><path d="M${cx} 90v12M${cx - 6} 96h12" stroke="#94a3b8" stroke-width="1"/></g>`;
+    return `<g class="esc-camion">
+        <ellipse cx="48" cy="103" rx="54" ry="3" fill="rgba(0,0,0,.3)"/>
+        <g class="cm-polvo"><circle cx="-4" cy="99" r="3"/><circle cx="-12" cy="96" r="2.2" style="--d:.2s"/><circle cx="-20" cy="100" r="2.6" style="--d:.4s"/></g>
+        <g class="cm-bota">
+            <rect x="0" y="82" width="63" height="7" rx="1.5" fill="#334155"/>
+            <rect x="0" y="89" width="63" height="3" fill="#1e293b"/>
+            <g class="cm-letrero">
+                <rect x="5" y="38" width="53" height="44" rx="3" fill="#1f2937" stroke="#e2e8f0" stroke-width="1.5"/>
+                <rect x="5" y="38" width="53" height="6" rx="2" fill="#dc2626"/>
+                <image href="./assets/images/logo-blanco.png" x="9" y="52" width="45" height="15"/>
+                <path d="M31 72l-4 5h3l-1.5 4 5.5-6h-3.2z" fill="#fde047"/>
+                ${focos}
+                <path d="${estrellaD(31, 32, 6, 2.6)}" fill="#facc15" stroke="#a16207" stroke-width=".6"/>
+            </g>
+            <path d="M63 92V60H80L90 74L96 76V92Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1"/>
+            <path d="M67 63H78L86 74H67Z" fill="#bae6fd" stroke="#0f172a" stroke-width=".8"/>
+            <rect x="92" y="84" width="6" height="6" rx="1.5" fill="#94a3b8"/>
+            <circle cx="93.5" cy="80" r="2.4" fill="#fef08a"/>
+            <path class="cm-faro" d="M95 80l34-9v18z" fill="url(#arHaz)"/>
+        </g>
+        ${rueda(12)}${rueda(28)}${rueda(78)}
+    </g>`;
+}
+
+// Escena intermedia: la carretera. El camión de TCONTROL cruza este escenario con el letrero del logo y sale por el borde;
+// al repetirse el ciclo vuelve a entrar por la izquierda
+function rutaSvg() {
+    const estrellas = Array.from({ length: 14 }, (_, i) => `<circle class="na-luz" cx="${(i * 47 + 13) % 312 + 4}" cy="${-22 + (i * 31) % 52}" r="${i % 3 ? .9 : 1.4}" fill="#fff" style="--d:${(i % 7) * .35}s"/>`).join('');
+    const copos = Array.from({ length: 12 }, (_, i) => `<circle class="na-copo" cx="${(i * 83) % 316 + 2}" cy="-30" r="${1 + (i % 3) * .5}" style="--t:${5 + (i % 4)}s; --d:${-(i % 9) * .7}s"/>`).join('');
+    const torre = x => `<g class="rt-torre"><path d="M${x - 8} 84L${x - 2} 38h4l6 46M${x - 5} 62h10M${x - 7} 73h14M${x - 11} 42h22M${x - 8} 50h16"/></g>`;
+    const poste = x => `<g class="rt-poste"><path d="M${x} 94V50q0-6 6-6h7"/><circle class="rt-halo" cx="${x + 13}" cy="47" r="10" fill="url(#arHalo)"/><circle cx="${x + 13}" cy="47" r="2.6" fill="#fef08a"/><path d="${estrellaD(x, 44, 4.2, 1.8)}" fill="#facc15"/></g>`;
+    return `<g class="esc-ruta">
+        <defs>
+            <linearGradient id="rtCielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1736"/><stop offset="1" stop-color="#4338ca"/></linearGradient>
+            <clipPath id="rtRecorte"><rect x="-6" y="-28" width="332" height="140"/></clipPath>
+        </defs>
+        <rect x="-6" y="-28" width="332" height="140" fill="url(#rtCielo)"/>
+        ${estrellas}
+        <circle cx="268" cy="-8" r="16" fill="#fef9c3" opacity=".18"/><circle cx="268" cy="-8" r="8.5" fill="#fef9c3"/><circle cx="272" cy="-10" r="7" fill="#c7d2fe" opacity=".35"/>
+        <path d="M-6 66Q40 46 82 62T170 58T250 64T326 52V96H-6Z" fill="#1b2a63"/>
+        <path d="M-6 80Q60 66 120 77T240 74T326 80V96H-6Z" fill="#141f4d"/>
+        <g class="rt-cables"><path d="M50 42Q105 54 158 42T262 42"/><path class="rt-pulso" d="M50 42Q105 54 158 42T262 42"/></g>
+        ${torre(56)}${torre(164)}${torre(268)}
+        <path d="M-6 91Q40 85 80 90T160 89T240 90T326 87V98H-6Z" fill="#dbe5f1"/>
+        ${poste(30)}${poste(138)}${poste(246)}
+        <rect x="-6" y="95" width="332" height="17" fill="#1f2937"/>
+        <path d="M-6 95.5H326" stroke="#475569" stroke-width="1.2"/>
+        <path class="rt-lineas" d="M-22 108H340"/>
+        ${copos}
+        <g clip-path="url(#rtRecorte)">${camionSvg()}</g>
+    </g>`;
+}
+
+// En Navidad la escena se repite durante la jornada: tras una pausa, la estrella (si ya está en el tablero) sale hacia el árbol,
+// el camión de TCONTROL cruza la carretera con el logo, la cámara llega al árbol, los técnicos llevan la caja de TCONTROL, conectan el árbol y se encienden las luces y la estrella
+const ESCENA_NAVIDAD = {
+    primera: 2500, pausa: 14000,   // ms antes de la primera escena y entre una y otra
+    fases: [['estrella', 1700], ['pan', 1300], ['ruta', 3200], ['llega', 1300], ['entra', 2800], ['sube', 3500], ['coloca', 1600], ['conecta', 2400], ['enciende', 8000], ['vuelve', 2600]]
+};
+function secuenciaNavidad(el) {
+    if (el._sec || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    el._sec = true;
+    const activo = () => el.isConnected && (el.classList.contains('activa') || el.classList.contains('listo'));
+    const parar = () => { el._sec = false; delete el.dataset.fase; };
+    const correr = (lista, i) => {
+        if (!activo()) return parar();
+        if (i >= lista.length) return reposo(ESCENA_NAVIDAD.pausa);
+        el.dataset.fase = lista[i][0];
+        setTimeout(() => correr(lista, i + 1), lista[i][1]);
+    };
+    const reposo = ms => {
+        if (!activo()) return parar();
+        el.dataset.fase = 'reposo';
+        setTimeout(() => correr(ESCENA_NAVIDAD.fases.filter(([f]) => f !== 'estrella' || el.querySelector('.ln-pieza-estrella.on')), 0), ms);   // sin estrella en el tablero se salta su salida
+    };
+    reposo(ESCENA_NAVIDAD.primera);
+}
+
 const esFiestaNavidad = () => { const h = new Date(); return h.getMonth() === 11 || (h.getMonth() === 0 && h.getDate() <= 6); };
 
 function lineaHoyHtml(d) {
@@ -4845,9 +5028,12 @@ function lineaHoyHtml(d) {
     const rodillos = [22, 72, 122, 172, 222, 272, 298].map(x => `<g class="ln-rodillo" style="transform-origin:${x}px 101px"><circle cx="${x}" cy="101" r="6"/><path d="M${x - 4} 101h8M${x} 97v8"/></g>`).join('');
     return `<section class="hoy-linea ${d.modo}${s.pct >= 100 ? ' fiesta' : ''}" data-desde="${d.desde}" data-hasta="${d.hasta}" data-meta="${d.meta}" data-modo="${d.modo}">
         <svg viewBox="0 -28 320 140" role="img" aria-label="Línea de producción: ${s.texto}, ${s.pct} por ciento">
+            <defs><clipPath id="lnRecorte"><rect x="0" y="-28" width="320" height="140"/></clipPath></defs>
+            <g clip-path="url(#lnRecorte)">
+            <g class="esc-linea">
             ${lineaTallerSvg()}
             ${esFiestaNavidad() ? navidadSvg() : ''}
-            ${LINEA_TECNICOS.map(tecnicoSvg).join('')}
+            ${LINEA_TECNICOS.map((tec, i) => tecnicoSvg(tec, i)).join('')}
             <path class="ln-riel" d="M8 -20H312"/>
             <g class="ln-producto" style="transform: translateX(${s.pct * 1.9}px)">
                 <g transform="translate(49 92) scale(1.16) translate(-49 -92)">
@@ -4857,6 +5043,7 @@ function lineaHoyHtml(d) {
                 <g class="ln-pieza" style="--n:2"><g class="ln-breaker"><rect x="33" y="43" width="8" height="14"/><rect x="45" y="43" width="8" height="14"/><rect x="57" y="43" width="8" height="14"/></g></g>
                 <g class="ln-pieza" style="--n:3"><path class="ln-cable-r" d="M37 57v10q0 5 8 5h8"/><path class="ln-cable-a" d="M49 57v22"/><path class="ln-cable-v" d="M61 57v10q0 8-12 12"/><rect class="ln-bornes" x="34" y="78" width="30" height="6"/></g>
                 <g class="ln-pieza" style="--n:4"><rect class="ln-puerta" x="24" y="34" width="50" height="58" rx="4"/><circle class="ln-piloto a" cx="37" cy="47" r="4"/><circle class="ln-piloto b" cx="49" cy="47" r="4"/><circle class="ln-piloto c" cx="61" cy="47" r="4"/><rect class="ln-visor" x="35" y="57" width="28" height="13" rx="2"/><path class="ln-rayo" d="M51 73l-7 9h5l-2 8 8-11h-5z"/></g>
+                ${esFiestaNavidad() ? `<g class="ln-pieza ln-pieza-estrella" style="--n:5"><path class="ln-estrella-p" d="${estrellaD(49, 21, 12, 5)}"/></g><g class="ln-brillos">${[[30, 20, 0], [68, 18, .35], [40, 6, .7], [60, 4, 1.05], [49, -4, 1.4]].map(([x, y, d]) => `<path style="--d:${d}s" d="${estrellaD(x, y, 3.6, 1.5)}"/>`).join('')}</g>` : ''}
                 <g class="ln-carga"></g>
                 <g class="ln-fogonazo"><path d="M49 34v-9M36 37l-7-7M62 37l7-7M28 48h-9M70 48h9"/></g>
             </g></g>
@@ -4868,6 +5055,9 @@ function lineaHoyHtml(d) {
             <path class="ln-dientes" d="M18 93.5H302"/>
             ${rodillos}
             ${fiestaSvg()}
+            </g>
+            ${esFiestaNavidad() ? rutaSvg() + escenaArbolSvg() : ''}
+            </g>
         </svg>
         <div class="ln-pie"><span id="lineaTexto">${s.texto}</span><b id="lineaPct">${s.pct}%</b></div>
         <div class="ln-barra"><i id="lineaBarra" style="width:${s.pct}%"></i></div>
@@ -4907,6 +5097,7 @@ function actualizarLinea() {
         }
     });
     el.classList.toggle('fiesta', s.pct >= 100);
+    if (esFiestaNavidad() && (modo === 'activa' || modo === 'listo')) secuenciaNavidad(el);
     const actual = el.querySelectorAll('.ln-pieza')[s.piezas - 1], carga = el.querySelector('.ln-carga');
     el.querySelectorAll('.ln-pieza').forEach(p => p.classList.toggle('montando', p === actual));
     if (carga && carga.dataset.pieza !== String(s.piezas)) {       // copia de la pieza en curso, colgada del gancho

@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "id": "2026-12-18-estrella-navidad",
+      "fecha": "2026-12-18",
+      "titulo": "La estrella de Navidad",
+      "texto": "En Inicio → Hoy, durante la jornada y hasta el 6 de enero, el tablero lleva una estrella. Cada tanto, un camión de TCONTROL lleva el logo por la carretera, los técnicos conectan el gran árbol con su caja de energía, suben la estrella y se encienden las luces. Su luz guía hasta el pesebre.",
+      "para": "todos",
+      "tarjeta": false
+    },
+    {
       "id": "2026-12-17-inicio-hoy",
       "fecha": "2026-12-17",
       "titulo": "Inicio tiene nueva cara",

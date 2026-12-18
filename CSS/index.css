@@ -5386,6 +5386,7 @@
 .tc-trazo { stroke: #5b3a26; stroke-width: 1; fill: none; stroke-linecap: round; }
 .tc-casco { stroke: #111827; stroke-width: .7; }
 .tc-brillo { stroke: rgba(255,255,255,.85); stroke-width: 1.4; fill: none; stroke-linecap: round; }
+.tc-pelo { fill: #2b1b12; }
 .tc-manga, .tc-manga-atras { fill: none; stroke: #3457c4; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
 .tc-manga-atras { stroke: #1e3483; }
 .tc-mano { fill: #e8b48c; }
@@ -5472,6 +5473,198 @@
 @keyframes lnGancho { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
 @keyframes lnLuz { 50% { opacity: .35; } }
 
+/* Navidad: la estrella es la sexta pieza del tablero; luego se coloca en el árbol (escena 2) y la enciende la caja de TCONTROL */
+.ln-estrella-p, .ar-estrella-p { fill: #fde047; stroke: #a16207; stroke-width: .8; stroke-linejoin: round; }
+.ln-pieza-estrella { transform-box: fill-box; transform-origin: center; }
+.ln-pieza-estrella .ln-estrella-p { animation: arBrilla 1.6s ease-in-out infinite; }
+.hoy-linea[data-fase="estrella"] .ln-pieza-estrella.on { animation: lnEstrellaSale 1.6s ease-in forwards; }
+.hoy-linea[data-fase="pan"] .ln-pieza-estrella,
+.hoy-linea[data-fase="ruta"] .ln-pieza-estrella,
+.hoy-linea[data-fase="llega"] .ln-pieza-estrella,
+.hoy-linea[data-fase="entra"] .ln-pieza-estrella,
+.hoy-linea[data-fase="sube"] .ln-pieza-estrella,
+.hoy-linea[data-fase="coloca"] .ln-pieza-estrella,
+.hoy-linea[data-fase="conecta"] .ln-pieza-estrella,
+.hoy-linea[data-fase="enciende"] .ln-pieza-estrella,
+.hoy-linea[data-fase="vuelve"] .ln-pieza-estrella { opacity: 0; transition: none; }
+.tec-arbol .h, .tec-arbol .tc-chispa { display: none; }
+.h-estrella path { fill: #fde047; stroke: #a16207; stroke-width: .8; stroke-linejoin: round; }
+.h-enchufe rect { fill: #111827; stroke: #e2e8f0; stroke-width: .8; } .h-enchufe path { stroke: #e2e8f0; stroke-width: 1.8; stroke-linecap: round; }
+.tec-arbol .tc-lado { transform: scaleX(-1); }
+.hoy-linea.fiesta .tec-arbol .tc-brazo, .hoy-linea.fiesta .tec-arbol .tc-brazo-atras { animation: none; }
+.hoy-linea .tec-arbol .tc-cuerpo, .hoy-linea.fiesta .tec-arbol .tc-cuerpo, .hoy-linea.activa .tec-arbol .tc-cuerpo { animation: tcRespira 2.8s ease-in-out infinite; animation-delay: calc(var(--o) * .7s); }
+.ar-nieve { fill: #e2e8f0; } .ar-tronco { fill: #5b3a12; }
+.ar-pino { fill: #0f4a2b; stroke: #052e16; stroke-width: 1; stroke-linejoin: round; transition: fill 1.2s ease; }
+.ar-hielo { fill: none; stroke: #e2e8f0; stroke-width: 2; stroke-linecap: round; opacity: .7; }
+.ar-escalera { fill: none; stroke: #b45309; stroke-width: 2; stroke-linecap: round; }
+.ar-peldanos { fill: none; stroke: #d97706; stroke-width: 1.6; stroke-linecap: round; }
+.ar-fondo { fill: #2a1a0c; } .ar-poste { fill: #7c4a17; } .ar-techo { fill: #a16207; stroke: #713f12; stroke-width: 1.2; stroke-linejoin: round; }
+.ar-paja { fill: none; stroke: #facc15; stroke-width: 1; opacity: .55; } .ar-techo-nieve { fill: none; stroke: #f8fafc; stroke-width: 3; stroke-linecap: round; }
+.ar-heno { fill: #ca8a04; } .ar-cuna { fill: #92400e; } .ar-paja-cuna { fill: #facc15; } .ar-pañal { fill: #f8fafc; } .ar-piel { fill: #f1c9a0; }
+.ar-maria { fill: #1d4ed8; } .ar-velo { fill: #e0f2fe; } .ar-jose { fill: #92400e; } .ar-barba { fill: #3f2a14; } .ar-baston { fill: none; stroke: #7c4a17; stroke-width: 2; stroke-linecap: round; }
+.ar-ox { fill: #78716c; } .ar-burro { fill: #a8a29e; } .ar-oveja { fill: #f8fafc; } .ar-cabeza-oveja { fill: #1f2937; } .ar-pata-oveja { stroke: #1f2937; stroke-width: 1.4; }
+.ar-perro { fill: #b45309; } .ar-perro-oreja { fill: #78350f; } .ar-perro-ojo { fill: #0f172a; }
+.ar-pata-perro { stroke: #92400e; stroke-width: 1.6; stroke-linecap: round; }
+.ar-perro-cola { fill: none; stroke: #b45309; stroke-width: 1.8; stroke-linecap: round; transform-box: fill-box; transform-origin: left bottom; animation: arCola .7s ease-in-out infinite alternate; }
+.ar-paloma { fill: #f8fafc; animation: arPaloma 3.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
+.ar-paloma-pico { fill: #fb923c; } .ar-paloma-ala { fill: #cbd5e1; }
+.ar-lana-llama { fill: #e7d9bd; } .ar-cara-llama { fill: #c2a67e; } .ar-pata-llama { stroke: #a8895c; stroke-width: 1.5; stroke-linecap: round; } .ar-cola-llama { fill: #e7d9bd; }
+.ar-bufanda { fill: none; stroke: #dc2626; stroke-width: 2.4; stroke-linecap: round; }
+.ar-cuello-llama { transform-box: fill-box; transform-origin: right bottom; animation: arLlama 5s ease-in-out infinite; }
+.ar-gallo-cuerpo { fill: #b45309; } .ar-gallo-cola { fill: #0f766e; } .ar-gallo-cresta { fill: #dc2626; } .ar-gallo-pata { stroke: #f59e0b; stroke-width: .8; stroke-linecap: round; }
+.ar-gallo { animation: arPaloma 3.2s ease-in-out infinite; animation-delay: -1.1s; transform-box: fill-box; transform-origin: center bottom; }
+@keyframes arLlama { 0%, 55%, 100% { transform: rotate(0); } 70%, 85% { transform: rotate(-9deg); } }
+@keyframes arCola { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
+@keyframes arPaloma { 0%, 70%, 100% { transform: translateY(0) rotate(0); } 78% { transform: translateY(-.8px) rotate(-5deg); } 86% { transform: translateY(0) rotate(3deg); } }
+.ar-pesebre { opacity: .5; transition: opacity 1.4s ease 2.2s; }
+.ar-aureola, .ar-suelo-luz, .ar-haz { opacity: 0; transition: opacity 1.4s ease 2.2s; }
+/* luces del árbol: cada foco con su propio ritmo (suave, entrecortado o con falso contacto) */
+.ar-foco { opacity: .12; transition: opacity .35s ease var(--e); }
+.ar-bruma { fill-opacity: .32; }
+.ar-bruma, .ar-bombilla { animation: arParpadea var(--p) ease-in-out infinite; animation-delay: var(--d); }
+.ar-foco.v1 .ar-bruma, .ar-foco.v1 .ar-bombilla { animation-name: arTitila; animation-timing-function: linear; }
+.ar-foco.v2 .ar-bruma, .ar-foco.v2 .ar-bombilla { animation-name: arRara; animation-timing-function: linear; animation-duration: calc(var(--p) * 2.4); }
+/* toma, cable y flujo de energía */
+.ar-pedestal { fill: #475569; stroke: #cbd5e1; stroke-width: .8; } .ar-toma-cara { fill: #0f172a; }
+.ar-conexion { opacity: 0; } .ar-cordon { fill: none; stroke: #111827; stroke-width: 1.6; stroke-linecap: round; } .ar-enchufe-fijo { fill: #111827; stroke: #e2e8f0; stroke-width: .8; }
+.hoy-linea[data-fase="conecta"] .ar-conexion { opacity: 1; transition: opacity .2s ease 1.5s; }
+.hoy-linea[data-fase="enciende"] .ar-conexion, .hoy-linea[data-fase="vuelve"] .ar-conexion { opacity: 1; }
+.ca-rueda { transform-box: fill-box; transform-origin: center; }
+.hoy-linea[data-fase="entra"] .tec-b .ca-rueda { animation: lnGira .7s linear infinite; }
+.ar-destello { fill: none; stroke: #fde047; stroke-width: 1.6; stroke-linecap: round; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.hoy-linea[data-fase="coloca"] .ar-destello { animation: arChispa .9s ease-out 1s both; }
+.ln-brillos path { fill: #fef08a; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.hoy-linea[data-fase="estrella"] .ln-brillos path { animation: lnBrillo 1.6s ease-out var(--d) infinite; }
+.ar-cabeza-oveja { transform-box: fill-box; transform-origin: right center; animation: arPasta 3.2s ease-in-out infinite; }
+.hoy-linea[data-fase="enciende"] .ar-aureola { animation: arBrilla 2.4s ease-in-out infinite; }
+.hoy-linea[data-fase="conecta"] .tec-c .h-enchufe { animation: arSumeEnchufe .01s linear 1.5s forwards; }
+@keyframes arSumeEnchufe { to { opacity: 0; } }
+@keyframes lnBrillo { 0% { opacity: 0; transform: translateY(6px) scale(.3); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-16px) scale(1.2); } }
+@keyframes arPasta { 0%, 55%, 100% { transform: rotate(0); } 70%, 85% { transform: rotate(24deg) translateY(1px); } }
+.ar-chispa { fill: none; stroke: #fde047; stroke-width: 1.6; stroke-linecap: round; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.ar-cable, .ar-flujo { fill: none; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; }
+.ar-cable { stroke: #111827; stroke-width: 2.6; }
+.ar-flujo { stroke: #fde047; stroke-width: 1.6; stroke-dasharray: 8 92; stroke-dashoffset: 0; opacity: 0; }
+/* caja de TCONTROL */
+.ca-luz { opacity: 0; } .ca-rayo { fill: #fde047; opacity: .35; } .ca-led { fill: #64748b; }
+/* estrella del árbol: apagada al colocarla, se enciende con la electricidad */
+.ar-estrella { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.ar-estrella-apagada { fill: #8f8a54; stroke: #4b4620; stroke-width: .8; stroke-linejoin: round; }
+.ar-estrella-p, .ar-halo, .ar-rayos, .ar-onda { opacity: 0; }
+.ar-estrella-p { transition: opacity .4s ease 2s; }
+.ar-halo { animation: arBrilla 1.8s ease-in-out infinite; }
+.ar-rayos { fill: none; stroke: #fde047; stroke-width: 1.6; stroke-linecap: round; transform-box: fill-box; transform-origin: center; animation: lnGira 9s linear infinite; }
+.ar-onda { fill: none; stroke: #fef08a; stroke-width: 2; transform-box: fill-box; transform-origin: center; }
+/* tres escenarios en fila: fábrica, carretera y árbol; la cámara los recorre */
+.esc-ruta { transform: translateX(330px); pointer-events: none; }
+.esc-arbol { transform: translateX(660px); pointer-events: none; }
+.hoy-linea[data-fase="pan"] .esc-linea, .hoy-linea[data-fase="ruta"] .esc-linea { transform: translateX(-330px); }
+.hoy-linea[data-fase="llega"] .esc-linea, .hoy-linea[data-fase="entra"] .esc-linea, .hoy-linea[data-fase="sube"] .esc-linea, .hoy-linea[data-fase="coloca"] .esc-linea,
+.hoy-linea[data-fase="conecta"] .esc-linea, .hoy-linea[data-fase="enciende"] .esc-linea { transform: translateX(-660px); }
+.hoy-linea[data-fase="pan"] .esc-ruta, .hoy-linea[data-fase="ruta"] .esc-ruta { transform: translateX(0); }
+.hoy-linea[data-fase="llega"] .esc-ruta, .hoy-linea[data-fase="entra"] .esc-ruta, .hoy-linea[data-fase="sube"] .esc-ruta, .hoy-linea[data-fase="coloca"] .esc-ruta,
+.hoy-linea[data-fase="conecta"] .esc-ruta, .hoy-linea[data-fase="enciende"] .esc-ruta { transform: translateX(-330px); }
+.hoy-linea[data-fase="pan"] .esc-arbol, .hoy-linea[data-fase="ruta"] .esc-arbol { transform: translateX(330px); }
+.hoy-linea[data-fase="llega"] .esc-arbol, .hoy-linea[data-fase="entra"] .esc-arbol, .hoy-linea[data-fase="sube"] .esc-arbol, .hoy-linea[data-fase="coloca"] .esc-arbol,
+.hoy-linea[data-fase="conecta"] .esc-arbol, .hoy-linea[data-fase="enciende"] .esc-arbol { transform: translateX(0); }
+.hoy-linea[data-fase="pan"] .esc-linea, .hoy-linea[data-fase="pan"] .esc-ruta, .hoy-linea[data-fase="pan"] .esc-arbol,
+.hoy-linea[data-fase="llega"] .esc-linea, .hoy-linea[data-fase="llega"] .esc-ruta, .hoy-linea[data-fase="llega"] .esc-arbol { transition: transform 1.3s ease-in-out; }
+.hoy-linea[data-fase="vuelve"] .esc-linea, .hoy-linea[data-fase="vuelve"] .esc-ruta, .hoy-linea[data-fase="vuelve"] .esc-arbol { transition: transform 2.4s ease-in-out; }
+/* carretera: el camión con el logo cruza su escenario y sale por el borde; al repetirse vuelve a entrar */
+.esc-camion { transform: translateX(-125px); }
+.hoy-linea[data-fase="ruta"] .esc-camion { transform: translateX(345px); transition: transform 3.1s cubic-bezier(.3, .15, .7, .85); }
+.hoy-linea[data-fase="llega"] .esc-camion, .hoy-linea[data-fase="entra"] .esc-camion, .hoy-linea[data-fase="sube"] .esc-camion, .hoy-linea[data-fase="coloca"] .esc-camion,
+.hoy-linea[data-fase="conecta"] .esc-camion, .hoy-linea[data-fase="enciende"] .esc-camion { transform: translateX(345px); }
+.cm-rueda { transform-box: fill-box; transform-origin: center; }
+.hoy-linea[data-fase="ruta"] .cm-rueda { animation: lnGira .45s linear infinite; }
+.hoy-linea[data-fase="ruta"] .cm-bota { animation: cmBota .32s ease-in-out infinite alternate; }
+.cm-foco { opacity: .9; }
+.hoy-linea[data-fase="ruta"] .cm-foco { animation: arParpadea .9s ease-in-out infinite; animation-delay: var(--d); }
+.cm-faro { opacity: 0; }
+.hoy-linea[data-fase="ruta"] .cm-faro { opacity: .75; }
+.cm-polvo circle { fill: #e2e8f0; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.hoy-linea[data-fase="ruta"] .cm-polvo circle { animation: cmPolvo .8s ease-out infinite; animation-delay: var(--d, 0s); }
+.rt-torre path { fill: none; stroke: #7c8db5; stroke-width: 1.1; stroke-linecap: round; }
+.rt-cables path { fill: none; stroke: #7c8db5; stroke-width: .7; }
+.rt-cables .rt-pulso { stroke: #fde047; stroke-width: 1.3; stroke-dasharray: 5 60; opacity: .9; animation: rtFlujo 2.6s linear infinite; }
+.rt-poste path:first-child { fill: none; stroke: #94a3b8; stroke-width: 2; stroke-linecap: round; }
+.rt-halo { opacity: .55; animation: arBrilla 3s ease-in-out infinite; }
+.rt-lineas { fill: none; stroke: #fde68a; stroke-width: 1.6; stroke-dasharray: 12 10; }
+.hoy-linea[data-fase="ruta"] .rt-lineas { animation: rtRuta .5s linear infinite; }
+@keyframes cmBota { to { transform: translateY(-1.3px); } }
+@keyframes cmPolvo { 0% { opacity: .6; transform: translateX(0) scale(.5); } 100% { opacity: 0; transform: translateX(-12px) scale(1.8); } }
+@keyframes rtRuta { to { stroke-dashoffset: 22; } }
+@keyframes rtFlujo { to { stroke-dashoffset: -65; } }
+/* técnicos: A sube la estrella, B empuja la caja, C lleva el cable */
+.tec-a { transform: translate(345px, 41px) scale(.6); }
+.tec-b { transform: translate(372px, 41px) scale(.6); }
+.tec-c { transform: translate(345px, 41px) scale(.6); }
+.hoy-linea[data-fase="entra"] .tec-a { transform: translate(258px, 41px) scale(.6); transition: transform 2.7s linear; }
+.hoy-linea[data-fase="entra"] .tec-b { transform: translate(308px, 41px) scale(.6); transition: transform 2.7s linear; }
+.hoy-linea[data-fase="entra"] .tec-c { transform: translate(274px, 41px) scale(.6); transition: transform 2.7s linear; }
+.hoy-linea[data-fase="sube"] .tec-a { transform: translate(213px, -36px) scale(.6); transition: transform 3.4s linear; }
+.hoy-linea[data-fase="sube"] .tec-c { transform: translate(227px, 41px) scale(.6); transition: transform 3.4s linear; }
+.hoy-linea[data-fase="sube"] .tec-b,
+.hoy-linea[data-fase="coloca"] .tec-b,
+.hoy-linea[data-fase="conecta"] .tec-b,
+.hoy-linea[data-fase="enciende"] .tec-b,
+.hoy-linea[data-fase="vuelve"] .tec-b { transform: translate(308px, 41px) scale(.6); }
+.hoy-linea[data-fase="coloca"] .tec-a,
+.hoy-linea[data-fase="conecta"] .tec-a,
+.hoy-linea[data-fase="enciende"] .tec-a,
+.hoy-linea[data-fase="vuelve"] .tec-a { transform: translate(213px, -36px) scale(.6); }
+.hoy-linea[data-fase="coloca"] .tec-c,
+.hoy-linea[data-fase="conecta"] .tec-c,
+.hoy-linea[data-fase="enciende"] .tec-c,
+.hoy-linea[data-fase="vuelve"] .tec-c { transform: translate(227px, 41px) scale(.6); }
+.hoy-linea[data-fase="entra"] .tec-a .h-estrella,
+.hoy-linea[data-fase="sube"] .tec-a .h-estrella, .hoy-linea[data-fase="entra"] .tec-c .h-cable,
+.hoy-linea[data-fase="sube"] .tec-c .h-cable { display: inline; }
+.hoy-linea[data-fase="coloca"] .tec-c .h-enchufe,
+.hoy-linea[data-fase="conecta"] .tec-c .h-enchufe { display: inline; }
+.hoy-linea[data-fase="entra"] .tec-arbol .tc-pierna.delante, .hoy-linea[data-fase="sube"] .tec-a .tc-pierna.delante, .hoy-linea[data-fase="sube"] .tec-c .tc-pierna.delante { animation: tcPaso .7s ease-in-out infinite alternate; }
+.hoy-linea[data-fase="entra"] .tec-arbol .tc-pierna.atras, .hoy-linea[data-fase="sube"] .tec-a .tc-pierna.atras, .hoy-linea[data-fase="sube"] .tec-c .tc-pierna.atras { animation: tcPaso .7s ease-in-out infinite alternate-reverse; }
+.hoy-linea[data-fase="entra"] .tec-arbol .tc-brazo-atras, .hoy-linea[data-fase="sube"] .tec-a .tc-brazo-atras, .hoy-linea[data-fase="sube"] .tec-c .tc-brazo-atras { animation: tcPaso .7s ease-in-out infinite alternate-reverse; }
+.hoy-linea[data-fase="coloca"] .tec-a .tc-brazo, .hoy-linea[data-fase="conecta"] .tec-a .tc-brazo { animation: tcCelebra .9s ease-in-out infinite; }
+.hoy-linea[data-fase="conecta"] .tec-b .tc-ante { animation: tcAtornilla .5s ease-in-out infinite; }
+.hoy-linea[data-fase="conecta"] .tec-c .tc-ante { animation: tcCablea 1s ease-in-out infinite; }
+.hoy-linea[data-fase="enciende"] .tec-arbol .tc-brazo, .hoy-linea[data-fase="vuelve"] .tec-arbol .tc-brazo { animation: tcCelebra .9s ease-in-out infinite; animation-delay: calc(var(--o) * .2s); }
+.hoy-linea[data-fase="enciende"] .tec-arbol .tc-brazo-atras, .hoy-linea[data-fase="vuelve"] .tec-arbol .tc-brazo-atras { transform-origin: -5px 54px; animation: tcCelebraAtras .9s ease-in-out infinite; }
+/* secuencia: cable → estrella puesta → conexión → luces, estrella y pesebre */
+.hoy-linea[data-fase="sube"] .ar-cable { stroke-dashoffset: 0; transition: stroke-dashoffset 3.4s linear; }
+.hoy-linea[data-fase="coloca"] .ar-cable,
+.hoy-linea[data-fase="conecta"] .ar-cable,
+.hoy-linea[data-fase="enciende"] .ar-cable,
+.hoy-linea[data-fase="vuelve"] .ar-cable { stroke-dashoffset: 0; }
+.hoy-linea[data-fase="coloca"] .ar-estrella { animation: arPon .7s .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+.hoy-linea[data-fase="conecta"] .ar-estrella,
+.hoy-linea[data-fase="enciende"] .ar-estrella,
+.hoy-linea[data-fase="vuelve"] .ar-estrella { opacity: 1; }
+.hoy-linea[data-fase="conecta"] .tec-b .ca-luz, .hoy-linea[data-fase="enciende"] .tec-b .ca-luz, .hoy-linea[data-fase="vuelve"] .tec-b .ca-luz { opacity: 1; transition: opacity .4s ease 1s; animation: arBrilla 1.2s ease-in-out 1.5s infinite; }
+.hoy-linea[data-fase="conecta"] .tec-b .ca-led,
+.hoy-linea[data-fase="enciende"] .tec-b .ca-led,
+.hoy-linea[data-fase="vuelve"] .tec-b .ca-led { fill: #22c55e; transition: fill .3s ease .9s; }
+.hoy-linea[data-fase="conecta"] .tec-b .ca-rayo,
+.hoy-linea[data-fase="enciende"] .tec-b .ca-rayo,
+.hoy-linea[data-fase="vuelve"] .tec-b .ca-rayo { opacity: 1; animation: lnLuz 1.1s ease-in-out infinite; }
+.hoy-linea[data-fase="conecta"] .ar-chispa { animation: arChispa .7s ease-out 1.5s both; }
+.hoy-linea[data-fase="conecta"] .ar-flujo, .hoy-linea[data-fase="enciende"] .ar-flujo { opacity: 1; animation: arFlujo .9s linear 1.4s infinite; }
+.hoy-linea[data-fase="enciende"] .ar-foco, .hoy-linea[data-fase="vuelve"] .ar-foco { opacity: 1; }
+.hoy-linea[data-fase="enciende"] .ar-pino, .hoy-linea[data-fase="vuelve"] .ar-pino { fill: #15803d; }
+.hoy-linea[data-fase="enciende"] .ar-estrella-p, .hoy-linea[data-fase="vuelve"] .ar-estrella-p { opacity: 1; }
+.hoy-linea[data-fase="enciende"] .ar-halo, .hoy-linea[data-fase="enciende"] .ar-rayos, .hoy-linea[data-fase="vuelve"] .ar-halo, .hoy-linea[data-fase="vuelve"] .ar-rayos { opacity: 1; transition: opacity .6s ease 2s; }
+.hoy-linea[data-fase="enciende"] .ar-onda { animation: arOnda 1.1s ease-out 2s both; }
+.hoy-linea[data-fase="enciende"] .ar-haz, .hoy-linea[data-fase="vuelve"] .ar-haz, .hoy-linea[data-fase="enciende"] .ar-aureola, .hoy-linea[data-fase="vuelve"] .ar-aureola,
+.hoy-linea[data-fase="enciende"] .ar-suelo-luz, .hoy-linea[data-fase="vuelve"] .ar-suelo-luz, .hoy-linea[data-fase="enciende"] .ar-pesebre, .hoy-linea[data-fase="vuelve"] .ar-pesebre { opacity: 1; }
+@keyframes lnEstrellaSale { 0% { opacity: 0; transform: none; } 10%, 45% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-30px) scale(1.7); } }
+@keyframes arPon { from { opacity: 0; transform: translate(11px, 3px) scale(.25); } to { opacity: 1; transform: none; } }
+@keyframes arBrilla { 50% { opacity: .55; } }
+@keyframes arParpadea { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes arTitila { 0% { opacity: 1; } 9% { opacity: .2; } 14% { opacity: 1; } 38% { opacity: .85; } 46% { opacity: .15; } 52% { opacity: 1; } 74% { opacity: .6; } 100% { opacity: 1; } }
+@keyframes arRara { 0%, 84% { opacity: 1; } 87% { opacity: .1; } 90% { opacity: 1; } 93% { opacity: .2; } 96%, 100% { opacity: 1; } }
+@keyframes arFlujo { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -92; } }
+@keyframes arChispa { 0% { opacity: 0; transform: scale(.3); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes arOnda { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(7); } }
 .hoy-pagina .btn-main-action[data-tipo="NONE"].bg-salida { background: linear-gradient(135deg, #2563eb, #1e40af); box-shadow: 0 10px 25px rgba(37, 99, 235, .28); }
 /* celulares bajos: todo más compacto para que el botón quede a la vista */
 @media (max-height: 740px) {
