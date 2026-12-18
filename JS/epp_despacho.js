@@ -14,8 +14,10 @@
     CONFIRMADA: ['Firmada', 'ok'], RECHAZADA: ['Rechazada', 'error'], CANCELADA: ['Cancelada', 'neutro']
   };
   const FILTROS = { PENDIENTE: 'Pendientes', PREPARADA: 'Por retirar', ENTREGADA: 'Sin firma' };
+  const KEY_AGRUPAR = 'EPP_DESPACHO_AGRUPAR';
   const st = {
     vista: 'solicitudes', filtro: 'PENDIENTE', busca: '', soloBajo: false, soloSinFirma: false,
+    area: '', agrupar: (() => { try { return localStorage.getItem(KEY_AGRUPAR) === '1'; } catch (e) { return false; } })(),
     usuario: (() => { try { return localStorage.getItem(KEY_ID) || 'D02'; } catch (e) { return 'D02'; } })()
   };
   const quien = () => D.colaborador(st.usuario).nombre;
@@ -75,16 +77,50 @@
     </article>`;
   }
 
+  // ---------------------------------------------------------------- Área de trabajo (filtro y agrupación)
+  const SIN_AREA = 'Sin área';
+  const areaDe = s => (D.colaborador(s.empleadoId).area || '').trim() || SIN_AREA;
+  const porNombre = (a, b) => a === SIN_AREA ? 1 : b === SIN_AREA ? -1 : a.localeCompare(b, 'es');
+
+  // Selector de área y casilla «Agrupar»; `todas` = solicitudes del conjunto que se está viendo, `ahora` = las que se muestran
+  function herramientasArea(todas, ahora) {
+    const cuentaAhora = {}, hay = new Set(todas.map(areaDe));
+    ahora.forEach(s => { const a = areaDe(s); cuentaAhora[a] = (cuentaAhora[a] || 0) + 1; });
+    if (hay.size < 2) return '';
+    const sel = hay.has(st.area) ? st.area : '';
+    return `<label class="epp-area"><i class="fas fa-building" aria-hidden="true"></i>
+        <select id="eppArea" aria-label="Filtrar por área de trabajo"><option value="">Todas las áreas</option>${[...hay].sort(porNombre).map(a =>
+          `<option value="${esc(a)}" ${a === sel ? 'selected' : ''}>${esc(a)} · ${cuentaAhora[a] || 0}</option>`).join('')}</select></label>
+      <label class="epp-check"><input id="eppAgrupar" type="checkbox" ${st.agrupar ? 'checked' : ''}> Agrupar por área</label>`;
+  }
+  const filtraArea = (todas, arr) => { const sel = todas.some(s => areaDe(s) === st.area) ? st.area : ''; return sel ? arr.filter(s => areaDe(s) === sel) : arr; };
+
+  // Rejilla de tarjetas; con «Agrupar por área» una sección por área (si hay más de una)
+  function rejilla(db, arr) {
+    const grupos = {};
+    arr.forEach(s => { (grupos[areaDe(s)] = grupos[areaDe(s)] || []).push(s); });
+    const nombres = Object.keys(grupos).sort(porNombre);
+    if (!st.agrupar || nombres.length < 2) return `<div class="epp-rejilla">${arr.map(s => tarjeta(db, s)).join('')}</div>`;
+    return nombres.map(a => `<section class="epp-area-grupo"><h4 class="epp-area-tit"><i class="fas fa-building" aria-hidden="true"></i> ${esc(a)} <em>${grupos[a].length}</em></h4>
+      <div class="epp-rejilla">${grupos[a].map(s => tarjeta(db, s)).join('')}</div></section>`).join('');
+  }
+
   function vistaSolicitudes(db, cuenta) {
-    const lista = db.solicitudes.filter(s => s.estado === st.filtro).sort((a, b) => a.creada.localeCompare(b.creada));
+    const conjunto = db.solicitudes.filter(s => FILTROS[s.estado]);
+    const lista = filtraArea(conjunto, db.solicitudes.filter(s => s.estado === st.filtro)).sort((a, b) => a.creada.localeCompare(b.creada));
+    const herrArea = herramientasArea(conjunto, db.solicitudes.filter(s => s.estado === st.filtro));
+    const areaSel = conjunto.some(s => areaDe(s) === st.area) ? st.area : '';
+    const cuentaV = areaSel ? {} : cuenta; // los contadores de las pestañas siguen el área elegida
+    if (areaSel) conjunto.forEach(s => { if (areaDe(s) === areaSel) cuentaV[s.estado] = (cuentaV[s.estado] || 0) + 1; });
     const cfgH = D.horario && D.horario(), eH = cfgH && D.estadoHorario(cfgH);
     const banda = eH && eH.restringido ? `<div class="epp-banda ${eH.dentro ? 'ok' : 'alerta'}"><i class="fas fa-clock"></i><span>${eH.dentro
       ? `Dentro del horario de entrega (hasta las ${esc(eH.hasta)})`
       : `Fuera del horario de entrega: solo se entrega EPP de entrega libre o con motivo de urgencia<small>${eH.sinEntregaHoy ? 'Hoy no hay entrega. ' : ''}${esc(eH.proxima)}</small>`}</span></div>` : '';
     const directa = conOdoo() ? '<div class="epp-acciones"><button class="epp-btn primario" data-a="directa"><i class="fas fa-hand-holding"></i> Entrega directa</button></div>' : '';
     return `${banda}${directa}<div class="epp-filtros" role="group" aria-label="Filtrar solicitudes">${Object.entries(FILTROS).map(([k, t]) =>
-      `<button class="${st.filtro === k ? 'activo' : ''}" data-a="filtro" data-f="${k}" aria-pressed="${st.filtro === k}">${t} <em>${cuenta[k] || 0}</em></button>`).join('')}</div>
-      ${lista.length ? `<div class="epp-rejilla">${lista.map(s => tarjeta(db, s)).join('')}</div>`
+      `<button class="${st.filtro === k ? 'activo' : ''}" data-a="filtro" data-f="${k}" aria-pressed="${st.filtro === k}">${t} <em>${cuentaV[k] || 0}</em></button>`).join('')}</div>
+      ${herrArea ? `<div class="epp-herr epp-herr-area">${herrArea}</div>` : ''}
+      ${lista.length ? rejilla(db, lista)
         : `<div class="epp-vacio"><i class="fas fa-circle-check"></i><b>Nada en ${esc(FILTROS[st.filtro].toLowerCase())}</b></div>`}`;
   }
 
@@ -182,12 +218,14 @@
 
   function vistaEntregas(db) {
     const q = st.busca.trim().toLowerCase();
-    const lista = db.solicitudes.filter(s => (st.soloSinFirma ? ['ENTREGADA'] : ['ENTREGADA', 'CONFIRMADA']).includes(s.estado))
+    const conjunto = db.solicitudes.filter(s => (st.soloSinFirma ? ['ENTREGADA'] : ['ENTREGADA', 'CONFIRMADA']).includes(s.estado))
       .filter(s => !q || `${D.colaborador(s.empleadoId).nombre} ${s.id} ${s.items.map(i => D.eppDe(i.eppId).nombre).join(' ')}`.toLowerCase().includes(q))
       .sort((a, b) => b.entregadaEn.localeCompare(a.entregadaEn));
-    const seccion = (titulo, ico, arr, alerta) => arr.length ? `<section class="epp-seccion"><h3 class="epp-sub${alerta ? ' alerta' : ''}"><i class="fas ${ico}"></i> ${titulo} <em>${arr.length}</em></h3><div class="epp-rejilla">${arr.map(s => tarjeta(db, s)).join('')}</div></section>` : '';
+    const lista = filtraArea(conjunto, conjunto);
+    const herrArea = herramientasArea(conjunto, lista);
+    const seccion = (titulo, ico, arr, alerta) => arr.length ? `<section class="epp-seccion"><h3 class="epp-sub${alerta ? ' alerta' : ''}"><i class="fas ${ico}"></i> ${titulo} <em>${arr.length}</em></h3>${rejilla(db, arr)}</section>` : '';
     const porFirmar = lista.filter(s => s.estado === 'ENTREGADA'), firmadas = lista.filter(s => s.estado !== 'ENTREGADA');
-    return `<div class="epp-herr"><label class="epp-busca"><i class="fas fa-search"></i><input id="eppBusca" type="search" placeholder="Buscar colaborador, EPP o número" aria-label="Buscar entregas" value="${esc(st.busca)}"></label></div>
+    return `<div class="epp-herr"><label class="epp-busca"><i class="fas fa-search"></i><input id="eppBusca" type="search" placeholder="Buscar colaborador, EPP o número" aria-label="Buscar entregas" value="${esc(st.busca)}"></label>${herrArea}</div>
       ${lista.length ? `${seccion('Por firmar', 'fa-signature', porFirmar, true)}${seccion('Firmadas', 'fa-circle-check', firmadas, false)}` : '<div class="epp-vacio"><i class="fas fa-clipboard-check"></i><b>Sin entregas</b></div>'}`;
   }
 
@@ -472,8 +510,10 @@
     if (t.dataset.cfg) window.EppConfig.cambio(t);
     if (t.id === 'eppBajo') st.soloBajo = t.checked;
     if (t.id === 'eppSinFirma') st.soloSinFirma = t.checked;
+    if (t.id === 'eppArea') st.area = t.value;
+    if (t.id === 'eppAgrupar') { st.agrupar = t.checked; try { localStorage.setItem(KEY_AGRUPAR, t.checked ? '1' : '0'); } catch (e) { } }
     if (t.id === 'eppQuien') { st.usuario = t.value; try { localStorage.setItem(KEY_ID, t.value); } catch (e) { } }
-    if (['eppBajo', 'eppSinFirma', 'eppQuien'].includes(t.id)) pintar();
+    if (['eppBajo', 'eppSinFirma', 'eppQuien', 'eppArea', 'eppAgrupar'].includes(t.id)) pintar();
     if (t.dataset.libre) { st.btn = null; intentar(() => D.marcarLibre(t.dataset.libre, t.checked), t.checked ? 'Marcado como entrega libre' : 'Quitado de entrega libre'); }
   });
   D.iniciar(app, 'despacho').then(yo => {

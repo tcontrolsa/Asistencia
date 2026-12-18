@@ -376,3 +376,12 @@ body.epp-completa .bottom-nav { display: none !important; }
 @media (max-width: 999px) {
   .epp-tabs button .epp-insignia { margin-left: 2px; min-width: 18px; height: 18px; font-size: 11px; }
 }
+
+/* Filtro y agrupación por área de trabajo (despacho) */
+.epp-area { display: flex; align-items: center; gap: 8px; background: var(--e-panel); border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 10px; color: var(--e-suave); max-width: 100%; }
+.epp-area select { border: 0; outline: none; background: none; padding: 9px 2px; font-size: 16px; font-weight: 600; color: var(--e-texto); max-width: 260px; min-width: 0; }
+.epp-herr-area { margin: 0 0 12px; }
+.epp-area-grupo { margin-bottom: 16px; }
+.epp-area-tit { display: flex; align-items: center; gap: 6px; margin: 14px 0 8px; padding-bottom: 6px; border-bottom: 2px solid #e2e8f0; font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--e-texto); }
+.epp-area-tit i { color: var(--e-suave); }
+.epp-area-tit em { font-style: normal; padding: 1px 8px; border-radius: 999px; background: #e2e8f0; font-size: 12px; }
