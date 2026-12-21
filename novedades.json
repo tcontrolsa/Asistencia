@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "id": "2026-12-21-feriado-18-diciembre",
+      "fecha": "2026-12-21",
+      "titulo": "Viernes 18 de diciembre: feriado",
+      "texto": "El viernes 18/12 quedó registrado como feriado. Ese día no cuenta como atraso, falta ni descuento de tu bolsa o de tus vacaciones, y no genera almuerzo ni horas extra. Si ves algo distinto en tu resumen, avisa a Talento Humano.",
+      "para": "todos",
+      "tarjeta": false
+    },
+    {
       "id": "2026-12-18-estrella-navidad",
       "fecha": "2026-12-18",
       "titulo": "La estrella de Navidad",
