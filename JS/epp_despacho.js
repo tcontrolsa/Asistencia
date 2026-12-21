@@ -230,6 +230,81 @@
       ${lista.length ? `${seccion('Por firmar', 'fa-signature', porFirmar, true)}${seccion('Firmadas', 'fa-circle-check', firmadas, false)}` : '<div class="epp-vacio"><i class="fas fa-clipboard-check"></i><b>Sin entregas</b></div>'}`;
   }
 
+  // ---------------------------------------------------------------- Devoluciones por desvinculación (zapatos y ropa de trabajo)
+  const fechaDia = iso => fecha(`${String(iso).slice(0, 10)}T12:00:00`);
+  function vistaDevoluciones(db) {
+    const q = st.busca.trim().toLowerCase();
+    const lista = (db.devoluciones || []).filter(d => !q || `${d.nombre} ${d.empleadoId} ${d.id}`.toLowerCase().includes(q));
+    return `<p class="epp-legal">Solo zapatos y ropa de trabajo por desvinculación. Queda el registro y se avisa a Talento Humano; aquí no se mueven existencias (la entrada se registra en Odoo).</p>
+      <div class="epp-herr"><label class="epp-busca"><i class="fas fa-search"></i><input id="eppBusca" type="search" placeholder="Buscar persona o número" aria-label="Buscar devoluciones" value="${esc(st.busca)}"></label>
+        <button class="epp-btn primario" data-a="devolver"><i class="fas fa-box-archive"></i> Registrar devolución</button></div>
+      ${lista.length ? `<div class="epp-rejilla">${lista.map(d => `<article class="epp-sol">
+        <header><div><b>${esc(d.nombre)}</b><small>${esc(d.area || '')}${d.area && d.cargo ? ' · ' : ''}${esc(d.cargo || '')}</small></div>
+          <span class="epp-chip neutro">Salida ${fechaDia(d.fechaSalida)}</span></header>
+        <ul>${d.items.map(i => `<li class="epp-linea"><span>${i.cant} × ${esc(D.eppDe(i.eppId).nombre)}<small>${rotulo(i.talla)}${esc(i.talla)}</small></span>
+          <span class="epp-chip ${i.estado === 'Desechar' ? 'alerta' : 'ok'}">${esc(i.estado)}</span></li>`).join('')}</ul>
+        ${d.nota ? `<p class="epp-nota">“${esc(d.nota)}”</p>` : ''}
+        <footer><small>${esc(d.id)} · Registrada ${fecha(d.registradaEn)} por ${esc(d.registradaPor)}</small>
+          <span class="epp-chip ${d.avisadaEn ? 'ok' : 'neutro'}">${d.avisadaEn ? 'RR. HH. avisado' : 'Aviso a RR. HH. pendiente'}</span></footer>
+      </article>`).join('')}</div>` : '<div class="epp-vacio"><i class="fas fa-box-archive"></i><b>Sin devoluciones</b><span>Aquí quedan las prendas devueltas al salir una persona.</span></div>'}`;
+  }
+
+  async function devolver() {
+    let personas;
+    try { personas = await D.personasTodas(); } catch (e) { return aviso(e.message, 'error'); }
+    const prendas = (D.CATALOGO || []).filter(e => ['Pies', 'Ropa'].includes(e.categoria));
+    const lineas = [];   // { eppId, talla, cant, estado }
+    const hoy = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);   // Ecuador (UTC-5)
+    const d = dialogo(`<form method="dialog">
+      <h2><i class="fas fa-box-archive"></i> Devolución por desvinculación</h2>
+      <label class="epp-campo">Persona<input name="persona" list="eppPersonasDev" autocomplete="off" placeholder="Escribe el nombre"></label>
+      <datalist id="eppPersonasDev">${personas.map(p => `<option value="${esc(p.nombre)}${p.activo === false ? ' (baja)' : ''}">${esc(p.cargo || '')}</option>`).join('')}</datalist>
+      <label class="epp-campo">Fecha de salida<input name="fecha" type="date" value="${hoy}" required></label>
+      <label class="epp-campo">Prenda<select name="art"><option value="">Elige zapatos o ropa</option>${prendas.map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('')}</select></label>
+      <label class="epp-campo">Talla<select name="talla" disabled></select></label>
+      <label class="epp-campo">Cantidad<input name="cant" type="number" min="1" max="10" value="1" inputmode="numeric"></label>
+      <label class="epp-campo">Estado<select name="estado"><option>Reutilizable</option><option>Desechar</option></select></label>
+      <button type="button" class="epp-btn mini" data-agregar><i class="fas fa-plus"></i> Agregar</button>
+      <ul class="epp-resumen" data-lineas></ul>
+      <label class="epp-campo">Nota (opcional)<input name="nota" maxlength="200" autocomplete="off"></label>
+      <p class="epp-error" hidden></p>
+      <div class="epp-acciones"><button class="epp-btn" value="no" formnovalidate>Volver</button><button class="epp-btn primario" value="si">Registrar</button></div>
+    </form>`, async (f, v) => {
+      if (v !== 'si') return;
+      const p = personas.find(x => `${x.nombre}${x.activo === false ? ' (baja)' : ''}` === f.persona.value || x.nombre === f.persona.value);
+      st.vista = 'devoluciones';
+      await intentar(() => D.registrarDevolucion(p.id, f.fecha.value, lineas, f.nota.value), 'Devolución registrada. Se avisará a Talento Humano.');
+    }, (f, v) => {
+      if (v !== 'si') return true;
+      if (!personas.some(x => `${x.nombre}${x.activo === false ? ' (baja)' : ''}` === f.persona.value || x.nombre === f.persona.value)) { error('Elige la persona de la lista.'); return false; }
+      if (!f.fecha.value) { error('Indica la fecha de salida.'); return false; }
+      if (!lineas.length) { error('Agrega al menos una prenda.'); return false; }
+      return true;
+    });
+    const f = d.querySelector('form'), msg = d.querySelector('.epp-error');
+    const error = t => { msg.textContent = t; msg.hidden = !t; };
+    f.art.addEventListener('change', () => {
+      const e = D.eppDe(f.art.value);
+      f.talla.innerHTML = (e.tallas || []).map(t => `<option>${esc(t)}</option>`).join('');
+      f.talla.disabled = !f.art.value;
+      f.cant.max = e.maxCant || 10;
+    });
+    const pintarLineas = () => {
+      d.querySelector('[data-lineas]').innerHTML = lineas.map((l, i) => `<li><span>${l.cant} × ${esc(D.eppDe(l.eppId).nombre)}<small>${esc(l.talla)} · ${esc(l.estado)}</small></span><button type="button" class="epp-quitar" data-quitar="${i}" aria-label="Quitar"><i class="fas fa-xmark"></i></button></li>`).join('');
+    };
+    d.addEventListener('click', ev => {
+      const q = ev.target.closest('[data-quitar]');
+      if (q) { lineas.splice(Number(q.dataset.quitar), 1); pintarLineas(); }
+      if (!ev.target.closest('[data-agregar]')) return;
+      const cant = Number(f.cant.value), e = D.eppDe(f.art.value);
+      if (!f.art.value || !f.talla.value) return error('Elige la prenda y la talla.');
+      if (!(cant >= 1 && cant <= (e.maxCant || 10))) return error(`La cantidad debe ser de 1 a ${e.maxCant || 10}.`);
+      if (lineas.some(l => l.eppId === f.art.value && l.talla === f.talla.value && l.estado === f.estado.value)) return error('Esa prenda ya está en la lista.');
+      lineas.push({ eppId: f.art.value, talla: f.talla.value, cant, estado: f.estado.value });
+      error(''); pintarLineas();
+    });
+  }
+
   const barraDemo = () => !D.demo ? '' : `<div class="epp-demo"><i class="fas fa-flask"></i> Demostración
       <select id="eppQuien" aria-label="Entrar como">${D.COLABORADORES.map(c => `<option value="${c.id}" ${c.id === st.usuario ? 'selected' : ''}>${esc(c.nombre)} · ${esc(c.cargo)}</option>`).join('')}</select>
       <button data-a="reiniciar">Reiniciar datos</button>
@@ -254,17 +329,17 @@
     const vencidas = db.solicitudes.filter(s => s.estado === 'ENTREGADA' && D.firmaPendiente(s).vencida).length;
     const kpi = (n, t, v, f, alerta) => `<button class="epp-kpi${alerta && n ? ' alerta' : ''}" data-a="vista" data-v="${v}" ${f ? `data-f="${f}"` : ''}><b>${n}</b><span>${t}</span></button>`;
     const tab = (v, ico, t, n, alerta, grupo) => `${grupo ? `<small class="epp-grupo">${grupo}</small>` : ''}<button class="${st.vista === v ? 'activo' : ''}" data-a="vista" data-v="${v}" ${st.vista === v ? 'aria-current="page"' : ''}><i class="fas ${ico}"></i><span>${t}</span>${n ? `<em class="epp-insignia${alerta ? ' alerta' : ''}" aria-label="${n} por atender">${n}</em>` : ''}</button>`;
-    const cuerpo = st.vista === 'configurar' ? window.EppConfig.html() : st.vista === 'solicitudes' ? vistaSolicitudes(db, cuenta) : st.vista === 'inventario' ? vistaInventario(db) : st.vista === 'horario' ? vistaHorario() : vistaEntregas(db);
+    const cuerpo = st.vista === 'configurar' ? window.EppConfig.html() : st.vista === 'solicitudes' ? vistaSolicitudes(db, cuenta) : st.vista === 'inventario' ? vistaInventario(db) : st.vista === 'horario' ? vistaHorario() : st.vista === 'devoluciones' ? vistaDevoluciones(db) : vistaEntregas(db);
     const claveVista = st.vista + '|' + st.filtro;
     app.innerHTML = `
       ${barraDemo()}
       <header class="epp-top">
         <div class="epp-marca">${D.integrado ? '<button class="epp-inicio" data-a="inicio" aria-label="Volver al inicio"><i class="fas fa-chevron-left"></i> Inicio</button>' : ''}<span class="epp-ico"><i class="fas fa-hard-hat"></i></span><div><b>${bodega ? 'Despacho de EPP' : 'Configuración de EPP'}</b><small>${esc(quien())}</small></div><a class="epp-guia" href="guias/epp/guia-epp.html#bodega" target="_blank" rel="noopener" aria-label="Guía de uso" title="Guía de uso"><i class="fas fa-circle-question"></i></a>${D.demo ? '' : '<button class="epp-salir" data-a="salir" aria-label="Salir"><i class="fas fa-right-from-bracket"></i></button>'}</div>
       </header>
-      <nav class="epp-tabs" aria-label="Secciones">${bodega ? `${tab('solicitudes', 'fa-clipboard-list', 'Solicitudes', (cuenta.PENDIENTE || 0) + (cuenta.PREPARADA || 0), (cuenta.PENDIENTE || 0) > 0, 'Operación')}${tab('entregas', 'fa-clipboard-check', 'Entregas', cuenta.ENTREGADA || 0, vencidas > 0)}${tab('inventario', 'fa-boxes-stacked', 'Inventario', bajos, true, 'Stock')}${tab('horario', 'fa-clock', 'Horario', 0, false, 'Ajustes')}` : ''}${configura ? tab('configurar', 'fa-sliders', 'Configurar', 0, false, bodega ? '' : 'Ajustes') : ''}</nav>
+      <nav class="epp-tabs" aria-label="Secciones">${bodega ? `${tab('solicitudes', 'fa-clipboard-list', 'Solicitudes', (cuenta.PENDIENTE || 0) + (cuenta.PREPARADA || 0), (cuenta.PENDIENTE || 0) > 0, 'Operación')}${tab('entregas', 'fa-clipboard-check', 'Entregas', cuenta.ENTREGADA || 0, vencidas > 0)}${tab('devoluciones', 'fa-box-archive', 'Devoluciones', 0, false)}${tab('inventario', 'fa-boxes-stacked', 'Inventario', bajos, true, 'Stock')}${tab('horario', 'fa-clock', 'Horario', 0, false, 'Ajustes')}` : ''}${configura ? tab('configurar', 'fa-sliders', 'Configurar', 0, false, bodega ? '' : 'Ajustes') : ''}</nav>
       <main class="epp-main ancho">${cuerpo}</main>`;
     if (claveVista !== st.clave) {
-      const orden = ['solicitudes', 'entregas', 'inventario', 'horario', 'configurar'], a = orden.indexOf(st.vistaAnt), b = orden.indexOf(st.vista);
+      const orden = ['solicitudes', 'entregas', 'devoluciones', 'inventario', 'horario', 'configurar'], a = orden.indexOf(st.vistaAnt), b = orden.indexOf(st.vista);
       st.clave = claveVista; st.vistaAnt = st.vista;
       app.querySelector('.epp-main')?.classList.add(a !== -1 && b !== -1 && a !== b ? (b > a ? 'epp-cambio-d' : 'epp-cambio-i') : 'epp-cambio');
     }
@@ -488,6 +563,7 @@
     if (a === 'preparar') intentar(() => D.preparar(id, quien()), 'Lista para retirar');
     if (a === 'entregar') entregar(id);
     if (a === 'directa') directa();
+    if (a === 'devolver') devolver();
     if (a === 'firmarAqui') firmarAqui(id);
     if (a === 'verFirma') verFirma(id);
     if (a === 'inicio' && window.navigateTo) window.navigateTo('home');

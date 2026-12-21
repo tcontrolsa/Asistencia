@@ -235,6 +235,8 @@ DECLARE
     v_config  boolean;
     v_antes   jsonb;
     v_desde   timestamptz;
+    v_fsal    date;
+    v_devid   bigint;
 BEGIN
     IF coalesce(c->>'eval', '') <> 'true' OR v_yo = '' THEN
         RETURN jsonb_build_object('ok', false, 'error', 'Sesión no válida. Vuelve a ingresar tu PIN.');
@@ -412,7 +414,7 @@ BEGIN
     END IF;
 
     -- ---------------------------------------------------- despachador
-    IF v_acc NOT IN ('despacho', 'preparar', 'rechazar', 'entregar', 'entregar_verificar', 'firmar_bodega', 'recordar', 'ingreso', 'horario_guardar', 'libre', 'personas', 'mi_de') THEN
+    IF v_acc NOT IN ('despacho', 'preparar', 'rechazar', 'entregar', 'entregar_verificar', 'firmar_bodega', 'recordar', 'ingreso', 'horario_guardar', 'libre', 'personas', 'mi_de', 'devolver') THEN
         RETURN jsonb_build_object('ok', false, 'error', 'Acción no válida.');
     END IF;
     IF NOT v_bodega THEN
@@ -464,6 +466,11 @@ BEGIN
     END IF;
 
     -- Entrega directa: a quién y qué le corresponde
+    IF v_acc = 'personas' AND coalesce(p->>'todas', '') = 'si' THEN
+        -- Devoluciones: cualquier ficha, también las ya dadas de baja
+        RETURN jsonb_build_object('ok', true, 'personas', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'nombre', e.nombre, 'cargo', e.cargo, 'activo', coalesce(e.activo, true)) ORDER BY e.nombre), '[]')
+            FROM historico.empleados e));
+    END IF;
     IF v_acc = 'personas' THEN
         RETURN jsonb_build_object('ok', true, 'personas', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'nombre', e.nombre, 'cargo', e.cargo) ORDER BY e.nombre), '[]')
             FROM historico.empleados e WHERE coalesce(e.activo, true) AND EXISTS (SELECT 1 FROM historico.epp_asignaciones x WHERE x.empleado_id = e.id)));
@@ -480,7 +487,52 @@ BEGIN
             'solicitudes', (SELECT coalesce(jsonb_agg(historico.epp_json(s) ORDER BY s.creada DESC), '[]') FROM (
                 SELECT * FROM historico.epp_solicitudes WHERE estado IN ('PENDIENTE', 'PREPARADA', 'ENTREGADA')
                 UNION ALL
-                (SELECT * FROM historico.epp_solicitudes WHERE estado = 'CONFIRMADA' ORDER BY entregada_en DESC LIMIT 300)) s));
+                (SELECT * FROM historico.epp_solicitudes WHERE estado = 'CONFIRMADA' ORDER BY entregada_en DESC LIMIT 300)) s),
+            'devoluciones', (SELECT coalesce(jsonb_agg(historico.epp_dev_json(d) ORDER BY d.registrada_en DESC), '[]')
+                               FROM (SELECT * FROM historico.epp_devoluciones ORDER BY registrada_en DESC LIMIT 150) d));
+    END IF;
+
+    -- Devolución por desvinculación (solo zapatos y ropa de trabajo): deja registro y avisa a Talento Humano; no mueve existencias
+    IF v_acc = 'devolver' THEN
+        SELECT * INTO v_para FROM historico.empleados e WHERE e.id = btrim(coalesce(p->>'empleadoId', ''));
+        IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'error', 'No encontramos la ficha de esa persona.'); END IF;
+        IF coalesce(p->>'fechaSalida', '') !~ '^\d{4}-\d{2}-\d{2}$' THEN RETURN jsonb_build_object('ok', false, 'error', 'Indica la fecha de salida.'); END IF;
+        v_fsal := (p->>'fechaSalida')::date;
+        IF v_fsal < current_date - 120 OR v_fsal > current_date + 30 THEN
+            RETURN jsonb_build_object('ok', false, 'error', 'La fecha de salida no es válida (hasta 120 días atrás o 30 adelante).');
+        END IF;
+        IF jsonb_typeof(p->'items') <> 'array' OR jsonb_array_length(p->'items') NOT BETWEEN 1 AND 15 THEN
+            RETURN jsonb_build_object('ok', false, 'error', 'Agrega entre 1 y 15 prendas.');
+        END IF;
+        FOR v_item IN SELECT * FROM jsonb_array_elements(p->'items') LOOP
+            SELECT * INTO v_cat FROM historico.epp_catalogo x WHERE x.id = v_item->>'eppId' AND x.activo;
+            IF NOT FOUND OR v_cat.categoria NOT IN ('Pies', 'Ropa') THEN
+                RETURN jsonb_build_object('ok', false, 'error', 'Solo se devuelven zapatos y ropa de trabajo.');
+            END IF;
+            IF NOT (v_item->>'talla' = ANY (historico.epp_tallas(v_cat))) THEN
+                RETURN jsonb_build_object('ok', false, 'error', 'Talla no válida para ' || v_cat.nombre || '.');
+            END IF;
+            IF coalesce(v_item->>'cant', '') !~ '^[0-9]{1,2}$' OR (v_item->>'cant')::int NOT BETWEEN 1 AND v_cat.max_cant THEN
+                RETURN jsonb_build_object('ok', false, 'error', format('La cantidad de %s debe ser de 1 a %s.', v_cat.nombre, v_cat.max_cant));
+            END IF;
+            IF coalesce(v_item->>'estado', '') NOT IN ('Reutilizable', 'Desechar') THEN
+                RETURN jsonb_build_object('ok', false, 'error', 'Indica el estado de ' || v_cat.nombre || '.');
+            END IF;
+        END LOOP;
+        -- doble toque en Registrar: la misma persona y fecha en los últimos 5 minutos
+        IF EXISTS (SELECT 1 FROM historico.epp_devoluciones d WHERE d.empleado_id = v_para.id AND d.fecha_salida = v_fsal AND d.registrada_en > now() - interval '5 minutes') THEN
+            RETURN jsonb_build_object('ok', false, 'error', 'Ya registraste una devolución de esta persona hace un momento.');
+        END IF;
+        INSERT INTO historico.epp_devoluciones (empleado_id, nombre, area, cargo, fecha_salida, nota, registrada_por)
+        VALUES (v_para.id, v_para.nombre, v_para.area, v_para.cargo, v_fsal, left(btrim(coalesce(p->>'nota', '')), 200), v_quien)
+        RETURNING id INTO v_devid;
+        v_linea := 0;
+        FOR v_item IN SELECT * FROM jsonb_array_elements(p->'items') LOOP
+            v_linea := v_linea + 1;
+            INSERT INTO historico.epp_devolucion_items (devolucion_id, linea, epp_id, talla, cant, estado)
+            VALUES (v_devid, v_linea, v_item->>'eppId', v_item->>'talla', (v_item->>'cant')::int, v_item->>'estado');
+        END LOOP;
+        RETURN jsonb_build_object('ok', true, 'id', historico.epp_codigo_dev(v_devid));
     END IF;
 
     IF v_acc = 'preparar' THEN

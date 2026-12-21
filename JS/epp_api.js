@@ -116,6 +116,7 @@
     if (st.modo === 'despacho' && st.bodega) {
       const d = await rpc({ accion: 'despacho' });
       st.solicitudes = d.solicitudes;
+      st.devoluciones = d.devoluciones || [];
       if (!st.odoo) st.stock = Object.fromEntries(d.stock.map(k => [`${k.eppId}|${k.talla}`, { cant: k.cant, min: k.min }]));
       else await cargarStockOdoo();
     }
@@ -218,12 +219,15 @@
     ESQUELETO: '<div class="epp-esq" role="status" aria-label="Cargando"><span></span><span></span><span></span></div><p class="epp-cargando-txt">Cargando…</p>',
     salir() { cerrarSesion(); location.reload(); },
 
-    async datos() { return { solicitudes: st.odoo ? st.solicitudes.concat(st.enOdoo) : st.solicitudes, stock: st.stock }; },
+    async datos() { return { solicitudes: st.odoo ? st.solicitudes.concat(st.enOdoo) : st.solicitudes, stock: st.stock, devoluciones: st.devoluciones || [] }; },
     async misEpp(id) { return base.calcularMisEpp((await this.datos()).solicitudes, id, st.mi); },
     usaOdoo: () => st.odoo,
     errorOdoo: () => st.errorOdoo,
     // Entrega directa: bodega elige persona y artículos; nace «por retirar» y se entrega con el mismo paso
     personas: async () => (await rpc({ accion: 'personas' })).personas,
+    // Devoluciones por desvinculación (zapatos y ropa de trabajo): cualquier ficha, también las dadas de baja
+    personasTodas: async () => (await rpc({ accion: 'personas', todas: 'si' })).personas,
+    registrarDevolucion: (empleadoId, fechaSalida, items, nota) => accion({ accion: 'devolver', empleadoId, fechaSalida, items, nota }),
     miDe: async empleadoId => (await rpc({ accion: 'mi_de', empleadoId })).mi,
     entregaDirecta: (empleadoId, items) => accion({ accion: 'directa', empleadoId, items }),
     async verFirma(id) { return (await rpc({ accion: 'ver_firma', id })).firma; },

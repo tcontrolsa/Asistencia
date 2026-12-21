@@ -217,6 +217,22 @@ window.EppDatos = (() => {
       return s;
     },
 
+    // Devoluciones por desvinculación (solo zapatos y ropa de trabajo)
+    async personasTodas() { return COLABORADORES.map(c => ({ id: c.id, nombre: c.nombre, cargo: c.cargo, activo: true })); },
+    async registrarDevolucion(empleadoId, fechaSalida, items, nota) {
+      if (!items.length) throw new Error('Agrega al menos una prenda');
+      if (items.some(i => !['Pies', 'Ropa'].includes(eppDe(i.eppId).categoria))) throw new Error('Solo se devuelven zapatos y ropa de trabajo');
+      const c = COLABORADORES.find(x => x.id === empleadoId);
+      if (!c) throw new Error('No encontramos la ficha de esa persona');
+      const db = leer();
+      db.devoluciones = db.devoluciones || [];
+      const d = { id: `DEV-${String(db.devoluciones.length + 1).padStart(4, '0')}`, empleadoId, nombre: c.nombre, area: c.area, cargo: c.cargo, motivo: 'Desvinculación',
+        fechaSalida, nota: String(nota || '').slice(0, 200), registradaEn: new Date().toISOString(), registradaPor: 'Despachador de prueba', items };
+      db.devoluciones.unshift(d);
+      guardar(db);
+      return d;
+    },
+
     async cancelar(id, empleadoId) {
       const db = leer(), s = buscar(db, id);
       if (s.empleadoId !== empleadoId) throw new Error('Esta solicitud no es tuya');

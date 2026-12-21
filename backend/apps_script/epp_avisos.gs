@@ -78,6 +78,7 @@ function ejecutarAvisosEpp_(aplicar) {
     var res = { pendientes: r.body.avisos.length, enviados: [], errores: [] };
     r.body.avisos.forEach(function (a) {
       try {
+        if (a.tipo === 'devolucion') { avisarDevolucionEpp_(a, aplicar, res); return; }
         var nombre = primerNombre_(a.nombre);
         var texto = a.tipo === 'hora'
           ? 'Recibimos tu solicitud ' + a.codigo + ' de EPP. Podrás retirarla en bodega ' + textoHoraEpp_(a.desde) + '. Te avisaremos cuando esté lista.'
@@ -98,6 +99,25 @@ function ejecutarAvisosEpp_(aplicar) {
     Logger.log((aplicar ? 'REAL' : 'SIMULACIÓN') + ' ' + JSON.stringify({ pendientes: res.pendientes, avisados: res.enviados.length, errores: res.errores.length }));
     return res;
   } finally { lock.releaseLock(); }
+}
+
+// Devolución por desvinculación (zapatos y ropa de trabajo): avisa a Talento Humano con datos mínimos (nombre corto, ID y prendas)
+function avisarDevolucionEpp_(a, aplicar, res) {
+  var tthh = destinatariosTthhPermisos_();
+  if (!tthh.length) { Logger.log('Devolución ' + a.codigo + ': sin destinatarios de Talento Humano; se reintenta.'); return; }
+  var f = String(a.fechaSalida || '').split('-');
+  var prendas = (a.items || []).map(function (i) { return i.cant + ' × ' + i.nombre + ' (' + String(i.estado).toLowerCase() + ')'; }).join(', ');
+  var texto = 'Devolución de EPP ' + a.codigo + ': ' + nombreCorto_(a.nombre) + ' (ID ' + a.empleadoId + '), salida el ' + (f.length === 3 ? f[2] + '/' + f[1] + '/' + f[0] : a.fechaSalida) + '. ' + prendas + '.';
+  if (!aplicar) { Logger.log('~ AVISARÍA (devolucion) a TTHH ' + tthh.length + ' persona(s) · ' + texto); res.enviados.push(a.codigo + ':devolucion'); return; }
+  var okWa = 0;
+  tthh.forEach(function (t) {
+    var nueva = crearNotificacion_({ para: String(t.id), tipo: 'epp', titulo: 'Devolución de EPP por desvinculación', texto: texto,
+      enlace: {}, clave: 'epp_dev_' + a.id + '_' + t.id });
+    if (nueva) { var wa = whatsappEpp_(t.id, '📦 ' + texto); if (wa.ok) okWa++; }
+  });
+  Logger.log('✓ devolución ' + a.codigo + ' · TTHH ' + tthh.length + ' (campana) · WhatsApp ' + okWa + '/' + tthh.length);
+  rpcTunel_('epp_servicio', JSON.stringify({ accion: 'marcar', id: a.id, tipo: 'devolucion' }), tokenServicioEpp_());
+  res.enviados.push(a.codigo + ':devolucion');
 }
 
 // WhatsApp al colaborador (sin la regla de fin de semana: un pedido hecho el sábado igual recibe su aviso en horario diurno)
