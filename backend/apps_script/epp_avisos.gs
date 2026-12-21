@@ -80,13 +80,13 @@ function ejecutarAvisosEpp_(aplicar) {
       try {
         var nombre = primerNombre_(a.nombre);
         var texto = a.tipo === 'hora'
-          ? 'Recibimos tu solicitud de EPP ' + a.codigo + '. Podrás retirarla en bodega ' + textoHoraEpp_(a.desde) + '. Te avisaremos cuando esté lista.'
-          : 'Tu solicitud de EPP ' + a.codigo + ' ya está lista para retirar en bodega.';
+          ? 'Recibimos tu solicitud ' + a.codigo + ' de EPP. Podrás retirarla en bodega ' + textoHoraEpp_(a.desde) + '. Te avisaremos cuando esté lista.'
+          : 'Tu solicitud ' + a.codigo + ' de EPP ya está lista para retirar en bodega.';
         if (!aplicar) { Logger.log('~ AVISARÍA (' + a.tipo + ') a ' + a.empleadoId + ' · ' + a.codigo + ' · ' + texto); res.enviados.push(a.codigo + ':' + a.tipo); return; }
         var nueva = crearNotificacion_({ para: String(a.empleadoId), tipo: 'epp', titulo: a.tipo === 'hora' ? 'Solicitud de EPP recibida' : 'Tu EPP está listo para retirar',
           texto: texto, enlace: { modulo: 'epp' }, clave: 'epp_' + a.tipo + '_' + a.id });
         if (nueva) {
-          var wa = whatsappEpp_(a.empleadoId, 'Hola ' + nombre + ', ' + texto);
+          var wa = whatsappEpp_(a.empleadoId, 'Hola ' + nombre + ', ' + texto.charAt(0).toLowerCase() + texto.slice(1));
           Logger.log('✓ ' + a.tipo + ' · ' + a.codigo + ' · ' + (wa.ok ? 'WhatsApp enviado' : 'WhatsApp no enviado: ' + wa.error));
         } else {
           Logger.log('= ya existía la campana de ' + a.codigo + ' (' + a.tipo + ')');
