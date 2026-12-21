@@ -52,7 +52,13 @@ window.EppDatos = (() => {
   }
 
   function leer() {
-    try { const d = JSON.parse(localStorage.getItem(CLAVE) || 'null'); if (d && d.solicitudes) return d; } catch (e) { }
+    try {
+      const d = JSON.parse(localStorage.getItem(CLAVE) || 'null');
+      if (d && d.solicitudes) {
+        d.solicitudes.forEach(s => { if (!s.entregaDesde && ['PENDIENTE', 'PREPARADA'].includes(s.estado)) s.entregaDesde = sumarLaborales(null, s.creada); });
+        return d;
+      }
+    } catch (e) { }
     return guardar(inicial());
   }
   function guardar(db) { try { localStorage.setItem(CLAVE, JSON.stringify(db)); } catch (e) { } return db; }
@@ -109,6 +115,43 @@ window.EppDatos = (() => {
     return grupos.map(g => `${g.ini === g.fin ? NOMBRES_DIA[g.ini] : `${NOMBRES_DIA[g.ini]}–${NOMBRES_DIA[g.fin]}`} ${g.v.map(([a, b]) => `${a}–${b}`).join(' y ')}`);
   }
 
+  // Hora desde la que se puede retirar un pedido: 2 horas laborales (ventanas de entrega de bodega; sin horario, lun–vie 08:00–17:00).
+  // Misma regla que historico.epp_sumar_laborales; aquí solo la usa la demostración (con datos reales la calcula el servidor).
+  function sumarLaborales(cfg, desde, min = 120) {
+    const dias = (cfg && cfg.dias) || {};
+    const tiene = Object.values(dias).some(v => Array.isArray(v) && v.length);
+    const sin = new Set(((cfg && cfg.sinEntrega) || []).map(x => x.fecha));
+    const h = ahoraEcuador(new Date(desde || Date.now()));
+    let faltan = min;
+    for (let i = 0; i <= 60; i++) {
+      const d = new Date(`${h.fecha}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + i);
+      const f = d.toISOString().slice(0, 10), dow = d.getUTCDay();
+      if (sin.has(f)) continue;
+      const vent = tiene ? (dias[String(dow)] || []) : (dow >= 1 && dow <= 5 ? [['08:00', '17:00']] : []);
+      for (const [a, b] of vent.slice().sort((x, y) => x[0].localeCompare(y[0]))) {
+        const ini = i === 0 ? Math.max(aMin(a), h.min) : aMin(a);
+        if (ini >= aMin(b)) continue;
+        const disp = aMin(b) - ini;
+        if (disp >= faltan) {
+          const m = ini + faltan;
+          return new Date(`${f}T${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00-05:00`).toISOString();
+        }
+        faltan -= disp;
+      }
+    }
+    return new Date(new Date(desde || Date.now()).getTime() + min * 60000).toISOString();
+  }
+  // «hoy 12:00», «mañana 09:30» o «lun 21 dic, 09:30» (hora de Ecuador)
+  function textoDesde(iso) {
+    if (!iso) return '';
+    const fmt = (d, o) => new Intl.DateTimeFormat('es-EC', { timeZone: 'America/Guayaquil', ...o }).format(d);
+    const d = new Date(iso), dia = x => fmt(x, { year: 'numeric', month: '2-digit', day: '2-digit' });
+    const hora = fmt(d, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    if (dia(d) === dia(new Date())) return `hoy ${hora}`;
+    if (dia(d) === dia(new Date(Date.now() + DIA))) return `mañana ${hora}`;
+    return `${fmt(d, { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', '')}, ${hora}`;
+  }
+
   const eppDe = id => CATALOGO.find(e => e.id === id) || { nombre: id, icono: 'fa-box', tallas: [], maxCant: 5 };
 
   // Cadencia de reposición (días) de un EPP según los puestos de la persona: la más corta de la matriz.
@@ -142,7 +185,7 @@ window.EppDatos = (() => {
   }
 
   return {
-    calcularMisEpp, CATALOGO, COLABORADORES, MOTIVOS, DIAS_LIMITE_FIRMA, eppDe, vigencia, cadencia, esBodega, estadoHorario, textoHorario,
+    calcularMisEpp, CATALOGO, COLABORADORES, MOTIVOS, DIAS_LIMITE_FIRMA, eppDe, vigencia, cadencia, esBodega, estadoHorario, textoHorario, textoDesde, sumarLaborales,
     // En la demostración no hay horario de entrega
     horario: () => null, horarioInfo: () => null, libreDe: () => false,
     async guardarHorario() { throw new Error('El horario de entrega no está disponible en la demostración'); },
@@ -168,6 +211,7 @@ window.EppDatos = (() => {
       const db = leer();
       db.secuencia += 1;
       const s = { id: `EPP-${String(db.secuencia).padStart(4, '0')}`, empleadoId, creada: new Date().toISOString(), estado: 'PENDIENTE', items, comentario: String(comentario || '').slice(0, 300) };
+      s.entregaDesde = sumarLaborales(null, s.creada);
       db.solicitudes.push(s);
       guardar(db);
       return s;

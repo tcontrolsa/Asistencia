@@ -190,6 +190,7 @@
     horarioInfo: () => st.horario,
     estadoHorario: (cfg, ahora) => base.estadoHorario(cfg, ahora),
     textoHorario: base.textoHorario,
+    textoDesde: base.textoDesde,
     libreDe: id => !!(st.catalogo.find(e => e.id === id) || {}).libre,
     cadencia: base.cadencia,
     puestosDe: () => st.mi,

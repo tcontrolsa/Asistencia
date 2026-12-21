@@ -385,3 +385,10 @@ body.epp-completa .bottom-nav { display: none !important; }
 .epp-area-tit { display: flex; align-items: center; gap: 6px; margin: 14px 0 8px; padding-bottom: 6px; border-bottom: 2px solid #e2e8f0; font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--e-texto); }
 .epp-area-tit i { color: var(--e-suave); }
 .epp-area-tit em { font-style: normal; padding: 1px 8px; border-radius: 999px; background: #e2e8f0; font-size: 12px; }
+
+/* Hora de retiro (2 horas laborales de anticipación) */
+.epp-desde { display: flex; align-items: center; gap: 6px; margin: 2px 0 8px; font-size: 12.5px; font-weight: 600; color: #334155; }
+.epp-desde i { color: var(--e-suave); }
+.epp-desde.espera { color: #92400e; }
+.epp-desde.espera i { color: #b45309; }
+.epp-nota i { margin-right: 4px; color: var(--e-suave); }

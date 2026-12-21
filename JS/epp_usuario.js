@@ -282,9 +282,10 @@
       items.forEach(i => { if (i.talla && i.talla !== 'Única') tallas[i.eppId] = i.talla; });
       guardarLS(LS.tallas(st.usuario), tallas);
       intentar(async () => {
-        await D.crearSolicitud(st.usuario, items, w.comentario);
+        const r = await D.crearSolicitud(st.usuario, items, w.comentario);
         st.w = null; st.vista = 'sol';
-      }, 'Solicitud enviada');
+        aviso(r && r.entregaDesde ? `Solicitud enviada. Podrás retirarla desde ${D.textoDesde(r.entregaDesde)}` : 'Solicitud enviada');
+      });
       return;
     }
     pintar();
@@ -302,7 +303,9 @@
         <footer>
           <small>${s.odoo ? `Entregada en bodega ${fecha(s.entregadaEn)}` : `Pedida ${fecha(s.creada)}${s.entregadaEn ? ` · Entregada ${fecha(s.entregadaEn)}` : ''}`}</small>
           ${s.motivoRechazo ? `<p class="epp-nota error">Motivo: ${esc(s.motivoRechazo)}</p>` : ''}
-          ${s.estado === 'PREPARADA' ? '<p class="epp-nota">Retíralo en bodega.</p>' : ''}
+          ${['PENDIENTE', 'PREPARADA'].includes(s.estado) && s.entregaDesde && new Date(s.entregaDesde) > new Date()
+            ? `<p class="epp-nota"><i class="fas fa-clock"></i> ${s.estado === 'PREPARADA' ? 'Ya está lista; podrás retirarla' : 'Podrás retirarla'} desde ${esc(D.textoDesde(s.entregaDesde))}</p>`
+            : s.estado === 'PREPARADA' ? '<p class="epp-nota">Retíralo en bodega.</p>' : ''}
           <div class="epp-acciones">
             ${s.estado === 'PENDIENTE' ? `<button class="epp-btn" data-a="cancelar" data-id="${esc(s.id)}">Cancelar</button>` : ''}
             ${s.estado === 'ENTREGADA' ? `<button class="epp-btn primario" data-a="firmar" data-id="${esc(s.id)}"><i class="fas fa-signature"></i> Recibí</button>` : ''}

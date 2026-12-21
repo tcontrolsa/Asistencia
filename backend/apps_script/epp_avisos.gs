@@ -1,0 +1,111 @@
+/**
+ * TCONTROL · EPP: avisos de la hora de retiro (REQ-121 punto 3)
+ *
+ * Un pedido de EPP se puede retirar 2 horas laborales después de hacerlo (db/postgres/032_epp_entrega_desde.sql).
+ * Cada 5 minutos este activador pide a Postgres (api.epp_servicio, token con claim servicio = 'epp') los avisos pendientes
+ * y avisa al colaborador por la campana de la app y por WhatsApp:
+ *   · «hora»  al pedir:  recibimos tu solicitud; podrás retirarla desde <día y hora>.
+ *   · «listo» cuando bodega ya la preparó y llegó la hora: ya puedes retirarla.
+ * La campana lleva clave (una por solicitud y tipo) y el WhatsApp se envía solo cuando la campana se creó en esta pasada.
+ * Solo corre entre las 07:00 y las 20:00 (hora de Ecuador); fuera de ese horario los avisos esperan a la mañana.
+ * Datos mínimos: primer nombre y número de solicitud; sin teléfonos ni motivos.
+ *
+ * Modo (Propiedades del script → EPP_AVISOS_MODO): SIMULAR (por defecto: solo escribe en el registro a quién avisaría
+ * y NO marca nada) o REAL (envía y marca). Requiere la propiedad PGRST_JWT_SECRET (la misma de los exámenes).
+ *
+ * Usa: rpcTunel_ (evaluacion_desempeno.gs), crearNotificacion_, primerNombre_, whatsappActivo_ (notificaciones.gs),
+ *      normalizarTelefonoEc_, enviarWhatsAppAcceso_ (acceso_seguro.gs), leerEmpleadoFirestore_ (evaluacion_desempeno.gs).
+ *
+ * Desde el editor (▶):
+ *   simularAvisosEpp()    NO envía ni marca nada: muestra a quién avisaría ahora
+ *   enviarAvisosEpp()     lo que ejecuta el activador (respeta el modo)
+ *   activarAvisosEpp()    pasa a modo REAL
+ *   instalarAvisosEpp()   activador cada 5 minutos
+ */
+
+var EA_MODO_PROP = 'EPP_AVISOS_MODO';
+var EA_ZONA = 'America/Guayaquil';
+
+function simularAvisosEpp() { return ejecutarAvisosEpp_(false); }
+function enviarAvisosEpp() {
+  var modo = String(PropertiesService.getScriptProperties().getProperty(EA_MODO_PROP) || 'SIMULAR').toUpperCase();
+  return ejecutarAvisosEpp_(modo === 'REAL');
+}
+function activarAvisosEpp() {
+  PropertiesService.getScriptProperties().setProperty(EA_MODO_PROP, 'REAL');
+  Logger.log('Avisos de EPP: modo REAL.');
+}
+function instalarAvisosEpp() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'enviarAvisosEpp') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('enviarAvisosEpp').timeBased().everyMinutes(5).create();
+  Logger.log('Activador instalado: enviarAvisosEpp cada 5 minutos.');
+}
+
+function tokenServicioEpp_() {
+  var secreto = PropertiesService.getScriptProperties().getProperty('PGRST_JWT_SECRET');
+  if (!secreto) throw new Error('PGRST_JWT_SECRET no configurado en Propiedades del script');
+  var b64url = function (x) { return Utilities.base64EncodeWebSafe(x).replace(/=+$/, ''); };
+  var header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  var payload = b64url(Utilities.newBlob(JSON.stringify({ role: 'tcontrol_lector', servicio: 'epp', exp: Math.floor(Date.now() / 1000) + 600 })).getBytes());
+  return header + '.' + payload + '.' + b64url(Utilities.computeHmacSha256Signature(header + '.' + payload, secreto));
+}
+
+// «hoy a las 12:00», «mañana a las 09:30» o «el lun 21/12 a las 09:30» (hora de Ecuador)
+function textoHoraEpp_(iso) {
+  var d = new Date(iso);
+  var dia = Utilities.formatDate(d, EA_ZONA, 'yyyy-MM-dd');
+  var hoy = Utilities.formatDate(new Date(), EA_ZONA, 'yyyy-MM-dd');
+  var manana = Utilities.formatDate(new Date(Date.now() + 24 * 3600 * 1000), EA_ZONA, 'yyyy-MM-dd');
+  var hora = Utilities.formatDate(d, EA_ZONA, 'HH:mm');
+  if (dia === hoy) return 'hoy a las ' + hora;
+  if (dia === manana) return 'mañana a las ' + hora;
+  var nombres = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+  var dow = Number(Utilities.formatDate(d, EA_ZONA, 'u')) % 7;   // 1 = lunes … 7 = domingo
+  return 'el ' + nombres[dow] + ' ' + Utilities.formatDate(d, EA_ZONA, 'dd/MM') + ' a las ' + hora;
+}
+
+function ejecutarAvisosEpp_(aplicar) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) { Logger.log('Otra ejecución en curso; se omite.'); return { omitido: true }; }
+  try {
+    var hora = Number(Utilities.formatDate(new Date(), EA_ZONA, 'H'));
+    if (aplicar && (hora < 7 || hora >= 20)) { return { fueraDeHorario: true }; }
+    var tok = tokenServicioEpp_();
+    var r = rpcTunel_('epp_servicio', JSON.stringify({ accion: 'avisos' }), tok);
+    if (!r.body || r.body.ok !== true) { Logger.log('Avisos EPP: ' + JSON.stringify(r.body)); return { error: true }; }
+    var res = { pendientes: r.body.avisos.length, enviados: [], errores: [] };
+    r.body.avisos.forEach(function (a) {
+      try {
+        var nombre = primerNombre_(a.nombre);
+        var texto = a.tipo === 'hora'
+          ? 'Recibimos tu solicitud de EPP ' + a.codigo + '. Podrás retirarla en bodega ' + textoHoraEpp_(a.desde) + '. Te avisaremos cuando esté lista.'
+          : 'Tu solicitud de EPP ' + a.codigo + ' ya está lista para retirar en bodega.';
+        if (!aplicar) { Logger.log('~ AVISARÍA (' + a.tipo + ') a ' + a.empleadoId + ' · ' + a.codigo + ' · ' + texto); res.enviados.push(a.codigo + ':' + a.tipo); return; }
+        var nueva = crearNotificacion_({ para: String(a.empleadoId), tipo: 'epp', titulo: a.tipo === 'hora' ? 'Solicitud de EPP recibida' : 'Tu EPP está listo para retirar',
+          texto: texto, enlace: { modulo: 'epp' }, clave: 'epp_' + a.tipo + '_' + a.id });
+        if (nueva) {
+          var wa = whatsappEpp_(a.empleadoId, 'Hola ' + nombre + ', ' + texto);
+          Logger.log('✓ ' + a.tipo + ' · ' + a.codigo + ' · ' + (wa.ok ? 'WhatsApp enviado' : 'WhatsApp no enviado: ' + wa.error));
+        } else {
+          Logger.log('= ya existía la campana de ' + a.codigo + ' (' + a.tipo + ')');
+        }
+        rpcTunel_('epp_servicio', JSON.stringify({ accion: 'marcar', id: a.id, tipo: a.tipo }), tok);
+        res.enviados.push(a.codigo + ':' + a.tipo);
+      } catch (e) { res.errores.push(a.codigo + ': ' + e); Logger.log('✗ ' + a.codigo + ': ' + e); }
+    });
+    Logger.log((aplicar ? 'REAL' : 'SIMULACIÓN') + ' ' + JSON.stringify({ pendientes: res.pendientes, avisados: res.enviados.length, errores: res.errores.length }));
+    return res;
+  } finally { lock.releaseLock(); }
+}
+
+// WhatsApp al colaborador (sin la regla de fin de semana: un pedido hecho el sábado igual recibe su aviso en horario diurno)
+function whatsappEpp_(empleadoId, texto) {
+  if (!whatsappActivo_() || typeof enviarWhatsAppAcceso_ !== 'function') return { ok: false, error: 'WhatsApp desactivado' };
+  var emp = leerEmpleadoFirestore_(empleadoId);
+  var numero = emp && typeof normalizarTelefonoEc_ === 'function' ? normalizarTelefonoEc_(emp.telefono || emp.celular || '') : null;
+  if (!numero) return { ok: false, error: 'Sin teléfono válido' };
+  var r = enviarWhatsAppAcceso_(numero, texto);
+  return { ok: !!(r && r.ok), error: (r && r.error) || '' };
+}

@@ -9488,6 +9488,8 @@ function abrirEnlaceAviso(enlace) {
         navigateTo('permisos');
     } else if (enlace.modulo === 'campo_proyecto') {
         navigateTo('campo');
+    } else if (enlace.modulo === 'epp') {
+        navigateTo('epp');
     }
 }
 

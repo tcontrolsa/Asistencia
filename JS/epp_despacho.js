@@ -55,6 +55,7 @@
     return `<article class="epp-sol">
       <header><div><b>${esc(c.nombre)}</b><small>${s.odoo ? 'Registrada en Odoo' : `${esc(c.area)} · ${esc(c.cargo)}`}</small></div>
         <span class="epp-chip ${s.odoo ? 'neutro' : pend && pend.vencida ? 'error' : e[1]}">${s.odoo ? 'Entregada en Odoo' : e[0]}${pend ? ` · ${pend.dias} d` : ''}</span></header>
+      ${['PENDIENTE', 'PREPARADA'].includes(s.estado) && s.entregaDesde ? `<p class="epp-desde${new Date(s.entregaDesde) > new Date() ? ' espera' : ''}"><i class="fas fa-clock" aria-hidden="true"></i> Retiro desde ${esc(D.textoDesde(s.entregaDesde))}${new Date(s.entregaDesde) > new Date() ? ' · aún no cumple las 2 h' : ''}</p>` : ''}
       <ul>${s.items.map(i => {
         const hay = stockDe(db, i), ok = hay >= i.cant;
         return `<li class="epp-linea"><span>${i.cant} × ${esc(D.eppDe(i.eppId).nombre)}<small>${rotulo(i.talla)}${esc(i.talla)} · ${esc(i.motivo)}</small></span>
