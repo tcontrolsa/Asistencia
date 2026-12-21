@@ -79,12 +79,15 @@ function ejecutarAvisosEpp_(aplicar) {
     r.body.avisos.forEach(function (a) {
       try {
         if (a.tipo === 'devolucion') { avisarDevolucionEpp_(a, aplicar, res); return; }
+        if (a.tipo === 'aprobacion') { avisarAprobacionEpp_(a, aplicar, res); return; }
         var nombre = primerNombre_(a.nombre);
-        var texto = a.tipo === 'hora'
-          ? 'Recibimos tu solicitud ' + a.codigo + ' de EPP. Podrás retirarla en bodega ' + textoHoraEpp_(a.desde) + '. Te avisaremos cuando esté lista.'
+        var texto = a.tipo === 'resultado'
+          ? 'Tu solicitud ' + a.codigo + ' de EPP no fue aprobada. Entra a Mis EPP > Solicitudes para ver el motivo.'
+          : a.tipo === 'hora'
+          ? (a.aprobada ? 'Aprobaron tu solicitud ' + a.codigo + ' de EPP. ' : 'Recibimos tu solicitud ' + a.codigo + ' de EPP. ') + 'Podrás retirarla en bodega ' + textoHoraEpp_(a.desde) + '. Te avisaremos cuando esté lista.'
           : 'Tu solicitud ' + a.codigo + ' de EPP ya está lista para retirar en bodega.';
         if (!aplicar) { Logger.log('~ AVISARÍA (' + a.tipo + ') a ' + a.empleadoId + ' · ' + a.codigo + ' · ' + texto); res.enviados.push(a.codigo + ':' + a.tipo); return; }
-        var nueva = crearNotificacion_({ para: String(a.empleadoId), tipo: 'epp', titulo: a.tipo === 'hora' ? 'Solicitud de EPP recibida' : 'Tu EPP está listo para retirar',
+        var nueva = crearNotificacion_({ para: String(a.empleadoId), tipo: 'epp', titulo: a.tipo === 'resultado' ? 'Solicitud de EPP no aprobada' : a.tipo === 'hora' ? (a.aprobada ? 'Solicitud de EPP aprobada' : 'Solicitud de EPP recibida') : 'Tu EPP está listo para retirar',
           texto: texto, enlace: { modulo: 'epp' }, clave: 'epp_' + a.tipo + '_' + a.id });
         if (nueva) {
           var wa = whatsappEpp_(a.empleadoId, 'Hola ' + nombre + ', ' + texto.charAt(0).toLowerCase() + texto.slice(1));
@@ -118,6 +121,23 @@ function avisarDevolucionEpp_(a, aplicar, res) {
   Logger.log('✓ devolución ' + a.codigo + ' · TTHH ' + tthh.length + ' (campana) · WhatsApp ' + okWa + '/' + tthh.length);
   rpcTunel_('epp_servicio', JSON.stringify({ accion: 'marcar', id: a.id, tipo: 'devolucion' }), tokenServicioEpp_());
   res.enviados.push(a.codigo + ':devolucion');
+}
+
+// Un EPP que no es del puesto necesita aprobación: avisa al jefe inmediato, a Javier y a Bladimir (datos mínimos: nombre corto, ID y artículos)
+function avisarAprobacionEpp_(a, aplicar, res) {
+  var aprobadores = a.aprobadores || [];
+  if (!aprobadores.length) { Logger.log('Aprobación ' + a.codigo + ': sin aprobadores; se reintenta.'); return; }
+  var arts = (a.items || []).map(function (i) { return i.cant + ' × ' + i.nombre; }).join(', ');
+  var texto = 'Aprobación de EPP ' + a.codigo + ': ' + nombreCorto_(a.nombre) + ' (ID ' + a.empleadoId + ') pide un EPP que no es de su puesto: ' + arts + '. Revísalo en Mis EPP > Por aprobar.';
+  if (!aplicar) { Logger.log('~ AVISARÍA (aprobacion) a ' + aprobadores.join(', ') + ' · ' + texto); res.enviados.push(a.codigo + ':aprobacion'); return; }
+  var okWa = 0;
+  aprobadores.forEach(function (id) {
+    var nueva = crearNotificacion_({ para: String(id), tipo: 'epp', titulo: 'EPP por aprobar', texto: texto, enlace: { modulo: 'epp' }, clave: 'epp_aprob_' + a.id + '_' + id });
+    if (nueva) { var wa = whatsappEpp_(id, '🦺 ' + texto); if (wa.ok) okWa++; }
+  });
+  Logger.log('✓ aprobación ' + a.codigo + ' · ' + aprobadores.length + ' aprobador(es) (campana) · WhatsApp ' + okWa + '/' + aprobadores.length);
+  rpcTunel_('epp_servicio', JSON.stringify({ accion: 'marcar', id: a.id, tipo: 'aprobacion' }), tokenServicioEpp_());
+  res.enviados.push(a.codigo + ':aprobacion');
 }
 
 // WhatsApp al colaborador (sin la regla de fin de semana: un pedido hecho el sábado igual recibe su aviso en horario diurno)

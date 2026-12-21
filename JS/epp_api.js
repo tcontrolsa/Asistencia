@@ -111,7 +111,7 @@
 
   async function recargar() {
     const i = await rpc({ accion: 'inicio' });
-    Object.assign(st, { yo: i.yo, bodega: i.bodega, configura: !!i.configura, mi: i.mi || [], catalogo: i.catalogo, solicitudes: i.solicitudes, horario: i.horario || null,
+    Object.assign(st, { aprueba: !!i.aprueba, porAprobar: i.porAprobar || [], yo: i.yo, bodega: i.bodega, configura: !!i.configura, mi: i.mi || [], catalogo: i.catalogo, solicitudes: i.solicitudes, horario: i.horario || null,
       odoo: !!i.odoo, productos: i.productos || [] });
     if (st.modo === 'despacho' && st.bodega) {
       const d = await rpc({ accion: 'despacho' });
@@ -234,6 +234,11 @@
 
     crearSolicitud: (_, items, comentario) => accion({ accion: 'solicitar', items, comentario }),
     cancelar: id => accion({ accion: 'cancelar', id }),
+    // Aprobación de un EPP que no es del puesto (jefe inmediato, bodega, SSOMA)
+    aprueba: () => st.aprueba,
+    porAprobar: async () => st.porAprobar,
+    aprobar: id => accion({ accion: 'aprobar', id }),
+    noAprobar: (id, _, motivo) => accion({ accion: 'no_aprobar', id, motivo }),
     confirmar: async (id, _, firma) => { await accion({ accion: 'firmar', id, firma }); firmaAOdoo([id]); },
     preparar: id => accion({ accion: 'preparar', id }),
     rechazar: (id, _, motivo) => accion({ accion: 'rechazar', id, motivo }),

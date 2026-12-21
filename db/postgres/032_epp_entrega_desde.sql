@@ -68,7 +68,7 @@ BEGIN
         RETURN jsonb_build_object('ok', true, 'avisos', (
             SELECT coalesce(jsonb_agg(u.x ORDER BY (u.x->>'id')::bigint, u.x->>'tipo'), '[]') FROM (
                 SELECT jsonb_build_object('tipo', 'hora', 'id', s.id, 'codigo', historico.epp_codigo(s.id), 'empleadoId', s.empleado_id,
-                           'nombre', s.nombre, 'desde', s.entrega_desde) AS x
+                           'nombre', s.nombre, 'desde', s.entrega_desde, 'aprobada', s.aprobada_en IS NOT NULL) AS x
                   FROM epp_solicitudes s
                  WHERE s.entrega_desde IS NOT NULL AND s.aviso_hora_en IS NULL AND s.estado IN ('PENDIENTE', 'PREPARADA') AND s.creada > now() - interval '3 days'
                 UNION ALL
@@ -76,6 +76,18 @@ BEGIN
                            'nombre', s.nombre, 'desde', s.entrega_desde)
                   FROM epp_solicitudes s
                  WHERE s.entrega_desde IS NOT NULL AND s.entrega_desde <= now() AND s.aviso_listo_en IS NULL AND s.estado = 'PREPARADA' AND s.creada > now() - interval '10 days'
+                UNION ALL
+                SELECT jsonb_build_object('tipo', 'aprobacion', 'id', s.id, 'codigo', historico.epp_codigo(s.id), 'empleadoId', s.empleado_id,
+                           'nombre', s.nombre, 'aprobadores', to_jsonb(historico.epp_aprobadores_de(s)),
+                           'items', (SELECT coalesce(jsonb_agg(jsonb_build_object('nombre', c.nombre, 'cant', i.cant) ORDER BY i.linea), '[]')
+                                       FROM epp_items i JOIN epp_catalogo c ON c.id = i.epp_id WHERE i.solicitud_id = s.id))
+                  FROM epp_solicitudes s
+                 WHERE s.estado = 'POR_APROBAR' AND s.aviso_aprob_en IS NULL AND s.creada > now() - interval '10 days'
+                UNION ALL
+                SELECT jsonb_build_object('tipo', 'resultado', 'id', s.id, 'codigo', historico.epp_codigo(s.id), 'empleadoId', s.empleado_id,
+                           'nombre', s.nombre, 'quien', s.rechazada_por)
+                  FROM epp_solicitudes s
+                 WHERE s.requiere_aprobacion AND s.estado = 'RECHAZADA' AND s.aviso_resultado_en IS NULL AND s.rechazada_en > now() - interval '3 days'
                 UNION ALL
                 SELECT jsonb_build_object('tipo', 'devolucion', 'id', d.id, 'codigo', historico.epp_codigo_dev(d.id), 'empleadoId', d.empleado_id,
                            'nombre', d.nombre, 'fechaSalida', d.fecha_salida,
@@ -87,7 +99,15 @@ BEGIN
     END IF;
 
     IF v_acc = 'marcar' THEN
-        IF v_id IS NULL OR v_tipo NOT IN ('hora', 'listo', 'devolucion') THEN RETURN jsonb_build_object('ok', false, 'error', 'Datos no válidos.'); END IF;
+        IF v_id IS NULL OR v_tipo NOT IN ('hora', 'listo', 'devolucion', 'aprobacion', 'resultado') THEN RETURN jsonb_build_object('ok', false, 'error', 'Datos no válidos.'); END IF;
+        IF v_tipo = 'aprobacion' THEN
+            UPDATE epp_solicitudes SET aviso_aprob_en = now() WHERE id = v_id;
+            RETURN jsonb_build_object('ok', true);
+        END IF;
+        IF v_tipo = 'resultado' THEN
+            UPDATE epp_solicitudes SET aviso_resultado_en = now() WHERE id = v_id;
+            RETURN jsonb_build_object('ok', true);
+        END IF;
         IF v_tipo = 'devolucion' THEN
             UPDATE epp_devoluciones SET aviso_en = now() WHERE id = v_id;
             RETURN jsonb_build_object('ok', true);

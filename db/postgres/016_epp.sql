@@ -75,7 +75,7 @@ CREATE TABLE IF NOT EXISTS historico.epp_solicitudes (
     area            text,
     cargo           text,
     estado          text NOT NULL DEFAULT 'PENDIENTE'
-                    CHECK (estado IN ('PENDIENTE', 'PREPARADA', 'ENTREGADA', 'CONFIRMADA', 'RECHAZADA', 'CANCELADA')),
+                    CHECK (estado IN ('POR_APROBAR', 'PENDIENTE', 'PREPARADA', 'ENTREGADA', 'CONFIRMADA', 'RECHAZADA', 'CANCELADA')),
     comentario      text NOT NULL DEFAULT '',
     creada          timestamptz NOT NULL DEFAULT now(),
     preparada_en    timestamptz,
@@ -91,6 +91,22 @@ CREATE TABLE IF NOT EXISTS historico.epp_solicitudes (
     motivo_rechazo  text,
     cancelada_en    timestamptz
 );
+-- Aprobación de un EPP fuera del puesto (REQ-121 punto 4): estado POR_APROBAR y marcas de quién aprobó y de los avisos enviados
+DO $$
+DECLARE r record;
+BEGIN
+    FOR r IN SELECT c.conname FROM pg_constraint c WHERE c.conrelid = 'historico.epp_solicitudes'::regclass AND c.contype = 'c'
+                AND pg_get_constraintdef(c.oid) LIKE '%estado%' AND pg_get_constraintdef(c.oid) NOT LIKE '%POR_APROBAR%' LOOP
+        EXECUTE format('ALTER TABLE historico.epp_solicitudes DROP CONSTRAINT %I', r.conname);
+        ALTER TABLE historico.epp_solicitudes ADD CONSTRAINT epp_solicitudes_estado_check
+            CHECK (estado IN ('POR_APROBAR', 'PENDIENTE', 'PREPARADA', 'ENTREGADA', 'CONFIRMADA', 'RECHAZADA', 'CANCELADA'));
+    END LOOP;
+END $$;
+ALTER TABLE historico.epp_solicitudes ADD COLUMN IF NOT EXISTS requiere_aprobacion boolean NOT NULL DEFAULT false;
+ALTER TABLE historico.epp_solicitudes ADD COLUMN IF NOT EXISTS aprobada_por text;
+ALTER TABLE historico.epp_solicitudes ADD COLUMN IF NOT EXISTS aprobada_en timestamptz;
+ALTER TABLE historico.epp_solicitudes ADD COLUMN IF NOT EXISTS aviso_aprob_en timestamptz;
+ALTER TABLE historico.epp_solicitudes ADD COLUMN IF NOT EXISTS aviso_resultado_en timestamptz;
 -- 2 horas laborales de anticipación (REQ-121): hora desde la que se puede retirar + marcas de los avisos enviados
 ALTER TABLE historico.epp_solicitudes ADD COLUMN IF NOT EXISTS entrega_desde timestamptz;
 ALTER TABLE historico.epp_solicitudes ADD COLUMN IF NOT EXISTS aviso_hora_en timestamptz;
@@ -124,6 +140,8 @@ CREATE TABLE IF NOT EXISTS historico.epp_config (
     odoo  boolean NOT NULL DEFAULT false
 );
 INSERT INTO historico.epp_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+-- Quiénes aprueban (además del jefe inmediato de cada persona): Javier Jaya (2, bodega) y Bladimir Aimara (1000, SSOMA)
+ALTER TABLE historico.epp_config ADD COLUMN IF NOT EXISTS aprobadores text[] NOT NULL DEFAULT ARRAY['2', '1000'];
 
 CREATE TABLE IF NOT EXISTS historico.epp_productos (
     codigo   text PRIMARY KEY,          -- referencia interna en Odoo
@@ -189,7 +207,7 @@ $$ SELECT 'EPP-' || lpad(v_id::text, 4, '0') $$;
 CREATE OR REPLACE FUNCTION historico.epp_json(s historico.epp_solicitudes) RETURNS jsonb LANGUAGE sql STABLE AS $$
     SELECT jsonb_strip_nulls(jsonb_build_object(
         'id', historico.epp_codigo(s.id), 'empleadoId', s.empleado_id, 'nombre', s.nombre, 'area', s.area, 'cargo', s.cargo,
-        'estado', s.estado, 'comentario', s.comentario, 'creada', s.creada, 'entregaDesde', s.entrega_desde,
+        'estado', s.estado, 'comentario', s.comentario, 'creada', s.creada, 'entregaDesde', s.entrega_desde, 'requiereAprobacion', s.requiere_aprobacion, 'aprobadaPor', s.aprobada_por, 'aprobadaEn', s.aprobada_en,
         'preparadaEn', s.preparada_en, 'preparadaPor', s.preparada_por,
         'entregadaEn', s.entregada_en, 'entregadaPor', s.entregada_por, 'confirmadaEn', s.confirmada_en,
         'firmaOrigen', s.firma_origen, 'tieneFirma', s.firma IS NOT NULL, 'recordatorios', to_jsonb(s.recordatorios),
@@ -237,6 +255,12 @@ DECLARE
     v_desde   timestamptz;
     v_fsal    date;
     v_devid   bigint;
+    v_dent    jsonb := '[]';
+    v_fuera   jsonb := '[]';
+    v_dentro  boolean;
+    v_s2      historico.epp_solicitudes;
+    v_cod     text;
+    v_cod2    text;
 BEGIN
     IF coalesce(c->>'eval', '') <> 'true' OR v_yo = '' THEN
         RETURN jsonb_build_object('ok', false, 'error', 'Sesión no válida. Vuelve a ingresar tu PIN.');
@@ -256,6 +280,11 @@ BEGIN
         RETURN jsonb_build_object('ok', true,
             'yo', jsonb_build_object('id', v_emp.id, 'nombre', v_emp.nombre, 'area', v_emp.area, 'cargo', v_emp.cargo),
             'bodega', v_bodega, 'configura', v_config, 'mi', v_mi, 'odoo', v_odoo,
+            'aprueba', (v_yo = ANY (SELECT unnest(g.aprobadores) FROM historico.epp_config g WHERE g.id = 1)
+                        OR EXISTS (SELECT 1 FROM historico.empleados j WHERE j.jefe_inmediato_id = v_yo AND coalesce(j.activo, true))
+                        OR historico.eval_es_master(c)),
+            'porAprobar', (SELECT coalesce(jsonb_agg(historico.epp_json(s) ORDER BY s.creada), '[]') FROM historico.epp_solicitudes s
+                            WHERE s.estado = 'POR_APROBAR' AND (historico.epp_aprueba(v_yo, s) OR (historico.eval_es_master(c) AND s.empleado_id <> v_yo))),
             'productos', (SELECT coalesce(jsonb_agg(jsonb_build_object('eppId', o.epp_id, 'talla', o.talla, 'codigo', o.codigo)), '[]') FROM historico.epp_productos o WHERE v_odoo),
             'catalogo', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'nombre', x.nombre, 'categoria', x.categoria, 'icono', x.icono,
                             'tallas', to_jsonb(historico.epp_tallas(x)), 'maxCant', x.max_cant, 'libre', x.entrega_libre) ORDER BY x.orden), '[]')
@@ -339,15 +368,19 @@ BEGIN
         END IF;
         FOR v_item IN SELECT * FROM jsonb_array_elements(p->'items') LOOP
             SELECT * INTO v_cat FROM historico.epp_catalogo x WHERE x.id = v_item->>'eppId' AND x.activo;
-            IF NOT FOUND OR NOT EXISTS (
+            IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'error', 'Hay un artículo que no existe.'); END IF;
+            v_dentro := EXISTS (
                     SELECT 1 FROM historico.epp_asignaciones x JOIN historico.epp_puestos q ON q.area_id = x.area_id
                       JOIN historico.epp_puesto_items i ON i.puesto_id = q.id
-                     WHERE x.empleado_id = v_para.id AND i.epp_id = v_cat.id) THEN
+                     WHERE x.empleado_id = v_para.id AND i.epp_id = v_cat.id);
+            IF NOT v_dentro AND v_acc = 'directa' THEN
                 RETURN jsonb_build_object('ok', false, 'error', 'Hay un EPP que no corresponde al puesto.');
             END IF;
+            -- Lo que no es del puesto no se rechaza: espera la aprobación del jefe, de Javier o de Bladimir
+            IF v_dentro THEN v_dent := v_dent || jsonb_build_array(v_item); ELSE v_fuera := v_fuera || jsonb_build_array(v_item); END IF;
             -- Evita pedidos duplicados (doble toque en Enviar): el mismo artículo ya está en trámite
             IF EXISTS (SELECT 1 FROM historico.epp_solicitudes q JOIN historico.epp_items qi ON qi.solicitud_id = q.id
-                        WHERE q.empleado_id = v_para.id AND q.estado IN ('PENDIENTE', 'PREPARADA') AND qi.epp_id = v_cat.id) THEN
+                        WHERE q.empleado_id = v_para.id AND q.estado IN ('POR_APROBAR', 'PENDIENTE', 'PREPARADA') AND qi.epp_id = v_cat.id) THEN
                 RETURN jsonb_build_object('ok', false, 'error', 'Ya hay una solicitud en trámite de ' || v_cat.nombre || '.');
             END IF;
             IF NOT (v_item->>'talla' = ANY (historico.epp_tallas(v_cat))) THEN
@@ -360,27 +393,46 @@ BEGIN
                 RETURN jsonb_build_object('ok', false, 'error', 'Motivo no válido.');
             END IF;
         END LOOP;
-        INSERT INTO historico.epp_solicitudes (empleado_id, nombre, area, cargo, comentario)
-        VALUES (v_para.id, v_para.nombre, v_para.area, v_para.cargo, left(coalesce(p->>'comentario', ''), 300)) RETURNING * INTO v_s;
-        -- la entrega directa nace «por retirar»: se entrega con el mismo paso que un pedido
-        IF v_acc = 'directa' THEN
-            UPDATE historico.epp_solicitudes SET estado = 'PREPARADA', preparada_en = now(), preparada_por = v_quien WHERE id = v_s.id;
+        IF jsonb_array_length(v_fuera) > 0 AND length(btrim(coalesce(p->>'comentario', ''))) < 5 THEN
+            RETURN jsonb_build_object('ok', false, 'error', 'Explica para qué necesitas un EPP que no es de tu puesto (mínimo 5 letras).');
         END IF;
-        FOR v_item IN SELECT * FROM jsonb_array_elements(p->'items') LOOP
-            v_linea := v_linea + 1;
-            INSERT INTO historico.epp_items (solicitud_id, linea, epp_id, talla, cant, motivo)
-            VALUES (v_s.id, v_linea, v_item->>'eppId', v_item->>'talla', (v_item->>'cant')::int, v_item->>'motivo');
-        END LOOP;
-        -- Un pedido del colaborador se puede retirar 2 horas laborales después (según el horario de entrega de bodega);
-        -- la entrega directa de bodega no espera
-        IF v_acc = 'solicitar' THEN
-            UPDATE historico.epp_solicitudes SET entrega_desde = historico.epp_sumar_laborales(v_s.creada, 120) WHERE id = v_s.id
-            RETURNING entrega_desde INTO v_desde;
+        IF jsonb_array_length(v_dent) > 0 THEN
+            INSERT INTO historico.epp_solicitudes (empleado_id, nombre, area, cargo, comentario)
+            VALUES (v_para.id, v_para.nombre, v_para.area, v_para.cargo, left(coalesce(p->>'comentario', ''), 300)) RETURNING * INTO v_s;
+            -- la entrega directa nace «por retirar»: se entrega con el mismo paso que un pedido
+            IF v_acc = 'directa' THEN
+                UPDATE historico.epp_solicitudes SET estado = 'PREPARADA', preparada_en = now(), preparada_por = v_quien WHERE id = v_s.id;
+            END IF;
+            v_linea := 0;
+            FOR v_item IN SELECT * FROM jsonb_array_elements(v_dent) LOOP
+                v_linea := v_linea + 1;
+                INSERT INTO historico.epp_items (solicitud_id, linea, epp_id, talla, cant, motivo)
+                VALUES (v_s.id, v_linea, v_item->>'eppId', v_item->>'talla', (v_item->>'cant')::int, v_item->>'motivo');
+            END LOOP;
+            -- Un pedido del colaborador se puede retirar 2 horas laborales después (según el horario de entrega de bodega);
+            -- la entrega directa de bodega no espera
+            IF v_acc = 'solicitar' THEN
+                UPDATE historico.epp_solicitudes SET entrega_desde = historico.epp_sumar_laborales(v_s.creada, 120) WHERE id = v_s.id
+                RETURNING entrega_desde INTO v_desde;
+            END IF;
+            v_cod := historico.epp_codigo(v_s.id);
         END IF;
-        RETURN jsonb_strip_nulls(jsonb_build_object('ok', true, 'id', historico.epp_codigo(v_s.id), 'entregaDesde', v_desde));
+        -- Lo que no es del puesto: solicitud aparte que espera la aprobación
+        IF jsonb_array_length(v_fuera) > 0 THEN
+            INSERT INTO historico.epp_solicitudes (empleado_id, nombre, area, cargo, comentario, estado, requiere_aprobacion)
+            VALUES (v_para.id, v_para.nombre, v_para.area, v_para.cargo, left(coalesce(p->>'comentario', ''), 300), 'POR_APROBAR', true) RETURNING * INTO v_s2;
+            v_linea := 0;
+            FOR v_item IN SELECT * FROM jsonb_array_elements(v_fuera) LOOP
+                v_linea := v_linea + 1;
+                INSERT INTO historico.epp_items (solicitud_id, linea, epp_id, talla, cant, motivo)
+                VALUES (v_s2.id, v_linea, v_item->>'eppId', v_item->>'talla', (v_item->>'cant')::int, v_item->>'motivo');
+            END LOOP;
+            v_cod2 := historico.epp_codigo(v_s2.id);
+        END IF;
+        RETURN jsonb_strip_nulls(jsonb_build_object('ok', true, 'id', coalesce(v_cod, v_cod2), 'entregaDesde', v_desde, 'porAprobar', v_cod2));
     END IF;
 
-    IF v_acc IN ('cancelar', 'firmar', 'ver_firma', 'preparar', 'rechazar', 'entregar', 'entregar_verificar', 'recordar', 'datos_odoo') THEN
+    IF v_acc IN ('cancelar', 'firmar', 'ver_firma', 'preparar', 'rechazar', 'entregar', 'entregar_verificar', 'recordar', 'datos_odoo', 'aprobar', 'no_aprobar') THEN
         SELECT * INTO v_s FROM historico.epp_solicitudes s WHERE s.id = v_id FOR UPDATE;
         IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'error', 'La solicitud ya no existe.'); END IF;
     END IF;
@@ -400,8 +452,25 @@ BEGIN
 
     IF v_acc = 'cancelar' THEN
         IF v_s.empleado_id <> v_yo THEN RETURN jsonb_build_object('ok', false, 'error', 'Esta solicitud no es tuya.'); END IF;
-        IF v_s.estado <> 'PENDIENTE' THEN RETURN jsonb_build_object('ok', false, 'error', 'Ya no se puede cancelar: bodega la está atendiendo.'); END IF;
+        IF v_s.estado NOT IN ('PENDIENTE', 'POR_APROBAR') THEN RETURN jsonb_build_object('ok', false, 'error', 'Ya no se puede cancelar: bodega la está atendiendo.'); END IF;
         UPDATE historico.epp_solicitudes SET estado = 'CANCELADA', cancelada_en = now() WHERE id = v_s.id;
+        RETURN jsonb_build_object('ok', true);
+    END IF;
+
+    -- Aprobar o no aprobar un EPP que no es del puesto: el jefe inmediato, Javier o Bladimir (nunca lo propio)
+    IF v_acc IN ('aprobar', 'no_aprobar') THEN
+        IF v_s.estado <> 'POR_APROBAR' THEN RETURN jsonb_build_object('ok', false, 'error', 'La solicitud cambió de estado. Actualiza la pantalla.'); END IF;
+        IF NOT (historico.epp_aprueba(v_yo, v_s) OR (historico.eval_es_master(c) AND v_s.empleado_id <> v_yo)) THEN
+            RETURN jsonb_build_object('ok', false, 'error', 'No puedes aprobar esta solicitud.');
+        END IF;
+        IF v_acc = 'aprobar' THEN
+            UPDATE historico.epp_solicitudes SET estado = 'PENDIENTE', aprobada_por = v_quien, aprobada_en = now(),
+                   entrega_desde = historico.epp_sumar_laborales(now(), 120) WHERE id = v_s.id RETURNING entrega_desde INTO v_desde;
+            RETURN jsonb_strip_nulls(jsonb_build_object('ok', true, 'entregaDesde', v_desde));
+        END IF;
+        IF btrim(coalesce(p->>'motivo', '')) = '' THEN RETURN jsonb_build_object('ok', false, 'error', 'Indica el motivo.'); END IF;
+        UPDATE historico.epp_solicitudes SET estado = 'RECHAZADA', rechazada_en = now(), rechazada_por = v_quien,
+               motivo_rechazo = left(btrim(p->>'motivo'), 300) WHERE id = v_s.id;
         RETURN jsonb_build_object('ok', true);
     END IF;
 
@@ -485,7 +554,7 @@ BEGIN
                             FROM historico.epp_productos o WHERE historico.epp_usa_odoo()),
             'stock', (SELECT coalesce(jsonb_agg(jsonb_build_object('eppId', k.epp_id, 'talla', k.talla, 'cant', k.cant, 'min', k.minimo)), '[]') FROM historico.epp_stock k),
             'solicitudes', (SELECT coalesce(jsonb_agg(historico.epp_json(s) ORDER BY s.creada DESC), '[]') FROM (
-                SELECT * FROM historico.epp_solicitudes WHERE estado IN ('PENDIENTE', 'PREPARADA', 'ENTREGADA')
+                SELECT * FROM historico.epp_solicitudes WHERE estado IN ('POR_APROBAR', 'PENDIENTE', 'PREPARADA', 'ENTREGADA')
                 UNION ALL
                 (SELECT * FROM historico.epp_solicitudes WHERE estado = 'CONFIRMADA' ORDER BY entregada_en DESC LIMIT 300)) s),
             'devoluciones', (SELECT coalesce(jsonb_agg(historico.epp_dev_json(d) ORDER BY d.registrada_en DESC), '[]')

@@ -207,14 +207,37 @@ window.EppDatos = (() => {
     async crearSolicitud(empleadoId, items, comentario) {
       if (!items.length) throw new Error('Agrega al menos un EPP');
       const permitidos = new Set(puestosDe(this.colaborador(empleadoId)).flatMap(a => a.puestos.flatMap(p => p.epp.map(e => e.eppId))));
-      if (items.some(i => !permitidos.has(i.eppId))) throw new Error('Hay un EPP que no corresponde a tu puesto');
+      const dentro = items.filter(i => permitidos.has(i.eppId)), fuera = items.filter(i => !permitidos.has(i.eppId));
+      if (fuera.length && String(comentario || '').trim().length < 5) throw new Error('Explica para qué necesitas un EPP que no es de tu puesto (mínimo 5 letras).');
       const db = leer();
-      db.secuencia += 1;
-      const s = { id: `EPP-${String(db.secuencia).padStart(4, '0')}`, empleadoId, creada: new Date().toISOString(), estado: 'PENDIENTE', items, comentario: String(comentario || '').slice(0, 300) };
-      s.entregaDesde = sumarLaborales(null, s.creada);
-      db.solicitudes.push(s);
+      const nueva = (its, estado) => {
+        db.secuencia += 1;
+        const s = { id: `EPP-${String(db.secuencia).padStart(4, '0')}`, empleadoId, creada: new Date().toISOString(), estado, items: its, comentario: String(comentario || '').slice(0, 300) };
+        if (estado === 'PENDIENTE') s.entregaDesde = sumarLaborales(null, s.creada); else s.requiereAprobacion = true;
+        db.solicitudes.push(s);
+        return s;
+      };
+      const a = dentro.length ? nueva(dentro, 'PENDIENTE') : null, b = fuera.length ? nueva(fuera, 'POR_APROBAR') : null;
       guardar(db);
-      return s;
+      return { id: (a || b).id, entregaDesde: a && a.entregaDesde, porAprobar: b && b.id };
+    },
+
+    // Aprobación de lo que no es del puesto. En la demostración aprueban Colaboradora Demo Dos (bodega) y Demo Cuatro (ingeniería)
+    aprueba: usuario => ['D02', 'D04'].includes(usuario),
+    async porAprobar(usuario) { return leer().solicitudes.filter(s => s.estado === 'POR_APROBAR' && s.empleadoId !== usuario).map(s => ({ ...s, ...this.colaborador(s.empleadoId), id: s.id })); },
+    async aprobar(id, quien) {
+      const db = leer(), s = buscar(db, id);
+      exigirEstado(s, 'POR_APROBAR');
+      if (s.empleadoId === quien) throw new Error('No puedes aprobar lo tuyo');
+      Object.assign(s, { estado: 'PENDIENTE', aprobadaPor: quien, aprobadaEn: new Date().toISOString(), entregaDesde: sumarLaborales(null, new Date().toISOString()) });
+      guardar(db);
+    },
+    async noAprobar(id, quien, motivo) {
+      if (!String(motivo || '').trim()) throw new Error('Indica el motivo');
+      const db = leer(), s = buscar(db, id);
+      exigirEstado(s, 'POR_APROBAR');
+      Object.assign(s, { estado: 'RECHAZADA', rechazadaEn: new Date().toISOString(), rechazadaPor: quien, motivoRechazo: String(motivo).trim().slice(0, 300) });
+      guardar(db);
     },
 
     // Devoluciones por desvinculación (solo zapatos y ropa de trabajo)
@@ -236,7 +259,7 @@ window.EppDatos = (() => {
     async cancelar(id, empleadoId) {
       const db = leer(), s = buscar(db, id);
       if (s.empleadoId !== empleadoId) throw new Error('Esta solicitud no es tuya');
-      exigirEstado(s, 'PENDIENTE');
+      exigirEstado(s, 'PENDIENTE', 'POR_APROBAR');
       s.estado = 'CANCELADA';
       s.canceladaEn = new Date().toISOString();
       guardar(db);

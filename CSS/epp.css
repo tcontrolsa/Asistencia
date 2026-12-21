@@ -31,6 +31,11 @@ html:has(body.epp-solo) { min-height: 100%; }
 .epp-nav { position: fixed; inset: auto 0 0; z-index: 20; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--e-panel); border-top: 1px solid var(--e-borde); padding-bottom: env(safe-area-inset-bottom); }
 .epp-nav button { position: relative; border: 0; background: none; padding: 9px 4px 8px; color: var(--e-suave); font-size: 11.5px; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .epp-nav button i { font-size: 17px; }
+.epp-nav.n4 { grid-template-columns: repeat(4, 1fr); }
+.epp-otro { margin-top: 14px; }
+.epp-otro .epp-ayuda { margin: 8px 0; }
+.epp-quien { display: block; margin: -2px 0 6px; color: var(--e-suave); font-size: 12px; }
+.epp-etiqueta.falta textarea { border-color: var(--e-error); }
 .epp-nav button.activo { color: var(--e-marca); }
 .epp-nav em { position: absolute; top: 4px; left: calc(50% + 8px); min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--e-marca); color: #fff; font-size: 11px; font-style: normal; font-weight: 700; line-height: 17px; }
 

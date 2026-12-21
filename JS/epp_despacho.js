@@ -10,7 +10,7 @@
   const fecha = iso => new Date(iso).toLocaleDateString('es-EC', { day: '2-digit', month: 'short', year: 'numeric' });
 
   const ESTADOS = {
-    PENDIENTE: ['Pendiente', 'info'], PREPARADA: ['Por retirar', 'ok'], ENTREGADA: ['Sin firma', 'alerta'],
+    POR_APROBAR: ['Por aprobar', 'neutro'], PENDIENTE: ['Pendiente', 'info'], PREPARADA: ['Por retirar', 'ok'], ENTREGADA: ['Sin firma', 'alerta'],
     CONFIRMADA: ['Firmada', 'ok'], RECHAZADA: ['Rechazada', 'error'], CANCELADA: ['Cancelada', 'neutro']
   };
   const FILTROS = { PENDIENTE: 'Pendientes', PREPARADA: 'Por retirar', ENTREGADA: 'Sin firma' };
@@ -117,8 +117,10 @@
     const banda = eH && eH.restringido ? `<div class="epp-banda ${eH.dentro ? 'ok' : 'alerta'}"><i class="fas fa-clock"></i><span>${eH.dentro
       ? `Dentro del horario de entrega (hasta las ${esc(eH.hasta)})`
       : `Fuera del horario de entrega: solo se entrega EPP de entrega libre o con motivo de urgencia<small>${eH.sinEntregaHoy ? 'Hoy no hay entrega. ' : ''}${esc(eH.proxima)}</small>`}</span></div>` : '';
+    const espera = db.solicitudes.filter(s => s.estado === 'POR_APROBAR').length;
+    const bandaAprob = espera ? `<div class="epp-banda"><i class="fas fa-user-check"></i><span>${espera === 1 ? '1 solicitud espera' : `${espera} solicitudes esperan`} la aprobación del jefe, de bodega o de SSOMA<small>Pasan a Pendientes cuando las aprueban.</small></span></div>` : '';
     const directa = conOdoo() ? '<div class="epp-acciones"><button class="epp-btn primario" data-a="directa"><i class="fas fa-hand-holding"></i> Entrega directa</button></div>' : '';
-    return `${banda}${directa}<div class="epp-filtros" role="group" aria-label="Filtrar solicitudes">${Object.entries(FILTROS).map(([k, t]) =>
+    return `${banda}${bandaAprob}${directa}<div class="epp-filtros" role="group" aria-label="Filtrar solicitudes">${Object.entries(FILTROS).map(([k, t]) =>
       `<button class="${st.filtro === k ? 'activo' : ''}" data-a="filtro" data-f="${k}" aria-pressed="${st.filtro === k}">${t} <em>${cuentaV[k] || 0}</em></button>`).join('')}</div>
       ${herrArea ? `<div class="epp-herr epp-herr-area">${herrArea}</div>` : ''}
       ${lista.length ? rejilla(db, lista)

@@ -14,6 +14,7 @@
   const LS = { tallas: id => `EPP_TALLAS_${id}`, puestos: id => `EPP_PUESTOS_${id}` };
 
   const ESTADOS = {
+    POR_APROBAR: ['Por aprobar', 'alerta', 'fa-user-check'],
     PENDIENTE: ['En revisión', 'info', 'fa-clock'],
     PREPARADA: ['Lista para retirar', 'ok', 'fa-box-open'],
     ENTREGADA: ['Falta tu firma', 'alerta', 'fa-signature'],
@@ -115,7 +116,7 @@
   function estadoDe(c) {
     return {
       m: st.mis.find(x => x.eppId === c.eppId),
-      pend: st.mias.some(s => ['PENDIENTE', 'PREPARADA'].includes(s.estado) && s.items.some(i => i.eppId === c.eppId))
+      pend: st.mias.some(s => ['POR_APROBAR', 'PENDIENTE', 'PREPARADA'].includes(s.estado) && s.items.some(i => i.eppId === c.eppId))
     };
   }
 
@@ -134,8 +135,35 @@
     const guardada = leerLS(LS.tallas(st.usuario), {})[c.eppId] || (m && m.talla);
     w.sel[c.eppId] = {
       talla: e.tallas.includes(guardada) ? guardada : (e.tallas.length === 1 ? e.tallas[0] : ''),
-      cant: 1, motivo: m ? 'Reposición por desgaste' : 'Primera entrega'
+      cant: 1, motivo: m ? 'Reposición por desgaste' : 'Primera entrega', fuera: !!c.fuera
     };
+  }
+
+  // Lo elegido: los EPP del puesto y, aparte, los que no son del puesto (esos esperan aprobación)
+  function seleccionados(w) {
+    const lis = candidatos(w).filter(c => w.sel[c.eppId]);
+    Object.keys(w.sel).forEach(id => { if (w.sel[id].fuera && !lis.some(c => c.eppId === id)) lis.push({ eppId: id, fuera: true, tipo: 'Condicional' }); });
+    return lis;
+  }
+
+  // Otro EPP que no es del puesto: se pide igual y lo aprueba el jefe inmediato, bodega o SSOMA
+  function bloqueOtro(w, lista) {
+    const propios = new Set(lista.map(c => c.eppId));
+    const otros = D.CATALOGO.filter(e => !propios.has(e.id));
+    const hay = Object.values(w.sel).some(s => s.fuera);
+    const abierto = w.otro || hay;
+    return `<div class="epp-otro"><button type="button" class="epp-enlace" data-a="otro" aria-expanded="${abierto}"><i class="fas fa-${abierto ? 'chevron-up' : 'plus'}"></i> ¿Necesitas otro EPP que no es de tu puesto?</button>
+      ${abierto ? `<p class="epp-ayuda">Se pide igual, pero primero lo aprueba tu jefe inmediato o el responsable de bodega o de SSOMA.</p>
+      <div class="epp-opciones">${otros.map(e => {
+        const activo = !!(w.sel[e.id] && w.sel[e.id].fuera);
+        return `<button type="button" class="epp-opcion${activo ? ' activo' : ''}" data-a="toggle-fuera" data-epp="${esc(e.id)}" aria-pressed="${activo}">
+          <span class="epp-marca-chk"><i class="fas fa-check"></i></span>
+          <span class="epp-ico mini"><i class="fas ${e.icono}"></i></span>
+          <span class="epp-opcion-txt"><b>${esc(e.nombre)}</b></span>
+          <span class="epp-chip alerta">Con aprobación</span>
+        </button>`;
+      }).join('')}</div>` : ''}
+    </div>`;
   }
 
   function nuevoAsistente(pre) {
@@ -210,17 +238,18 @@
           <span class="epp-chip ${tipo}">${esc(txt)}</span>
         </button>`;
       }).join('')}</div>
+      ${bloqueOtro(w, lista)}
       ${barra(w, n ? `Siguiente (${n})` : 'Elige al menos uno', !n)}`;
   }
 
   function pasoDetalle(w) {
-    const items = candidatos(w).filter(c => w.sel[c.eppId]);
+    const items = seleccionados(w);
     return `<h1>Talla y cantidad</h1><p class="epp-ayuda">Revisa cada artículo. Recordamos tu talla para la próxima vez.</p>
       <div class="epp-lista">${items.map(c => {
         const e = D.eppDe(c.eppId), s = w.sel[c.eppId], maxC = e.maxCant || 5;
         const falta = w.intento && !s.talla;
         return `<article class="epp-det${falta ? ' falta' : ''}" id="det-${esc(c.eppId)}">
-          <header><span class="epp-ico mini"><i class="fas ${e.icono}"></i></span><b>${esc(e.nombre)}</b><button type="button" class="epp-quitar" data-a="toggle" data-epp="${esc(c.eppId)}" aria-label="Quitar ${esc(e.nombre)}"><i class="fas fa-xmark"></i></button></header>
+          <header><span class="epp-ico mini"><i class="fas ${e.icono}"></i></span><b>${esc(e.nombre)}${s.fuera ? ' <span class="epp-chip alerta">Con aprobación</span>' : ''}</b><button type="button" class="epp-quitar" data-a="toggle" data-epp="${esc(c.eppId)}" aria-label="Quitar ${esc(e.nombre)}"><i class="fas fa-xmark"></i></button></header>
           ${e.tallas.length > 1 ? `<div class="epp-fila"><span>Talla</span><div class="epp-chips">${e.tallas.map(t => `<button type="button" class="epp-chipbtn${s.talla === t ? ' activo' : ''}" data-a="talla" data-epp="${esc(c.eppId)}" data-t="${esc(t)}" aria-pressed="${s.talla === t}">${esc(t)}</button>`).join('')}</div></div>
           ${falta ? '<p class="epp-error">Elige tu talla.</p>' : ''}` : ''}
           <div class="epp-fila"><span>Cantidad</span><div class="epp-stepper">
@@ -234,17 +263,26 @@
       ${barra(w, 'Siguiente', false)}`;
   }
 
+  const hayFuera = w => Object.values(w.sel).some(s => s.fuera);
+  const falta = w => hayFuera(w) && String(w.comentario || '').trim().length < 5;
+
   function pasoEnviar(w) {
-    const items = candidatos(w).filter(c => w.sel[c.eppId]);
+    const items = seleccionados(w);
     const total = items.reduce((a, c) => a + w.sel[c.eppId].cant, 0);
-    return `<h1>Revisa y envía</h1>
-      <ul class="epp-resumen epp-resumen-caja">${items.map(c => {
-        const e = D.eppDe(c.eppId), s = w.sel[c.eppId];
-        return `<li><span class="epp-ico mini"><i class="fas ${e.icono}"></i></span><span class="epp-opcion-txt"><b>${s.cant} × ${esc(e.nombre)}</b>
+    const fila = c => {
+      const e = D.eppDe(c.eppId), s = w.sel[c.eppId];
+      return `<li><span class="epp-ico mini"><i class="fas ${e.icono}"></i></span><span class="epp-opcion-txt"><b>${s.cant} × ${esc(e.nombre)}</b>
           <small>${s.talla && s.talla !== 'Única' ? `${rotulo(s.talla)}${esc(s.talla)} · ` : ''}${esc(s.motivo)}</small></span></li>`;
-      }).join('')}</ul>
-      <label class="epp-etiqueta">Comentario para bodega (opcional)<textarea id="eppComentario" maxlength="300" rows="2" placeholder="Ej.: lo necesito para el lunes">${esc(w.comentario)}</textarea></label>
-      <p class="epp-ayuda"><i class="fas fa-circle-info"></i> Bodega la revisa y te avisa aquí cuando esté lista para retirar.</p>
+    };
+    const propios = items.filter(c => !w.sel[c.eppId].fuera), otros = items.filter(c => w.sel[c.eppId].fuera);
+    const fuera = hayFuera(w);
+    return `<h1>Revisa y envía</h1>
+      ${propios.length ? `<ul class="epp-resumen epp-resumen-caja">${propios.map(fila).join('')}</ul>` : ''}
+      ${otros.length ? `<h2 class="epp-sub">Esperan aprobación</h2><ul class="epp-resumen epp-resumen-caja">${otros.map(fila).join('')}</ul>
+        <p class="epp-ayuda"><i class="fas fa-user-check"></i> No son de tu puesto: los aprueba tu jefe inmediato o el responsable de bodega o de SSOMA. Si los aprueban, podrás retirarlos 2 horas laborales después.</p>` : ''}
+      <label class="epp-etiqueta${w.intentoEnvio && falta(w) ? ' falta' : ''}">${fuera ? '¿Para qué lo necesitas? (obligatorio)' : 'Comentario para bodega (opcional)'}<textarea id="eppComentario" maxlength="300" rows="2" placeholder="${fuera ? 'Ej.: trabajaré en altura esta semana' : 'Ej.: lo necesito para el lunes'}">${esc(w.comentario)}</textarea></label>
+      ${w.intentoEnvio && falta(w) ? '<p class="epp-error">Cuéntanos para qué lo necesitas (mínimo 5 letras).</p>' : ''}
+      <p class="epp-ayuda"><i class="fas fa-circle-info"></i> ${propios.length ? 'Bodega la revisa y te avisa aquí cuando esté lista para retirar.' : 'Te avisamos aquí cuando la aprueben o no.'}</p>
       ${barra(w, `<i class="fas fa-paper-plane"></i> Enviar solicitud (${total})`, false)}`;
   }
 
@@ -277,6 +315,7 @@
       if (!validarTallas(w)) return;
       w.paso = 4;
     } else {
+      if (falta(w)) { w.intentoEnvio = true; pintar(); return; }
       const items = Object.entries(w.sel).map(([eppId, s]) => ({ eppId, talla: s.talla, cant: s.cant, motivo: s.motivo }));
       const tallas = leerLS(LS.tallas(st.usuario), {});
       items.forEach(i => { if (i.talla && i.talla !== 'Única') tallas[i.eppId] = i.talla; });
@@ -284,7 +323,8 @@
       intentar(async () => {
         const r = await D.crearSolicitud(st.usuario, items, w.comentario);
         st.w = null; st.vista = 'sol';
-        aviso(r && r.entregaDesde ? `Solicitud enviada. Podrás retirarla desde ${D.textoDesde(r.entregaDesde)}` : 'Solicitud enviada');
+        const espera = r && r.porAprobar ? ' Lo que no es de tu puesto espera aprobación.' : '';
+        aviso(r && r.entregaDesde ? `Solicitud enviada. Podrás retirarla desde ${D.textoDesde(r.entregaDesde)}.${espera}` : r && r.porAprobar ? 'Solicitud enviada. Espera la aprobación de tu jefe inmediato o de bodega o SSOMA.' : 'Solicitud enviada');
       });
       return;
     }
@@ -303,16 +343,45 @@
         <footer>
           <small>${s.odoo ? `Entregada en bodega ${fecha(s.entregadaEn)}` : `Pedida ${fecha(s.creada)}${s.entregadaEn ? ` · Entregada ${fecha(s.entregadaEn)}` : ''}`}</small>
           ${s.motivoRechazo ? `<p class="epp-nota error">Motivo: ${esc(s.motivoRechazo)}</p>` : ''}
+          ${s.estado === 'POR_APROBAR' ? '<p class="epp-nota"><i class="fas fa-user-check"></i> Espera la aprobación de tu jefe inmediato o de bodega o SSOMA. Te avisamos cuando respondan.</p>' : ''}
           ${['PENDIENTE', 'PREPARADA'].includes(s.estado) && s.entregaDesde && new Date(s.entregaDesde) > new Date()
             ? `<p class="epp-nota"><i class="fas fa-clock"></i> ${s.estado === 'PREPARADA' ? 'Ya está lista; podrás retirarla' : 'Podrás retirarla'} desde ${esc(D.textoDesde(s.entregaDesde))}</p>`
             : s.estado === 'PREPARADA' ? '<p class="epp-nota">Retíralo en bodega.</p>' : ''}
           <div class="epp-acciones">
-            ${s.estado === 'PENDIENTE' ? `<button class="epp-btn" data-a="cancelar" data-id="${esc(s.id)}">Cancelar</button>` : ''}
+            ${['PENDIENTE', 'POR_APROBAR'].includes(s.estado) ? `<button class="epp-btn" data-a="cancelar" data-id="${esc(s.id)}">Cancelar</button>` : ''}
             ${s.estado === 'ENTREGADA' ? `<button class="epp-btn primario" data-a="firmar" data-id="${esc(s.id)}"><i class="fas fa-signature"></i> Recibí</button>` : ''}
           </div>
         </footer>
       </article>`;
     }).join('')}</div>`;
+  }
+
+  // Por aprobar: lo ven el jefe inmediato y los aprobadores (bodega y SSOMA); nunca lo propio
+  function vistaPorAprobar(lista) {
+    if (!lista.length) return `<div class="epp-vacio"><i class="fas fa-user-check"></i><b>Nada por aprobar</b><span>Aquí aparecen los EPP que piden tu equipo y no son de su puesto.</span></div>`;
+    return `<div class="epp-lista">${lista.map(s => `<article class="epp-sol">
+        <header><b>${esc(s.nombre)}</b><span class="epp-chip alerta">${esc(s.id)}</span></header>
+        <small class="epp-quien">${esc(s.cargo || '')}${s.area ? ` · ${esc(s.area)}` : ''}</small>
+        <ul>${s.items.map(i => `<li>${i.cant} × ${esc(D.eppDe(i.eppId).nombre)} <small>${i.talla && i.talla !== 'Única' ? `${rotulo(i.talla)}${esc(i.talla)} · ` : ''}${esc(i.motivo)}</small></li>`).join('')}</ul>
+        ${s.comentario ? `<p class="epp-nota"><i class="fas fa-comment"></i> “${esc(s.comentario)}”</p>` : ''}
+        <footer>
+          <small>Pedida ${fecha(s.creada)}</small>
+          <div class="epp-acciones">
+            <button class="epp-btn" data-a="no-aprobar" data-id="${esc(s.id)}">No aprobar</button>
+            <button class="epp-btn primario" data-a="aprobar" data-id="${esc(s.id)}"><i class="fas fa-check"></i> Aprobar</button>
+          </div>
+        </footer>
+      </article>`).join('')}</div>`;
+  }
+
+  function noAprobar(id) {
+    dialogo(`<form method="dialog">
+      <h2>No aprobar ${esc(id)}</h2>
+      <label class="epp-etiqueta">Motivo (lo verá la persona)<textarea name="motivo" maxlength="300" rows="3" required></textarea></label>
+      <div class="epp-acciones"><button class="epp-btn" value="no" formnovalidate>Volver</button><button class="epp-btn primario" value="si">No aprobar</button></div>
+    </form>`, (f, valor) => {
+      if (valor === 'si') intentar(() => D.noAprobar(id, st.usuario, f.motivo.value.trim()), 'Solicitud no aprobada');
+    }, (f, valor) => valor !== 'si' || f.motivo.value.trim().length >= 3);
   }
 
   async function pintar() {
@@ -322,11 +391,14 @@
     const mias = db.solicitudes.filter(s => s.empleadoId === yo.id).sort((a, b) => b.creada.localeCompare(a.creada));
     const mis = await D.misEpp(yo.id);
     st.mis = mis; st.mias = mias;
+    const aprueba = !!(D.aprueba && D.aprueba(st.usuario));
+    const porAp = aprueba ? await D.porAprobar(st.usuario) : [];
+    if (!aprueba && st.vista === 'apro') st.vista = 'mis';
     if (mio !== pintando || !app) return;   // llegó otra repintada más reciente
     const porFirmar = mias.filter(s => s.estado === 'ENTREGADA');
     const porConfirmar = porFirmar.length;
     const enCurso = st.w ? Object.keys(st.w.sel).length : 0;
-    const cuerpo = st.vista === 'mis' ? `<h1>Mis EPP</h1>${bandaHorario()}${vistaMis(mis)}` : st.vista === 'pedir' ? vistaPedir() : `<h1>Mis solicitudes</h1>${bandaHorario()}${vistaSolicitudes(mias)}`;
+    const cuerpo = st.vista === 'mis' ? `<h1>Mis EPP</h1>${bandaHorario()}${vistaMis(mis)}` : st.vista === 'pedir' ? vistaPedir() : st.vista === 'apro' ? `<h1>Por aprobar</h1>${vistaPorAprobar(porAp)}` : `<h1>Mis solicitudes</h1>${bandaHorario()}${vistaSolicitudes(mias)}`;
     const tab = (v, ico, txt, n) => `<button class="${st.vista === v ? 'activo' : ''}" data-a="vista" data-v="${v}" ${st.vista === v ? 'aria-current="page"' : ''}><i class="fas ${ico}"></i><span>${txt}</span>${n ? `<em>${n}</em>` : ''}</button>`;
     const antes = document.getElementById('eppComentario');
     const foco = antes && document.activeElement === antes;
@@ -343,13 +415,13 @@
       </header>
       ${porConfirmar ? `<button class="epp-aviso-firma" data-a="firmar" data-id="${esc(porFirmar[0].id)}"><i class="fas fa-signature"></i><span>${porConfirmar === 1 ? 'Tienes 1 entrega por firmar' : `Tienes ${porConfirmar} entregas por firmar`}</span><b>Firmar</b></button>` : ''}
       <main class="epp-main">${cuerpo}</main>
-      <nav class="epp-nav" aria-label="Secciones">
-        ${tab('mis', 'fa-hard-hat', 'Mis EPP')}${tab('pedir', 'fa-plus', 'Pedir', enCurso)}${tab('sol', 'fa-clipboard-list', 'Solicitudes', porConfirmar)}
+      <nav class="epp-nav${aprueba ? ' n4' : ''}" aria-label="Secciones">
+        ${tab('mis', 'fa-hard-hat', 'Mis EPP')}${tab('pedir', 'fa-plus', 'Pedir', enCurso)}${tab('sol', 'fa-clipboard-list', 'Solicitudes', porConfirmar)}${aprueba ? tab('apro', 'fa-user-check', 'Por aprobar', porAp.length) : ''}
       </nav>`;
     if (foco) document.getElementById('eppComentario')?.focus();
     const clave = st.vista + '|' + (st.w ? st.w.paso : 0);
     if (clave !== st.clave) {
-      const orden = ['mis', 'pedir', 'sol'], a = orden.indexOf(st.vistaAnt), b = orden.indexOf(st.vista);
+      const orden = ['mis', 'pedir', 'sol', 'apro'], a = orden.indexOf(st.vistaAnt), b = orden.indexOf(st.vista);
       st.clave = clave; st.vistaAnt = st.vista;
       app.querySelector('.epp-main')?.classList.add(a !== -1 && b !== -1 && a !== b ? (b > a ? 'epp-cambio-d' : 'epp-cambio-i') : 'epp-cambio');
     }
@@ -433,6 +505,14 @@
     if (a === 'atras') { w.paso = Math.max(puestosPlanos().length > 1 ? 1 : 2, w.paso - 1); pintar(); arriba(); }
     if (a === 'cancelar' && confirm(`¿Cancelar la solicitud ${id}?`)) intentar(() => D.cancelar(id, st.usuario), 'Solicitud cancelada');
     if (a === 'firmar') firmar(id);
+    if (a === 'aprobar') intentar(() => D.aprobar(id, st.usuario), 'Solicitud aprobada');
+    if (a === 'no-aprobar') noAprobar(id);
+    if (a === 'otro') { w.otro = !w.otro; pintar(); }
+    if (a === 'toggle-fuera') {
+      if (w.sel[epp]) delete w.sel[epp]; else agregar(w, { eppId: epp, fuera: true });
+      if (w.paso === 3 && !Object.keys(w.sel).length) w.paso = 2;
+      pintar();
+    }
     if (a === 'inicio' && window.navigateTo) window.navigateTo('home');
     if (a === 'salir') D.salir();
   });
