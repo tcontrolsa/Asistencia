@@ -4362,7 +4362,7 @@ function volverAPIN() {
 
 function esFeriado(fechaStr) {
     if (!fechaStr) return false;
-    if (fechaStr === '2026-06-26' || fechaStr === '2026-11-20' || fechaStr === '2026-12-07') return true; // Feriados imprevistos: 26/06, 20/11 y 07/12/2026
+    if (fechaStr === '2026-06-26' || fechaStr === '2026-11-20' || fechaStr === '2026-12-07' || fechaStr === '2026-12-18') return true; // Feriados imprevistos: 26/06, 20/11, 07/12 y 18/12/2026
     let fecha = new Date(fechaStr + 'T12:00:00');
     const m = fecha.getMonth() + 1;
     const d = fecha.getDate();
