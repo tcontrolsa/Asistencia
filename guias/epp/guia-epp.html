@@ -345,7 +345,7 @@ const PASOS = {
   ],
   bodega: [
     { t: 'Entra al despacho y atiende solicitudes', img: 'b02-pendientes.png', marco: 'tel',
-      h: '<p>En la app toca <span class="kbd">Más</span> → <span class="kbd">EPP</span> (el botón aparece solo si tu <b>cargo incluye «bodega»</b> o eres el administrador principal) e ingresa con tu <b>ID</b> y la <b>contraseña de la app</b>.</p><p>Arriba hay cuatro contadores (<b>Pendientes</b>, <b>Por retirar</b>, <b>Sin firma</b>, <b>Stock bajo</b>) que llevan a su lista. Cada solicitud muestra quién pide, qué pide con talla y motivo, y el stock: <span class="chip c-gris">Stock 3</span> o <span class="chip c-rojo">Falta · hay 0</span>.</p><ul><li><span class="kbd">Preparar</span>: separas el equipo y el colaborador ve «Lista para retirar».</li><li><span class="kbd">Rechazar</span>: el motivo es obligatorio y <b>el colaborador lo ve</b>; escríbelo claro.</li></ul><div class="nota warn">Mientras el módulo no se habilite, la página muestra «Próximamente».</div>' },
+      h: '<p>En la app toca <span class="kbd">Más</span> → <span class="kbd">EPP</span> (el botón aparece solo si tu <b>cargo incluye «bodega»</b> o eres el administrador principal) e ingresa con tu <b>ID</b> y la <b>contraseña de la app</b>.</p><p>Arriba hay cuatro contadores (<b>Pendientes</b>, <b>Por retirar</b>, <b>Sin firma</b>, <b>Stock bajo</b>) que llevan a su lista. Cada solicitud muestra quién pide, qué pide con talla y motivo, y el stock: <span class="chip c-gris">Stock 3</span> o <span class="chip c-rojo">Falta · hay 0</span>.</p><ul><li><span class="kbd">Despachado</span>: separas el equipo y el colaborador ve «Lista para retirar».</li><li><span class="kbd">Rechazar</span>: el motivo es obligatorio y <b>el colaborador lo ve</b>; escríbelo claro.</li></ul><div class="nota warn">Mientras el módulo no se habilite, la página muestra «Próximamente».</div>' },
     { t: 'Entrega con firma', img: 'b04-entregar.png', marco: 'recorte',
       h: '<p>En <b>Por retirar</b>, cuando la persona venga, toca <span class="kbd">Entregar</span>. Si tiene entregas anteriores sin firmar, la tarjeta lo avisa y se firman juntas.</p><p>Pídele que <b>firme con el dedo</b> y toca <span class="kbd">Entregar con firma</span> (una firma cubre toda la lista). Si no puede, <span class="kbd">Entregar sin firma</span>: la entrega es <b>válida</b> y queda en <b>Sin firma</b>. El stock baja solo al entregar.</p><div class="nota warn"><span><span class="kbd">Entregar</span> no se habilita si falta stock: registra antes el ingreso en <b>Inventario</b>.</span></div>' },
     { t: 'Firmas pendientes', img: 'b05-sin-firma.png', marco: 'tel',
@@ -438,7 +438,7 @@ const FLUJO = `<section class="bloque"><h2>Recorrido de una solicitud</h2>
       <div class="cadena">
         <div class="eslabon"><span class="flecha">●</span><p>El colaborador pide en Mis EPP y recibe un número EPP-xxxx.</p></div>
         <div class="eslabon"><span class="flecha">↓</span><div class="ramas"><span class="chip c-azul">En revisión</span><span class="chip c-gris">Cancelada</span></div></div>
-        <div class="eslabon"><span class="flecha">↓</span><p>Bodega separa el equipo y toca «Preparar».</p></div>
+        <div class="eslabon"><span class="flecha">↓</span><p>Bodega separa el equipo y toca «Despachado».</p></div>
         <div class="eslabon"><span class="flecha">↓</span><div class="ramas"><span class="chip c-verde">Lista para retirar</span><span class="chip c-rojo">Rechazada</span></div></div>
         <div class="eslabon"><span class="flecha">↓</span><p>El colaborador pasa por bodega y bodega toca «Entregar».</p></div>
         <div class="eslabon"><span class="flecha">↓</span><div class="ramas"><span class="chip c-verde">Recibida (firmada)</span><span class="chip c-ambar">Falta tu firma</span></div></div>
@@ -457,7 +457,7 @@ const REGLAS = `<section class="bloque"><h2>Estados de una solicitud</h2>
     <thead><tr><th>Lo que ve el colaborador</th><th>Lo que ve bodega</th><th>Qué significa</th></tr></thead>
     <tbody>
       <tr><td><span class="chip c-azul">En revisión</span></td><td>Pendiente</td><td>La pidió; bodega aún no la prepara. El colaborador todavía puede cancelarla.</td></tr>
-      <tr><td><span class="chip c-verde">Lista para retirar</span></td><td>Por retirar</td><td>Bodega separó el equipo; falta que la persona lo retire.</td></tr>
+      <tr><td><span class="chip c-verde">Lista para retirar</span></td><td>Por retirar</td><td>Bodega despachó el equipo; falta que la persona lo retire y firme.</td></tr>
       <tr><td><span class="chip c-ambar">Falta tu firma</span></td><td>Sin firma</td><td>Se entregó sin firma. Es válida; falta la firma (7 días de plazo).</td></tr>
       <tr><td><span class="chip c-gris">Recibida</span></td><td>Firmada</td><td>Entregada y firmada: cerrada.</td></tr>
       <tr><td><span class="chip c-rojo">Rechazada</span></td><td>Rechazada</td><td>Bodega no la entregará; el colaborador ve el motivo.</td></tr>

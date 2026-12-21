@@ -70,7 +70,7 @@
         <small>${esc(s.id)} · ${fecha(s.creada)}${s.entregadaEn ? ` · Entregada ${fecha(s.entregadaEn)}` : ''}</small>
         <div class="epp-acciones">
           ${['PENDIENTE', 'PREPARADA'].includes(s.estado) ? `<button class="epp-btn" data-a="rechazar" data-id="${esc(s.id)}">Rechazar</button>` : ''}
-          ${s.estado === 'PENDIENTE' ? `<button class="epp-btn primario" data-a="preparar" data-id="${esc(s.id)}"><i class="fas fa-box-open"></i> Preparar</button>` : ''}
+          ${s.estado === 'PENDIENTE' ? `<button class="epp-btn primario" data-a="preparar" data-id="${esc(s.id)}"><i class="fas fa-box-open"></i> Despachado</button>` : ''}
           ${s.estado === 'PREPARADA' ? `<button class="epp-btn primario" data-a="entregar" data-id="${esc(s.id)}" ${sinStock ? 'disabled title="Falta stock para entregar"' : ''}><i class="fas fa-hand-holding"></i> Entregar</button>` : ''}
           ${s.estado === 'ENTREGADA' ? `<button class="epp-btn" data-a="recordar" data-id="${esc(s.id)}"><i class="fas fa-bell"></i> Recordar</button><button class="epp-btn primario" data-a="firmarAqui" data-id="${esc(s.id)}"><i class="fas fa-signature"></i> Firmar aquí</button>` : ''}
         </div>
@@ -562,7 +562,7 @@
     if (a === 'hQuitarSin') { borradorHorario().sinEntrega.splice(Number(b.dataset.i), 1); pintar(); }
     if (a === 'hDescartar') { st.hor = null; pintar(); }
     if (a === 'hGuardar') guardarHorario();
-    if (a === 'preparar') intentar(() => D.preparar(id, quien()), 'Lista para retirar');
+    if (a === 'preparar') intentar(() => D.preparar(id, quien()), 'Despachado: lista para retirar');
     if (a === 'entregar') entregar(id);
     if (a === 'directa') directa();
     if (a === 'devolver') devolver();
