@@ -800,7 +800,7 @@ window.exportarExcelDetalleEmpleado = function (empleadoId, indexPeriodo, custom
     return String(a.hora || '').localeCompare(String(b.hora || ''));
   }).forEach(r => {
     const fechaNorm = normalizarFechaStr(r.fecha);
-    if (!fechaNorm) return;
+    if (!fechaNorm || (window.ReglasJornada && window.ReglasJornada.diaAnulado && window.ReglasJornada.diaAnulado(fechaNorm))) return;
     if (!porDia[fechaNorm]) porDia[fechaNorm] = { registros: [], almuerzo: null };
     porDia[fechaNorm].registros.push(r);
     if (r.tipo === 'ENTRADA' && r.almuerzo) porDia[fechaNorm].almuerzo = r.almuerzo;

@@ -158,6 +158,10 @@
     return s;
   }
 
+  // Días anulados: las marcaciones de estas fechas se ignoran en todos los cálculos (no se borran). 18/12/2026: feriado imprevisto.
+  const DIAS_ANULADOS = ['2026-12-18'];
+  function diaAnulado(fechaStr) { return DIAS_ANULADOS.includes(normalizarFechaStr(fechaStr)); }
+
   function esFeriadoODomingo(fechaStr) {
     if (!fechaStr) return false;
     if (fechaStr === '2026-06-26' || fechaStr === '2026-11-20' || fechaStr === '2026-12-07' || fechaStr === '2026-12-18') return true; // Feriados imprevistos: 26/06, 20/11, 07/12 y 18/12/2026
@@ -462,7 +466,7 @@
       return String(a.hora || '').localeCompare(String(b.hora || ''));
     }).forEach(r => {
       const fechaNorm = normalizarFechaStr(r.fecha);
-      if (!fechaNorm) return;
+      if (!fechaNorm || diaAnulado(fechaNorm)) return;
       if (!porDia[fechaNorm]) porDia[fechaNorm] = { registros: [], almuerzo: null };
       const rTipo = String(r.tipo || '').toUpperCase();
       const rH = (r.hora || '').slice(0, 5);
@@ -819,7 +823,7 @@
 
   window.ReglasJornada = {
     HORA_ENTRADA_REF, registrarPermisosHoras, atrasoNeto, registrarTolerancia, atrasoAnulado, penalSinSalidaDe, ingresoSinAtraso, toleranciaDe, minutosEnTolerancia, textoTolerancia, HORA_SALIDA_REF, BOLSA_MIN, PENALIZACION_SIN_SALIDA_MIN, DESCANSOS_DESDE, DESCANSOS_LV,
-    obtenerMinutos, normalizarFechaStr, esFeriadoODomingo, obtenerDiasHabiles, periodoDe, esEmpleadoPasante,
+    obtenerMinutos, normalizarFechaStr, esFeriadoODomingo, diaAnulado, obtenerDiasHabiles, periodoDe, esEmpleadoPasante,
     obtenerFechaInicioEfectivaEmpleado, ajusteDescansoDia, almorzoEnPlanta, almuerzoFinSemana, descansoDia,
     calcularNetWorkedOrdinario, esSalidaSinRegistrar, contarRegistrosInconclusos, recortarPeriodos, esCumpleanosEmpleadoEnFecha,
     beneficioCumpleanosDia, armarPorDia, calcularBolsa, saldoBolsaPeriodo,

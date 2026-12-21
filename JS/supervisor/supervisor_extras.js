@@ -41,6 +41,7 @@
     });
     const out = [];
     Object.keys(porFecha).sort().forEach(fecha => {
+      if (window.ReglasJornada && window.ReglasJornada.diaAnulado && window.ReglasJornada.diaAnulado(fecha)) return;   // día anulado (18/12)
       const { regs, periodos } = periodosDeRegistros(porFecha[fecha]);
       const salidas = salidasPorConfirmarDia(e, periodos, regs, esFinDeSemanaOFeriado(fecha));
       if (!salidas.length) return;

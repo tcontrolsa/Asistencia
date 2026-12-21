@@ -1198,6 +1198,7 @@ window.periodosDeRegistros = periodosDeRegistros;
 function calcularExtrasDia(e, fecha, registrosDia) {
   const { regs, periodos } = periodosDeRegistros(registrosDia);
   const res = { h50: 0, hC50: 0, h100: 0, hC100: 0 };
+  if (window.ReglasJornada && window.ReglasJornada.diaAnulado && window.ReglasJornada.diaAnulado(fecha)) return res;   // día anulado (18/12)
   if (!autorizacionExtrasDia(e, regs)) return res;
   const festivo = esFinDeSemanaOFeriado(fecha);
   const rEnt = refEntradaDe(e, fecha), rSal = refSalidaDe(e, fecha);
@@ -5644,7 +5645,7 @@ async function mostrarDetalle(id, indexPeriodo = 0, customInicio = null, customF
     }).forEach(r => {
       // Normalizar la fecha a YYYY-MM-DD para evitar fechas mal formateadas de Sheets
       const fechaNorm = normalizarFechaStr(r.fecha);
-      if (!fechaNorm) return;
+      if (!fechaNorm || (window.ReglasJornada && window.ReglasJornada.diaAnulado && window.ReglasJornada.diaAnulado(fechaNorm))) return;
       if (!porDia[fechaNorm]) porDia[fechaNorm] = { registros: [], almuerzo: null };
       
       const rTipo = String(r.tipo || '').toUpperCase();
