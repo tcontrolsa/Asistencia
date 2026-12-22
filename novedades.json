@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "id": "2026-12-22-permisos-guardiania",
+      "fecha": "2026-12-22",
+      "titulo": "Comparte tu permiso con guardianía",
+      "texto": "Cuando tu permiso esté aprobado, en Permisos → Solicitudes → Pasadas puedes tocar «Compartir con guardianía». El guardia solo ve tu nombre, tu número y la hora o los días, nunca el motivo.",
+      "para": "todos",
+      "tarjeta": false
+    },
+    {
       "id": "2026-12-21-feriado-18-diciembre",
       "fecha": "2026-12-21",
       "titulo": "Viernes 18 de diciembre: feriado",

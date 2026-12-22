@@ -34,6 +34,8 @@
 
   const COL = 'solicitudes_permiso';
   const CFG_DOC = ['configuracion', 'permisos'];
+  // Permisos aprobados que la persona comparte con la terminal del guardia. Solo lleva quién y cuándo (sin tipo ni motivo).
+  const COL_GUARDIA = 'permisos_guardia';
   const MIN_RESPUESTA = 8 * 60;             // plazo mínimo cuando el permiso ya empezó: 8 horas laborables
   const JORNADA = { ini: 7 * 60 + 30, fin: 16 * 60 + 15 };   // 07:30–16:15 (HORA_ENTRADA_REF / HORA_SALIDA_REF): plazo del jefe
   // Jornada de quien pide el permiso: la general o su horario especial (ficha → ReglasJornada.horarioDe). La fija montarApp.
@@ -828,6 +830,31 @@
     return { ok: true };
   }
 
+  // ---------------------------------------------------------------- compartir con guardianía
+  // Se puede compartir un permiso aprobado que todavía no termina
+  function puedeCompartir(s) {
+    if (s.eliminada || !['APROBADA', 'REGISTRADA'].includes(s.estado)) return false;
+    const hoy = hoyStr();
+    const ultima = (s.fechas || []).slice().sort().pop() || '';
+    if (ultima < hoy) return false;
+    if (ultima > hoy || s.modalidad !== 'HORAS' || s.regreso_pendiente) return true;
+    const ahora = new Date();
+    return minutosDe(s.hora_hasta) > ahora.getHours() * 60 + ahora.getMinutes();
+  }
+  const datosGuardia = s => ({
+    empleadoId: String(s.empleadoId), modalidad: s.modalidad, fechas: s.fechas || [],
+    hora_desde: s.hora_desde || '', hora_hasta: s.hora_hasta || '',
+    regreso_pendiente: s.regreso_pendiente === true, compartido_en: ahoraIso()
+  });
+  async function compartirGuardia(s, compartir) {
+    try {
+      const ref = db().collection(COL_GUARDIA).doc(s.id);
+      if (compartir) await ref.set(datosGuardia(s)); else await ref.delete();
+      await db().collection(COL).doc(s.id).set({ guardia_compartido: !!compartir }, { merge: true });
+    } catch (e) { return { error: e.message || String(e) }; }
+    return { ok: true };
+  }
+
   // ---------------------------------------------------------------- eliminar (administradores del panel)
   // Borra los registros de asistencia que creó la solicitud: solo los que llevan su código en la razón.
   async function borrarRegistros(s) {
@@ -893,6 +920,7 @@
         sol = Object.assign({}, s, upd);
       });
     } catch (e) { return { error: e.message || String(e) }; }
+    if (sol.guardia_compartido) await db().collection(COL_GUARDIA).doc(id).delete().catch(e => console.warn('Permisos: no se retiró de guardianía', e));
     const conRegistros = ['APROBADA', 'REGISTRADA'].includes(antes);
     const hecho = conRegistros ? await deshacerEliminada(sol) : { borrados: 0, errores: [] };
     if (conRegistros || PENDIENTES.includes(antes)) avisarEliminada(sol, conRegistros).catch(e => console.warn('Permisos: aviso de eliminación no enviado', e));
@@ -1015,6 +1043,8 @@
         }
       }
       await db().collection(COL).doc(s.id).set(upd, { merge: true });
+      // La terminal del guardia muestra la hora real de regreso
+      if (s.guardia_compartido) await db().collection(COL_GUARDIA).doc(s.id).set(datosGuardia(Object.assign({}, s, upd))).catch(e => console.warn('Permisos: guardianía sin actualizar', e));
       hechas.push(s.id);
     }
     return { ok: true, ajustadas: hechas };
@@ -1962,7 +1992,11 @@
         if (!st.mias.length) { lista.innerHTML = '<div class="pm-vacio"><i class="far fa-calendar"></i><strong>Aún no tienes solicitudes</strong>Usa «Nueva solicitud» para pedir vacaciones o un permiso.</div>'; return; }
         const tarjetaMia = s => tarjeta(s, {
           docs: { yoId: yo.id, revisar: st.tthh },
-          acciones: x => PENDIENTES.includes(x.estado) ? `<button type="button" class="pm-btn pm-btn-sec pm-btn-chico" data-cancelar="${esc(x.id)}">Cancelar solicitud</button>` : ''
+          acciones: x => PENDIENTES.includes(x.estado) ? `<button type="button" class="pm-btn pm-btn-sec pm-btn-chico" data-cancelar="${esc(x.id)}">Cancelar solicitud</button>`
+            : !puedeCompartir(x) ? ''
+            : x.guardia_compartido
+              ? `<span class="pm-sub"><i class="fas fa-shield-alt"></i> Guardianía puede verlo</span> <button type="button" class="pm-btn pm-btn-sec pm-btn-chico" data-guardia="0" data-id="${esc(x.id)}">Dejar de compartir</button>`
+              : `<button type="button" class="pm-btn pm-btn-pri pm-btn-chico" data-guardia="1" data-id="${esc(x.id)}"><i class="fas fa-shield-alt"></i> Compartir con guardianía</button>`
         });
         const vivas = st.mias.filter(x => PENDIENTES.includes(x.estado)), pasadas = st.mias.filter(x => !PENDIENTES.includes(x.estado));
         // Dos subsecciones: activas (esperando aprobación) y pasadas (resueltas o canceladas)
@@ -2010,6 +2044,17 @@
         can.disabled = true;
         const r = await cancelar(can.dataset.cancelar, yo);
         if (r.error) { toast(r.error, 'error'); can.disabled = false; } else toast('Solicitud cancelada', 'success');
+        return;
+      }
+      const gua = t.closest('[data-guardia]');
+      if (gua) {
+        const s = (st.mias || []).find(x => x.id === gua.dataset.id);
+        if (!s) return;
+        const compartir = gua.dataset.guardia === '1';
+        gua.disabled = true;
+        const r = await compartirGuardia(s, compartir);
+        if (r.error) { toast('No se pudo ' + (compartir ? 'compartir' : 'retirar') + '. Intenta de nuevo.', 'error'); gua.disabled = false; console.warn('Permisos: guardianía', r.error); }
+        else toast(compartir ? 'Compartido con guardianía' : 'Guardianía ya no lo ve', 'success');
         return;
       }
       const res = t.closest('[data-resolver]');

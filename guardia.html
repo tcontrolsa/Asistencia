@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     
-    <link rel="stylesheet" href="./CSS/guardia.css?v=20261216_c1">
+    <link rel="stylesheet" href="./CSS/guardia.css?v=20261222_perm">
     <!-- FIREBASE SDKS -->
     <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore-compat.js"></script>
@@ -78,6 +78,9 @@
             </button>
             <button class="tab" data-tab="visitas" onclick="cambiarTab('visitas')">
                 <i class="fas fa-id-card-alt"></i> Visitas
+            </button>
+            <button class="tab" data-tab="permisos" onclick="cambiarTab('permisos')">
+                <i class="fas fa-file-signature"></i> Permisos <span class="tab-num hidden" id="permisosNum"></span>
             </button>
         </div>
         
@@ -165,6 +168,15 @@
             <div id="panelVisitas" class="hidden"></div>
             <div id="panelVisitasLista" class="hidden"></div>
 
+            <!-- Panel Permisos compartidos con guardianía (JS/guardia_permisos.js) -->
+            <div id="panelPermisos" class="hidden">
+                <div class="card">
+                    <div class="present-count"><i class="fas fa-file-signature"></i> Permisos de hoy</div>
+                    <p class="ayuda-campo"><i class="fas fa-info-circle"></i> Aparecen los permisos aprobados que cada persona compartió con guardianía.</p>
+                    <div id="permisosList" class="permisos-list" aria-live="polite"></div>
+                </div>
+            </div>
+
             <!-- Panel Presentes -->
             <div id="panelPresentes" class="hidden">
                 <div class="card">
@@ -208,7 +220,8 @@
 </div>
 <div id="toastContainer" class="toast-container"></div>
 
-<script src="./JS/guardia_core.js?v=20261214_ojo"></script>
+<script src="./JS/guardia_core.js?v=20261222_perm"></script>
+<script src="./JS/guardia_permisos.js?v=20261222_perm"></script>
 <script async src="./JS/vendor/jsQR.min.js?v=1.4.0"></script>
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="./JS/guardia_visitas.js?v=20261214_ojo"></script>

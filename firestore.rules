@@ -256,6 +256,23 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Permisos aprobados que la persona comparte con guardianía (JS/permisos.js y JS/guardia_permisos.js).
+    // Solo lleva quién y cuándo: el guardia no lee 'solicitudes_permiso' (tiene motivos y datos médicos).
+    // El documento se llama como la solicitud y solo se crea si esa solicitud está aprobada y coincide.
+    match /permisos_guardia/{solicitudId} {
+      allow read: if conSesion()
+                  && (rolSesion() == 'guardia' || esGestor() || resource.data.empleadoId == request.auth.uid || esTthh());
+      allow create, update: if conSesion()
+                    && request.resource.data.keys().hasOnly(['empleadoId', 'modalidad', 'fechas', 'hora_desde', 'hora_hasta', 'regreso_pendiente', 'compartido_en'])
+                    && (request.resource.data.empleadoId == request.auth.uid || esGestor() || esTthh())
+                    && getAfter(/databases/$(database)/documents/solicitudes_permiso/$(solicitudId)).data.empleadoId == request.resource.data.empleadoId
+                    && getAfter(/databases/$(database)/documents/solicitudes_permiso/$(solicitudId)).data.estado in ['APROBADA', 'REGISTRADA']
+                    && getAfter(/databases/$(database)/documents/solicitudes_permiso/$(solicitudId)).data.fechas == request.resource.data.fechas
+                    && getAfter(/databases/$(database)/documents/solicitudes_permiso/$(solicitudId)).data.get('hora_desde', '') == request.resource.data.hora_desde
+                    && getAfter(/databases/$(database)/documents/solicitudes_permiso/$(solicitudId)).data.get('hora_hasta', '') == request.resource.data.hora_hasta;
+      allow delete: if conSesion() && (esGestor() || resource.data.empleadoId == request.auth.uid || esTthh());
+    }
+
     // Colección 'sugerencias' (comentarios, sugerencias e ideas, JS/sugerencias.js)
     // Con sesión: cada persona crea y lee solo lo suyo; los gestores leen todo y responden
     // (solo estado y respuesta). No se borra: queda como historial.

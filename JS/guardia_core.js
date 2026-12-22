@@ -120,8 +120,8 @@ function showPhotoModal(url) {
 function cambiarTab(tab) {
     tabActual = tab;
     
-    // Actualizar estilos de pestañas (registro, presentes, visitas)
-    const orden = ['registro', 'presentes', 'visitas'];
+    // Actualizar estilos de pestañas (registro, presentes, visitas, permisos)
+    const orden = ['registro', 'presentes', 'visitas', 'permisos'];
     document.querySelectorAll('.tab').forEach((t, index) => t.classList.toggle('active', orden[index] === tab));
 
     // Mostrar/ocultar paneles
@@ -129,11 +129,13 @@ function cambiarTab(tab) {
     $('panelPresentes').classList.toggle('hidden', tab !== 'presentes');
     if ($('panelVisitas')) $('panelVisitas').classList.toggle('hidden', tab !== 'visitas');
     if ($('panelVisitasLista')) $('panelVisitasLista').classList.toggle('hidden', tab !== 'visitas');
-    ['registro', 'presentes', 'visitas'].forEach(t => document.body.classList.toggle('tab-' + t, t === tab));
+    if ($('panelPermisos')) $('panelPermisos').classList.toggle('hidden', tab !== 'permisos');
+    ['registro', 'presentes', 'visitas', 'permisos'].forEach(t => document.body.classList.toggle('tab-' + t, t === tab));
     // La barra de GPS solo aplica al registro de asistencia
-    if ($('gpsBar')) $('gpsBar').classList.toggle('hidden', tab === 'visitas');
+    if ($('gpsBar')) $('gpsBar').classList.toggle('hidden', tab === 'visitas' || tab === 'permisos');
     if (tab !== 'visitas' && window.GuardiaVisitas) window.GuardiaVisitas.detenerCamara();
     if (tab === 'presentes') cargarPresentes();
+    if (tab === 'permisos' && window.GuardiaPermisos) window.GuardiaPermisos.abrir();
     if (tab === 'visitas' && window.GuardiaVisitas) window.GuardiaVisitas.montar($('panelVisitas'));
 }
 
@@ -766,7 +768,7 @@ async function verificarActualizacionRemotaGuardia() {
 // La terminal queda abierta días enteros con el código cargado. Cada 15 min y al volver al frente se compara
 // la versión de sus scripts (guardia_core, guardia_visitas, firebase_backend) con la que publica guardia.html;
 // si cambió, se recarga sola cuando no está marcando, con la cámara, una ventana o un campo abiertos.
-const SCRIPTS_VERSIONADOS_GUARDIA = /(guardia_core|guardia_visitas|firebase_backend)\.js\?v=([^"'&\s]+)/g;
+const SCRIPTS_VERSIONADOS_GUARDIA = /(guardia_core|guardia_permisos|guardia_visitas|firebase_backend)\.js\?v=([^"'&\s]+)/g;
 function firmaVersionGuardia(texto) {
     return [...String(texto).matchAll(SCRIPTS_VERSIONADOS_GUARDIA)].map(m => m[1] + '=' + m[2]).sort().join('|');
 }
