@@ -36,7 +36,7 @@ function conCandadoPermisos_(aplicar) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) { Logger.log('Otra ejecución en curso'); return; }
   try {
-    revisarPendientesPermisos_(aplicar); sincronizarCargosVacaciones_(aplicar); quitarCargosEliminados_(aplicar);
+    revisarPendientesPermisos_(aplicar); rehacerCargosEditados_(aplicar); sincronizarCargosVacaciones_(aplicar); quitarCargosEliminados_(aplicar);
     if (typeof vencerDocumentosPermisos_ === 'function') vencerDocumentosPermisos_(aplicar);
   } finally {
     lock.releaseLock();
@@ -265,26 +265,47 @@ function sincronizarCargosVacaciones_(aplicar) {
   });
 }
 
-// Solicitudes eliminadas desde el panel cuyas horas ya se habían copiado: se quitan sus filas (columna SOLICITUD)
-function quitarCargosEliminados_(aplicar) {
-  var lista = solicitudesPorEstado_('CANCELADA').filter(function (s) { return s.eliminada === true && s.vacaciones_hoja === true; });
+// Solicitudes modificadas desde el panel: se quitan sus filas anteriores para que se copien de nuevo con el reparto actual
+function rehacerCargosEditados_(aplicar) {
+  var lista = solicitudesPorEstado_('APROBADA').filter(function (s) { return s.vacaciones_rehacer === true; });
   if (!lista.length) return;
   var hoja = SpreadsheetApp.getActive().getSheetByName(PERM_HOJA_HORAS);
   lista.forEach(function (s) {
-    var filas = [];
-    if (hoja && hoja.getLastRow() > 1) {
-      hoja.getRange(2, 4, hoja.getLastRow() - 1, 1).getValues().forEach(function (f, i) { if (String(f[0]) === s.id) filas.push(i + 2); });
-    }
-    var linea = s.id + ' · ' + s.nombre + ' (' + s.empleadoId + ') · ' + filas.length + ' fila(s)';
-    if (!aplicar) { Logger.log('Se quitaría de ' + PERM_HOJA_HORAS + ' (solicitud eliminada): ' + linea); return; }
-    filas.reverse().forEach(function (n) { hoja.deleteRow(n); });
+    var n = quitarFilasSolicitud_(hoja, s.id, aplicar);
+    var linea = s.id + ' · ' + s.nombre + ' (' + s.empleadoId + ') · ' + n + ' fila(s)';
+    if (!aplicar) { Logger.log('Se rehará en ' + PERM_HOJA_HORAS + ' (solicitud modificada): ' + linea); return; }
+    Logger.log((marcarCargoEnHoja_(s, false) ? 'Por rehacer en ' : 'Quitado (sin marcar, se reintenta) de ') + PERM_HOJA_HORAS + ': ' + linea);
+  });
+}
+
+function quitarFilasSolicitud_(hoja, id, aplicar) {
+  var filas = [];
+  if (hoja && hoja.getLastRow() > 1) {
+    hoja.getRange(2, 4, hoja.getLastRow() - 1, 1).getValues().forEach(function (f, i) { if (String(f[0]) === id) filas.push(i + 2); });
+  }
+  if (aplicar && filas.length) {
+    filas.slice().reverse().forEach(function (n) { hoja.deleteRow(n); });
     SpreadsheetApp.flush();
+  }
+  return filas.length;
+}
+
+// Solicitudes eliminadas desde el panel cuyas horas ya se habían copiado: se quitan sus filas (columna SOLICITUD)
+function quitarCargosEliminados_(aplicar) {
+  var lista = solicitudesPorEstado_('CANCELADA').filter(function (s) { return s.eliminada === true && (s.vacaciones_hoja === true || s.vacaciones_rehacer === true); });
+  if (!lista.length) return;
+  var hoja = SpreadsheetApp.getActive().getSheetByName(PERM_HOJA_HORAS);
+  lista.forEach(function (s) {
+    var n = quitarFilasSolicitud_(hoja, s.id, aplicar);
+    var linea = s.id + ' · ' + s.nombre + ' (' + s.empleadoId + ') · ' + n + ' fila(s)';
+    if (!aplicar) { Logger.log('Se quitaría de ' + PERM_HOJA_HORAS + ' (solicitud eliminada): ' + linea); return; }
     Logger.log((marcarCargoEnHoja_(s, false) ? 'Quitado de ' : 'Quitado (sin marcar, se reintenta) de ') + PERM_HOJA_HORAS + ': ' + linea);
   });
 }
 
 function marcarCargoEnHoja_(s, enHoja) {
   var campos = { vacaciones_hoja: enHoja !== false, vacaciones_hoja_en: new Date().toISOString() };
+  if (enHoja === false) campos.vacaciones_rehacer = false;
   var fields = {};
   Object.keys(campos).forEach(function (k) { fields[k] = valorFirestore_(campos[k]); });
   var mask = Object.keys(campos).map(function (k) { return 'updateMask.fieldPaths=' + k; }).join('&');

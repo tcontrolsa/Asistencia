@@ -943,6 +943,185 @@
     await db().collection(COL).doc(s.id).set({ avisos: { aviso_eliminada: r && r.ok ? 'WhatsApp enviado' : `WhatsApp no enviado: ${(r && r.error) || 'sin respuesta'}` } }, { merge: true }).catch(() => { });
   }
 
+  // ---------------------------------------------------------------- editar (administradores del panel)
+  // Cambia fechas, horas o motivo de una solicitud y corrige lo que produjo: registros de asistencia por día,
+  // reparto de la bolsa de 4 h (las filas de vacaciones las rehace permisos_escalado.gs) y lo que ve guardianía.
+  // El tipo no se cambia: para eso se elimina y se registra otra.
+  const EDITABLES = ['PENDIENTE_JEFE', 'PENDIENTE_TTHH', 'APROBADA', 'REGISTRADA'];
+
+  async function editar(id, quien, cambios, esAdmin) {
+    if (!esAdmin) return { error: 'Solo un administrador puede modificar solicitudes' };
+    const razon = String(cambios.razon || '').trim().slice(0, 400);
+    if (!razon) return { error: 'Escribe por qué se modifica' };
+    const ref = db().collection(COL).doc(id);
+    const snap = await ref.get();
+    if (!snap.exists) return { error: 'La solicitud ya no existe' };
+    const s = deDoc(snap);
+    if (s.eliminada || !EDITABLES.includes(s.estado)) return { error: 'Esta solicitud ya no se puede modificar' };
+    if (String(s.empleadoId) === String(quien.id)) return { error: 'No puedes modificar tu propia solicitud' };
+    const T = TIPOS[s.tipo];
+    const emp = (await leerEmpleado(s.empleadoId)) || { id: s.empleadoId, nombre: s.nombre };
+
+    const modalidad = T.modalidades.includes(cambios.modalidad) ? cambios.modalidad : s.modalidad;
+    const desde = String(cambios.desde || ''), hasta = modalidad === 'HORAS' ? desde : String(cambios.hasta || '');
+    const re = /^\d{4}-\d{2}-\d{2}$/;
+    if (!re.test(desde) || !re.test(hasta)) return { error: 'Selecciona las fechas' };
+    if (hasta < desde) return { error: 'La fecha final no puede ser anterior a la inicial' };
+    const fechas = fechasLaborables(desde, hasta);
+    if (!fechas.length) return { error: 'El rango elegido no tiene días laborables' };
+    if (fechas.length > 60) return { error: 'La solicitud no puede superar 60 días laborables' };
+    let minutos = 0, horaDesde = '', horaHasta = '';
+    if (modalidad === 'HORAS') {
+      horaDesde = String(cambios.horaDesde || ''); horaHasta = String(cambios.horaHasta || '');
+      const a = minutosDe(horaDesde), b = minutosDe(horaHasta);
+      if (isNaN(a) || isNaN(b) || b <= a) return { error: 'La hora de regreso debe ser posterior a la de salida' };
+      fijarJornadaPropia(emp);
+      minutos = minutosJornada(a, b);
+      if (!minutos) return { error: `El permiso debe estar dentro de la jornada (${hm24(JORNADA_P.ini)} a ${hm24(JORNADA_P.fin)})` };
+    }
+    const motivo = String(cambios.motivo || '').trim().slice(0, 400);
+    if (!motivo && s.tipo !== 'VACACIONES') return { error: 'Escribe el motivo' };
+
+    const cambiaTiempo = modalidad !== s.modalidad || fechas.join() !== (s.fechas || []).join() ||
+      horaDesde !== (s.hora_desde || '') || horaHasta !== (s.hora_hasta || '');
+    if (!cambiaTiempo && motivo === (s.motivo || '')) return { error: 'No hay cambios' };
+
+    const previas = await db().collection(COL).where('empleadoId', '==', String(s.empleadoId)).get();
+    const choque = previas.docs.map(deDoc).find(o => o.id !== id && !SIN_EFECTO.includes(o.estado) &&
+      (o.fechas || []).some(f => fechas.includes(f)) &&
+      !(modalidad === 'HORAS' && o.modalidad === 'HORAS' && (minutosDe(horaHasta) <= minutosDe(o.hora_desde) || minutosDe(o.hora_hasta) <= minutosDe(horaDesde))));
+    if (choque) return { error: `Se cruza con otra solicitud del ${fechaCorta(choque.desde)} (${(ESTADOS[choque.estado] || {}).txt || choque.estado})` };
+
+    const ahora = new Date(), ahoraTxt = ahora.toISOString();
+    const aprobada = ['APROBADA', 'REGISTRADA'].includes(s.estado);
+    const upd = {
+      modalidad, desde, hasta, fechas, dias: modalidad === 'DIAS' ? fechas.length : 0,
+      hora_desde: horaDesde, hora_hasta: horaHasta, minutos, motivo,
+      editada_en: ahoraTxt, editada_por: quien.nombre || String(quien.id), editada_por_id: String(quien.id), editada_motivo: razon
+    };
+    if (cambiaTiempo) {
+      upd.regreso_pendiente = false;
+      if (s.tipo === 'PERMISO_PERSONAL') {
+        let plan;
+        try { plan = await planBolsa(emp, { modalidad, fechas, desde, minutos }, id); }
+        catch (e) { return { error: 'No se pudo calcular la bolsa de 4 horas: ' + (e.message || e) }; }
+        if (aprobada) Object.assign(upd, repartoFinal(plan, s), { vacaciones_rehacer: true });
+        else upd.plan_bolsa = plan;
+      }
+      if (!aprobada) upd.caduca_en = caducidad(Object.assign({}, s, upd), ahora).toISOString();
+    }
+    const antes = s.modalidad === 'HORAS' ? `${s.desde} ${s.hora_desde}-${s.hora_hasta}` : `${s.desde} a ${s.hasta}`;
+    try {
+      await db().runTransaction(async tx => {
+        const actual = await tx.get(ref);
+        const a = actual.exists ? deDoc(actual) : null;
+        if (!a || a.estado !== s.estado || (a.editada_en || '') !== (s.editada_en || '')) throw new Error('La solicitud cambió mientras la editabas: vuelve a abrirla');
+        tx.update(ref, Object.assign({ historial: firebase.firestore.FieldValue.arrayUnion({ en: ahoraTxt, quien: quien.nombre || String(quien.id), accion: 'EDITADA', antes }) }, upd));
+      });
+    } catch (e) { return { error: e.message || String(e) }; }
+    const sol = Object.assign({}, s, upd);
+    const errores = [];
+    if (aprobada && cambiaTiempo && (s.modalidad === 'DIAS' || modalidad === 'DIAS')) {
+      const r = await borrarRegistros(s);
+      errores.push(...r.errores);
+      await ref.set({ registros: [], registros_error: errores.join(' | ').slice(0, 900) }, { merge: true }).catch(() => { });
+      sol.registros = []; sol.registros_error = errores.join(' | ').slice(0, 900);
+      await crearRegistros(sol, `${upd.editada_por} (administrador)`);
+    }
+    if (s.guardia_compartido) {
+      const g = db().collection(COL_GUARDIA).doc(id);
+      await (aprobada && puedeCompartir(sol) ? g.set(datosGuardia(sol)) : g.delete()).catch(e => console.warn('Permisos: guardianía sin actualizar', e));
+    }
+    avisarEditada(sol).catch(e => console.warn('Permisos: aviso de cambio no enviado', e));
+    return { ok: true, solicitud: sol, errores };
+  }
+
+  // Sin motivos en el aviso: el detalle se ve en la app, que exige sesión
+  async function avisarEditada(s) {
+    const T = TIPOS[s.tipo] || { label: s.tipo };
+    const per = periodoTxt(s);
+    const sufijo = 'edit' + Date.parse(s.editada_en);
+    await campana(s.empleadoId, 'permiso_solicitud', `Solicitud de ${T.label.toLowerCase()} modificada`, `Ahora es ${per} · ${nombreCorto(s.editada_por)}`, s, sufijo);
+    if (s.estado === 'PENDIENTE_JEFE' && s.aprobador_id) await campana(s.aprobador_id, 'permiso_solicitud', 'Solicitud modificada', `${nombreCorto(s.nombre)} (${s.empleadoId}) · ${T.label.toLowerCase()} ${per}`, s, sufijo);
+    const colab = await leerEmpleado(s.empleadoId);
+    const r = await whatsapp(colab, saludoWa(colab && colab.nombre) + `✏️ Un administrador modificó tu solicitud de *${T.label.toLowerCase()}*. Ahora es ${per}.\n\nRevísala en la app TCONTROL → *Permisos*.`);
+    await db().collection(COL).doc(s.id).set({ avisos: { aviso_editada: r && r.ok ? 'WhatsApp enviado' : `WhatsApp no enviado: ${(r && r.error) || 'sin respuesta'}` } }, { merge: true }).catch(() => { });
+  }
+
+  function abrirEdicion(s, quien, esAdmin) {
+    const T = TIPOS[s.tipo];
+    if (!T) return;
+    document.getElementById('pmModal')?.remove();
+    let modalidad = s.modalidad;
+    const horas = (elegida, fin) => {
+      const out = [];
+      for (let m = 6 * 60; m <= 20 * 60; m += PASO_HORA) out.push(m);
+      const e = minutosDe(elegida);
+      if (!isNaN(e) && !out.includes(e)) { out.push(e); out.sort((a, b) => a - b); }
+      const sel = isNaN(e) ? minutosDe(fin) : e;
+      return out.map(m => `<option value="${hm24(m)}"${m === sel ? ' selected' : ''}>${hm24(m)}</option>`).join('');
+    };
+    const modal = document.createElement('div');
+    modal.id = 'pmModal';
+    modal.className = 'pm-modal';
+    modal.innerHTML = `
+      <div class="pm-dialogo" role="dialog" aria-modal="true" aria-labelledby="pmTitulo">
+        <div class="pm-dcab">
+          <div><h3 id="pmTitulo">Modificar solicitud</h3><div class="pm-sub">${esc(T.label)} · ${esc(nombreCorto(s.nombre))} (${esc(s.empleadoId)})</div></div>
+          <button type="button" class="pm-cerrar" data-pm="cerrar" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="pm-dcuerpo">
+          ${['APROBADA', 'REGISTRADA'].includes(s.estado) ? '<div class="pm-aviso-manual"><i class="fas fa-circle-info"></i><span>Ya está aprobada: al cambiar fechas u horas se corrigen la asistencia y el cargo a la bolsa o a vacaciones.</span></div>' : ''}
+          ${T.modalidades.length > 1 ? `<div id="pmModalidad" class="pm-seg" role="group" aria-label="Duración">${T.modalidades.map(m => `<button type="button" data-modalidad="${m}">${m === 'HORAS' ? 'Por horas' : 'Por días'}</button>`).join('')}</div>` : ''}
+          <div class="pm-fila">
+            <div><label class="pm-etq" for="pmDesde" id="pmLblDesde">Desde</label><input type="date" id="pmDesde" class="pm-campo" value="${esc(s.desde)}"></div>
+            <div id="pmBoxHasta"><label class="pm-etq" for="pmHasta">Hasta</label><input type="date" id="pmHasta" class="pm-campo" value="${esc(s.hasta)}"></div>
+          </div>
+          <div class="pm-fila" id="pmBoxHoras">
+            <div><label class="pm-etq" for="pmHoraDesde">Sale a las</label><select id="pmHoraDesde" class="pm-campo">${horas(s.hora_desde, '08:00')}</select></div>
+            <div><label class="pm-etq" for="pmHoraHasta">Regresa a las</label><select id="pmHoraHasta" class="pm-campo">${horas(s.hora_hasta, '10:00')}</select></div>
+          </div>
+          <label class="pm-etq" for="pmMotivo">Motivo del permiso</label>
+          <textarea id="pmMotivo" class="pm-campo" rows="2" maxlength="400">${esc(s.motivo)}</textarea>
+          <label class="pm-etq" for="pmRazon">Por qué se modifica (lo verá el colaborador)</label>
+          <textarea id="pmRazon" class="pm-campo" rows="2" maxlength="400" placeholder="Ej: cambió la hora de la cita"></textarea>
+          <div id="pmMensaje" class="pm-error" role="alert" hidden></div>
+        </div>
+        <div class="pm-dpie">
+          <button type="button" class="pm-btn pm-btn-sec" data-pm="cerrar">Cancelar</button>
+          <button type="button" class="pm-btn pm-btn-pri" id="pmGuardar"><i class="fas fa-save"></i> Guardar cambios</button>
+        </div>
+      </div>`;
+    document.body.appendChild(modal);
+    const $ = i => modal.querySelector('#' + i);
+    const pintarModalidad = () => {
+      modal.querySelectorAll('[data-modalidad]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.modalidad === modalidad)));
+      $('pmBoxHoras').hidden = modalidad !== 'HORAS';
+      $('pmBoxHasta').hidden = modalidad === 'HORAS';
+      $('pmLblDesde').textContent = modalidad === 'HORAS' ? 'Fecha' : 'Desde';
+    };
+    pintarModalidad();
+    modal.addEventListener('click', async ev => {
+      if (ev.target === modal || ev.target.closest('[data-pm="cerrar"]')) { modal.remove(); return; }
+      const md = ev.target.closest('[data-modalidad]');
+      if (md) { modalidad = md.dataset.modalidad; pintarModalidad(); return; }
+      const btn = ev.target.closest('#pmGuardar');
+      if (!btn) return;
+      btn.disabled = true;
+      const txt = btn.innerHTML;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando…';
+      $('pmMensaje').hidden = true;
+      const r = await editar(s.id, quien, {
+        modalidad, desde: $('pmDesde').value, hasta: $('pmHasta').value,
+        horaDesde: $('pmHoraDesde').value, horaHasta: $('pmHoraHasta').value, motivo: $('pmMotivo').value, razon: $('pmRazon').value
+      }, esAdmin).catch(e => ({ error: e.message || String(e) }));
+      if (r.error) { $('pmMensaje').hidden = false; $('pmMensaje').textContent = r.error; btn.disabled = false; btn.innerHTML = txt; return; }
+      modal.remove();
+      toast(r.errores.length ? 'Solicitud modificada, pero falta corregir la asistencia: revisa la tarjeta.' : 'Solicitud modificada', r.errores.length ? 'error' : 'success');
+      if (typeof window.cargarDatosCompletos === 'function' && ['APROBADA', 'REGISTRADA'].includes(r.solicitud.estado)) window.cargarDatosCompletos(true, true);
+    });
+  }
+
   // ---------------------------------------------------------------- fase 5: permisos al marcar en la app
   const hhmm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
   const MOTIVO_MARCACION = { SALIDA: 'Salida con permiso registrada al marcar en la app', ENTRADA_TARDIA: 'Entrada tardía con permiso registrada al marcar en la app' };
@@ -1233,6 +1412,7 @@
       if (s.registros_error) lineas.push(`<div class="pm-alerta"><i class="fas fa-exclamation-triangle"></i> No se registraron todos los días en asistencia. Avisa a TTHH.</div>`);
       else if ((s.registros || []).length) lineas.push(`<div class="pm-sub"><i class="fas fa-calendar-check"></i> Registrado en asistencia</div>`);
     }
+    if (s.editada_en) lineas.push(`<div class="pm-sub"><i class="fas fa-pen"></i> Modificó ${esc(nombreCorto(s.editada_por))} · ${esc(horaIso(s.editada_en))}<br>«${esc(s.editada_motivo)}»</div>`);
     if (s.eliminada) {
       lineas.push(`<div class="pm-sub"><i class="fas fa-trash"></i> Eliminó ${esc(nombreCorto(s.eliminada_por))} · ${esc(horaIso(s.eliminada_en))} · estaba «${esc((ESTADOS[s.estado_anterior] || {}).txt || s.estado_anterior)}»${s.eliminada_registros ? ` · ${s.eliminada_registros} registro(s) de asistencia borrado(s)` : ''}<br>«${esc(s.eliminada_motivo)}»</div>`);
       if (s.eliminada_error) lineas.push(`<div class="pm-alerta"><i class="fas fa-exclamation-triangle"></i> Falta deshacer: ${esc(s.eliminada_error)}</div>`);
@@ -2206,7 +2386,8 @@
         const l = filtrar();
         html = l.length ? `<div class="pm-grid">${l.slice(0, 200).map(s => tarjeta(s, {
           conNombre: !solo, comoAprobador: true, yoId: yo.id, docs: { yoId: yo.id, revisar: puedeResolver() },
-          acciones: x => (opts.admin && !x.eliminada ? `<button type="button" class="pm-btn pm-btn-sec pm-btn-chico pm-btn-eliminar" data-eliminar="${esc(x.id)}"><i class="fas fa-trash"></i> Eliminar</button>` : '') +
+          acciones: x => (opts.admin && !x.eliminada && EDITABLES.includes(x.estado) && String(x.empleadoId) !== yo.id ? `<button type="button" class="pm-btn pm-btn-sec pm-btn-chico" data-editar="${esc(x.id)}"><i class="fas fa-pen"></i> Editar</button>` : '') +
+            (opts.admin && !x.eliminada ? `<button type="button" class="pm-btn pm-btn-sec pm-btn-chico pm-btn-eliminar" data-eliminar="${esc(x.id)}"><i class="fas fa-trash"></i> Eliminar</button>` : '') +
             (opts.admin && x.eliminada && x.eliminada_error ? `<button type="button" class="pm-btn pm-btn-pri pm-btn-chico" data-reintentar="${esc(x.id)}"><i class="fas fa-redo"></i> Reintentar</button>` : '') +
             (puedeResponder(x) ? `<button type="button" class="pm-btn pm-btn-rojo pm-btn-chico" data-resolver="RECHAZAR" data-id="${esc(x.id)}"><i class="fas fa-times"></i> No aprobar</button>
                <button type="button" class="pm-btn pm-btn-verde pm-btn-chico" data-resolver="APROBAR" data-id="${esc(x.id)}"><i class="fas fa-check"></i> Aprobar${x.estado === 'PENDIENTE_JEFE' && String(x.aprobador_id) !== yo.id ? ' (en lugar del jefe)' : ''}</button>` : '')
@@ -2255,6 +2436,8 @@
       if (f) { st.filtro = f.dataset.filtro; pintar(); return; }
       const res = t.closest('[data-resolver]');
       if (res) { const s = (st.lista || []).find(x => x.id === res.dataset.id); if (s) accionResolver(res, s, res.dataset.resolver, yo, !!opts.admin); return; }
+      const edi = t.closest('[data-editar]');
+      if (edi && opts.admin) { const s = (st.lista || []).find(x => x.id === edi.dataset.editar); if (s) abrirEdicion(s, yo, !!opts.admin); return; }
       const del = t.closest('[data-eliminar]');
       if (del && opts.admin) {
         const s = (st.lista || []).find(x => x.id === del.dataset.eliminar);
@@ -2338,7 +2521,7 @@
 
   window.Permisos = {
     montarApp, montarPanel, abrirFormulario, contarPorAprobar,
-    crearSolicitud, resolver, cancelar, eliminar, leerConfig, esTTHH, resumenTiempo, montarResumenTiempo, planMarcacion, registrarDesdeMarcacion, ajustarRegreso,
+    crearSolicitud, resolver, cancelar, eliminar, editar, leerConfig, esTTHH, resumenTiempo, montarResumenTiempo, planMarcacion, registrarDesdeMarcacion, ajustarRegreso,
     _internos: { minutosJornada, solicitudQueCubre, repartoFinal, fechasLaborables, sumarMinutosLaborables, esLaborable, caducidad, caducaEn, vigente, visibleTTHH, planBolsa, saldoVacaciones, prepararArchivo, subirDocumento, dialogoSubir, verDocumento, revisarDocumentos }
   };
 })();
