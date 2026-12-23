@@ -260,7 +260,8 @@ service cloud.firestore {
                     && (request.resource.data.empleadoId == request.auth.uid || esGestor() || esTthh());
       allow update: if conSesion()
                     && request.resource.data.empleadoId == resource.data.empleadoId
-                    && request.resource.data.tipo == resource.data.tipo
+                    // El tipo solo lo cambia un gestor (botón «Editar» del panel)
+                    && (request.resource.data.tipo == resource.data.tipo || esGestor())
                     && (esGestor()
                         || resource.data.get('aprobador_id', '') == request.auth.uid
                         || esTthh()

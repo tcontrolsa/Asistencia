@@ -267,7 +267,8 @@ function sincronizarCargosVacaciones_(aplicar) {
 
 // Solicitudes modificadas desde el panel: se quitan sus filas anteriores para que se copien de nuevo con el reparto actual
 function rehacerCargosEditados_(aplicar) {
-  var lista = solicitudesPorEstado_('APROBADA').filter(function (s) { return s.vacaciones_rehacer === true; });
+  // También REGISTRADA: un permiso personal cambiado a médico o calamidad deja sus horas
+  var lista = solicitudesPorEstado_('APROBADA').concat(solicitudesPorEstado_('REGISTRADA')).filter(function (s) { return s.vacaciones_rehacer === true; });
   if (!lista.length) return;
   var hoja = SpreadsheetApp.getActive().getSheetByName(PERM_HOJA_HORAS);
   lista.forEach(function (s) {

@@ -944,9 +944,8 @@
   }
 
   // ---------------------------------------------------------------- editar (administradores del panel)
-  // Cambia fechas, horas o motivo de una solicitud y corrige lo que produjo: registros de asistencia por día,
+  // Cambia tipo, fechas, horas o motivo de una solicitud y corrige lo que produjo: estado y documentos, registros de asistencia por día,
   // reparto de la bolsa de 4 h (las filas de vacaciones las rehace permisos_escalado.gs) y lo que ve guardianía.
-  // El tipo no se cambia: para eso se elimina y se registra otra.
   const EDITABLES = ['PENDIENTE_JEFE', 'PENDIENTE_TTHH', 'APROBADA', 'REGISTRADA'];
 
   async function editar(id, quien, cambios, esAdmin) {
@@ -959,10 +958,13 @@
     const s = deDoc(snap);
     if (s.eliminada || !EDITABLES.includes(s.estado)) return { error: 'Esta solicitud ya no se puede modificar' };
     if (String(s.empleadoId) === String(quien.id)) return { error: 'No puedes modificar tu propia solicitud' };
-    const T = TIPOS[s.tipo];
+    const tipo = TIPOS[cambios.tipo] ? cambios.tipo : s.tipo;
+    const T = TIPOS[tipo];
+    const cambiaTipo = tipo !== s.tipo;
     const emp = (await leerEmpleado(s.empleadoId)) || { id: s.empleadoId, nombre: s.nombre };
 
-    const modalidad = T.modalidades.includes(cambios.modalidad) ? cambios.modalidad : s.modalidad;
+    const pedida = cambios.modalidad || s.modalidad;
+    const modalidad = T.modalidades.includes(pedida) ? pedida : T.modalidades[0];
     const desde = String(cambios.desde || ''), hasta = modalidad === 'HORAS' ? desde : String(cambios.hasta || '');
     const re = /^\d{4}-\d{2}-\d{2}$/;
     if (!re.test(desde) || !re.test(hasta)) return { error: 'Selecciona las fechas' };
@@ -980,11 +982,13 @@
       if (!minutos) return { error: `El permiso debe estar dentro de la jornada (${hm24(JORNADA_P.ini)} a ${hm24(JORNADA_P.fin)})` };
     }
     const motivo = String(cambios.motivo || '').trim().slice(0, 400);
-    if (!motivo && s.tipo !== 'VACACIONES') return { error: 'Escribe el motivo' };
+    if (!motivo && tipo !== 'VACACIONES') return { error: 'Escribe el motivo' };
 
     const cambiaTiempo = modalidad !== s.modalidad || fechas.join() !== (s.fechas || []).join() ||
       horaDesde !== (s.hora_desde || '') || horaHasta !== (s.hora_hasta || '');
-    if (!cambiaTiempo && motivo === (s.motivo || '')) return { error: 'No hay cambios' };
+    // Con otro tipo o en otras fechas cambian la asistencia y el cargo de tiempo
+    const rehacer = cambiaTipo || cambiaTiempo;
+    if (!rehacer && motivo === (s.motivo || '')) return { error: 'No hay cambios' };
 
     const previas = await db().collection(COL).where('empleadoId', '==', String(s.empleadoId)).get();
     const choque = previas.docs.map(deDoc).find(o => o.id !== id && !SIN_EFECTO.includes(o.estado) &&
@@ -995,13 +999,27 @@
     const ahora = new Date(), ahoraTxt = ahora.toISOString();
     const aprobada = ['APROBADA', 'REGISTRADA'].includes(s.estado);
     const upd = {
-      modalidad, desde, hasta, fechas, dias: modalidad === 'DIAS' ? fechas.length : 0,
+      tipo, modalidad, desde, hasta, fechas, dias: modalidad === 'DIAS' ? fechas.length : 0,
       hora_desde: horaDesde, hora_hasta: horaHasta, minutos, motivo,
       editada_en: ahoraTxt, editada_por: quien.nombre || String(quien.id), editada_por_id: String(quien.id), editada_motivo: razon
     };
-    if (cambiaTiempo) {
-      upd.regreso_pendiente = false;
+    if (cambiaTipo) {
+      if (tipo !== 'VACACIONES') Object.assign(upd, { acepta_descuento: false, dias_sin_saldo: 0 });
       if (s.tipo === 'PERMISO_PERSONAL') {
+        // Deja de cargarse a la bolsa: las filas que hubiera en la hoja de vacaciones se quitan
+        Object.assign(upd, { plan_bolsa: null, bolsa_por_dia: {}, vacaciones_por_dia: {}, rol_por_dia: {}, minutos_bolsa: 0, cargo_vacaciones_min: 0, descuento_rol_min: 0 });
+        if (aprobada) upd.vacaciones_rehacer = true;
+      }
+      if (aprobada) {
+        // Médico y calamidad quedan REGISTRADA y con 72 h para los documentos; los demás, APROBADA
+        upd.estado = T.documentos ? 'REGISTRADA' : 'APROBADA';
+        if (!T.documentos) Object.assign(upd, { docs_estado: '', docs_vence: '' });
+        else if (!TIPOS[s.tipo].documentos) Object.assign(upd, { docs_estado: 'PENDIENTE', docs_vence: new Date(ahora.getTime() + 72 * 3600000).toISOString() });
+      }
+    }
+    if (rehacer) {
+      if (cambiaTiempo) upd.regreso_pendiente = false;
+      if (tipo === 'PERMISO_PERSONAL') {
         let plan;
         try { plan = await planBolsa(emp, { modalidad, fechas, desde, minutos }, id); }
         catch (e) { return { error: 'No se pudo calcular la bolsa de 4 horas: ' + (e.message || e) }; }
@@ -1010,7 +1028,7 @@
       }
       if (!aprobada) upd.caduca_en = caducidad(Object.assign({}, s, upd), ahora).toISOString();
     }
-    const antes = s.modalidad === 'HORAS' ? `${s.desde} ${s.hora_desde}-${s.hora_hasta}` : `${s.desde} a ${s.hasta}`;
+    const antes = `${TIPOS[s.tipo].label} · ` + (s.modalidad === 'HORAS' ? `${s.desde} ${s.hora_desde}-${s.hora_hasta}` : `${s.desde} a ${s.hasta}`);
     try {
       await db().runTransaction(async tx => {
         const actual = await tx.get(ref);
@@ -1018,10 +1036,10 @@
         if (!a || a.estado !== s.estado || (a.editada_en || '') !== (s.editada_en || '')) throw new Error('La solicitud cambió mientras la editabas: vuelve a abrirla');
         tx.update(ref, Object.assign({ historial: firebase.firestore.FieldValue.arrayUnion({ en: ahoraTxt, quien: quien.nombre || String(quien.id), accion: 'EDITADA', antes }) }, upd));
       });
-    } catch (e) { return { error: e.message || String(e) }; }
+    } catch (e) { return { error: cambiaTipo && e.code === 'permission-denied' ? 'No se pudo cambiar el tipo: falta actualizar las reglas de Firebase' : e.message || String(e) }; }
     const sol = Object.assign({}, s, upd);
     const errores = [];
-    if (aprobada && cambiaTiempo && (s.modalidad === 'DIAS' || modalidad === 'DIAS')) {
+    if (aprobada && rehacer && (s.modalidad === 'DIAS' || modalidad === 'DIAS')) {
       const r = await borrarRegistros(s);
       errores.push(...r.errores);
       await ref.set({ registros: [], registros_error: errores.join(' | ').slice(0, 900) }, { merge: true }).catch(() => { });
@@ -1049,10 +1067,9 @@
   }
 
   function abrirEdicion(s, quien, esAdmin) {
-    const T = TIPOS[s.tipo];
-    if (!T) return;
+    if (!TIPOS[s.tipo]) return;
     document.getElementById('pmModal')?.remove();
-    let modalidad = s.modalidad;
+    let tipo = s.tipo, modalidad = s.modalidad;
     const horas = (elegida, fin) => {
       const out = [];
       for (let m = 6 * 60; m <= 20 * 60; m += PASO_HORA) out.push(m);
@@ -1067,12 +1084,15 @@
     modal.innerHTML = `
       <div class="pm-dialogo" role="dialog" aria-modal="true" aria-labelledby="pmTitulo">
         <div class="pm-dcab">
-          <div><h3 id="pmTitulo">Modificar solicitud</h3><div class="pm-sub">${esc(T.label)} · ${esc(nombreCorto(s.nombre))} (${esc(s.empleadoId)})</div></div>
+          <div><h3 id="pmTitulo">Modificar solicitud</h3><div class="pm-sub">${esc(nombreCorto(s.nombre))} (${esc(s.empleadoId)})</div></div>
           <button type="button" class="pm-cerrar" data-pm="cerrar" aria-label="Cerrar">&times;</button>
         </div>
         <div class="pm-dcuerpo">
-          ${['APROBADA', 'REGISTRADA'].includes(s.estado) ? '<div class="pm-aviso-manual"><i class="fas fa-circle-info"></i><span>Ya está aprobada: al cambiar fechas u horas se corrigen la asistencia y el cargo a la bolsa o a vacaciones.</span></div>' : ''}
-          ${T.modalidades.length > 1 ? `<div id="pmModalidad" class="pm-seg" role="group" aria-label="Duración">${T.modalidades.map(m => `<button type="button" data-modalidad="${m}">${m === 'HORAS' ? 'Por horas' : 'Por días'}</button>`).join('')}</div>` : ''}
+          ${['APROBADA', 'REGISTRADA'].includes(s.estado) ? '<div class="pm-aviso-manual"><i class="fas fa-circle-info"></i><span>Ya está aprobada: al cambiar el tipo, las fechas o las horas se corrigen la asistencia y el cargo a la bolsa o a vacaciones.</span></div>' : ''}
+          <label class="pm-etq" for="pmTipo">Tipo</label>
+          <select id="pmTipo" class="pm-campo">${Object.keys(TIPOS).map(k => `<option value="${k}"${k === s.tipo ? ' selected' : ''}>${esc(TIPOS[k].label)}</option>`).join('')}</select>
+          <div id="pmAvisoTipo" class="pm-sub" hidden></div>
+          <div id="pmModalidad" class="pm-seg" role="group" aria-label="Duración"></div>
           <div class="pm-fila">
             <div><label class="pm-etq" for="pmDesde" id="pmLblDesde">Desde</label><input type="date" id="pmDesde" class="pm-campo" value="${esc(s.desde)}"></div>
             <div id="pmBoxHasta"><label class="pm-etq" for="pmHasta">Hasta</label><input type="date" id="pmHasta" class="pm-campo" value="${esc(s.hasta)}"></div>
@@ -1095,12 +1115,20 @@
     document.body.appendChild(modal);
     const $ = i => modal.querySelector('#' + i);
     const pintarModalidad = () => {
-      modal.querySelectorAll('[data-modalidad]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.modalidad === modalidad)));
+      const M = TIPOS[tipo].modalidades;
+      if (!M.includes(modalidad)) modalidad = M[0];
+      $('pmModalidad').hidden = M.length < 2;
+      $('pmModalidad').innerHTML = M.map(m => `<button type="button" data-modalidad="${m}" aria-pressed="${m === modalidad}">${m === 'HORAS' ? 'Por horas' : 'Por días'}</button>`).join('');
+      const aviso = tipo !== s.tipo && TIPOS[tipo].documentos && !TIPOS[s.tipo].documentos ? 'El colaborador tendrá 72 horas para entregar los documentos.'
+        : tipo !== s.tipo && tipo === 'PERMISO_PERSONAL' ? 'Se cargará a la bolsa de 4 horas; lo que no quepa va a vacaciones o al rol.' : '';
+      $('pmAvisoTipo').hidden = !aviso;
+      $('pmAvisoTipo').textContent = aviso;
       $('pmBoxHoras').hidden = modalidad !== 'HORAS';
       $('pmBoxHasta').hidden = modalidad === 'HORAS';
       $('pmLblDesde').textContent = modalidad === 'HORAS' ? 'Fecha' : 'Desde';
     };
     pintarModalidad();
+    $('pmTipo').addEventListener('change', () => { tipo = $('pmTipo').value; pintarModalidad(); });
     modal.addEventListener('click', async ev => {
       if (ev.target === modal || ev.target.closest('[data-pm="cerrar"]')) { modal.remove(); return; }
       const md = ev.target.closest('[data-modalidad]');
@@ -1112,7 +1140,7 @@
       btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando…';
       $('pmMensaje').hidden = true;
       const r = await editar(s.id, quien, {
-        modalidad, desde: $('pmDesde').value, hasta: $('pmHasta').value,
+        tipo, modalidad, desde: $('pmDesde').value, hasta: $('pmHasta').value,
         horaDesde: $('pmHoraDesde').value, horaHasta: $('pmHoraHasta').value, motivo: $('pmMotivo').value, razon: $('pmRazon').value
       }, esAdmin).catch(e => ({ error: e.message || String(e) }));
       if (r.error) { $('pmMensaje').hidden = false; $('pmMensaje').textContent = r.error; btn.disabled = false; btn.innerHTML = txt; return; }
