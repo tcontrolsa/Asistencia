@@ -108,12 +108,24 @@ service cloud.firestore {
     // por ID antes de iniciar sesión (get), pero la colección completa solo la listan los gestores. Las escrituras
     // deben tener la forma del registro de un teléfono y el campo id_dispositivo igual al ID. Sin borrado.
     match /dispositivos/{deviceId} {
+      // El teléfono se consulta por su token antes de iniciar sesión (get); la lista completa, solo gestores.
       allow get: if true;
       allow list: if conSesion() && esGestor();
-      allow create, update: if request.resource.data.keys().hasOnly(['id_dispositivo', 'id_empleado', 'fecha_registro', 'ultimo_uso', 'activo'])
+      // Fase 1: vincular un teléfono exige sesión y solo a nombre propio (o un gestor).
+      allow create, update: if conSesion()
+                            && request.resource.data.keys().hasOnly(['id_dispositivo', 'id_empleado', 'fecha_registro', 'ultimo_uso', 'activo'])
                             && request.resource.data.id_dispositivo == deviceId
                             && (request.resource.data.id_empleado is string || request.resource.data.id_empleado is number)
-                            && request.resource.data.activo is bool;
+                            && request.resource.data.activo is bool
+                            && (esGestor() || string(request.resource.data.id_empleado) == request.auth.uid);
+      // 'ultimo_uso' al abrir la app, aún sin sesión: no cambia de dueño ni reactiva nada
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ultimo_uso'])
+                    && request.resource.data.ultimo_uso == request.time;
+      // Apps del reloj y del teléfono: qué equipo hace las marcaciones automáticas (documento auto_ID)
+      allow create, update: if conSesion()
+                            && deviceId == 'auto_' + request.auth.uid
+                            && request.resource.data.keys().hasOnly(['empleadoId', 'dispositivo', 'origen_app', 'tipo', 'actualizado'])
+                            && request.resource.data.empleadoId == request.auth.uid;
       allow delete: if false;
     }
 
@@ -140,7 +152,12 @@ service cloud.firestore {
 
     // Colecciones de consumo y pedidos de almuerzos
     match /consumo_almuerzos/{almuerzoId} {
-      allow read, write: if true;
+      allow read: if true;
+      // Fase 1: registra la entrega la propia persona, Catering o un gestor; nadie borra desde un cliente
+      allow create, update: if conSesion()
+                            && (esGestor() || rolSesion() == 'catering'
+                                || request.resource.data.get('empleadoId', '') == request.auth.uid);
+      allow delete: if false;
     }
     // Solicitudes de almuerzo extra e invitados (seguridad etapa 3): nombres, empresas y teléfonos de visitantes.
     // Los gestores ven y cambian todo; el anfitrión solo lo suyo (empleadoId = su ID de sesión). La página pública del
@@ -155,7 +172,7 @@ service cloud.firestore {
     // Colecciones de Auditoría y Logs (Inmutables: Solo creación, no alteración ni borrado)
     match /auditoria_almuerzos/{auditoriaId} {
       allow read: if true;
-      allow create: if true;
+      allow create: if conSesion() && (esGestor() || rolSesion() == 'catering');
       allow update, delete: if false;
     }
     // Bitácora de WhatsApp (teléfonos y mensajes): la leen solo los gestores; la escribe quien tenga sesión.
@@ -171,7 +188,7 @@ service cloud.firestore {
     match /logs/{logId} {
       allow read: if conSesion() && (esGestor() || resource.data.get('empleadoId', '') == request.auth.uid);
       allow create: if request.resource.data.get('tipo_log', '') in ['intento_marcacion', 'emergencia']
-                    || request.resource.data.get('tipo', '') == 'CAMPO_PROYECTO_ELIMINADO';
+                    || (esAdmin() && request.resource.data.get('tipo', '') == 'CAMPO_PROYECTO_ELIMINADO');
       allow update, delete: if false;
     }
 
@@ -180,9 +197,10 @@ service cloud.firestore {
     // y se marca como lector (campo leidaPor). Texto mínimo: sin notas ni comentarios.
     match /notificaciones/{avisoId} {
       allow read: if true;
-      allow create: if true;
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leidaPor']);
-      allow delete: if true; // limpieza automática de avisos de más de 60 días
+      // Fase 1: crear y marcar como leído exige sesión; el borrado lo hace Apps Script (cuenta de servicio)
+      allow create: if conSesion();
+      allow update: if conSesion() && camposCambiados().hasOnly(['leidaPor']);
+      allow delete: if false;
     }
 
     // Colección 'push_tokens' (avisos emergentes, JS/push_avisos.js)
