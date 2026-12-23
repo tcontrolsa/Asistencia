@@ -795,5 +795,5 @@
 
   SP.ses = sesionGuardada();
   if (SP.ses) iniciar(); else pantallaLogin();
-  if (SP.ses && window.SesionFirebase) setTimeout(() => window.SesionFirebase.asegurar(SP.ses.empleadoId), 2500);
+  if (SP.ses && window.SesionFirebase) window.SesionFirebase.exigir(SP.ses.empleadoId, { recargar: true });
 })();

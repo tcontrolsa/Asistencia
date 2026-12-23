@@ -112,12 +112,12 @@
         try { if (localStorage.getItem(KEY_OMITIDA) === id + '|' + hoy()) return { ok: false, omitida: true }; } catch (e) { }
       }
       pidiendo = true;
-      return new Promise(res => mostrarModal(id, terminal, res, opts && opts.motivo, !!(opts && opts.obligatoria)));
+      return new Promise(res => mostrarModal(id, terminal, res, opts && opts.motivo, !!(opts && opts.obligatoria), opts && opts.textoOmitir));
     })().finally(() => { esperaActual = null; });
     return esperaActual;
   }
 
-  function mostrarModal(id, terminal, alCerrar, motivo, obligatoria) {
+  function mostrarModal(id, terminal, alCerrar, motivo, obligatoria, textoOmitir) {
     const fondo = document.createElement('div');
     fondo.id = 'modalSesionFirebase';
     fondo.setAttribute('role', 'dialog');
@@ -135,7 +135,7 @@
         ${terminal ? '<div style="position:relative">' : ''}<input id="sfbClave" type="password" autocomplete="current-password" required maxlength="64" style="width:100%; box-sizing:border-box; margin:4px 0 6px; padding:11px 12px; font-size:16px; border:1px solid #cbd5e1; border-radius:10px;">${terminal ? '<button type="button" data-ver-clave="sfbClave" aria-label="Mostrar la clave" aria-pressed="false" title="Mostrar u ocultar" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:transparent;color:#64748b;font-size:18px;cursor:pointer"><i class="fas fa-eye"></i></button></div>' : ''}
         <p id="sfbMsg" role="status" style="min-height:18px; margin:0 0 10px; font-size:12.5px; color:#b91c1c;"></p>
         <button type="submit" style="width:100%; padding:12px; border:0; border-radius:10px; background:#2563eb; color:#fff; font-size:15px; font-weight:700; cursor:pointer;">Confirmar</button>
-        <button type="button" data-sfb-omitir style="${obligatoria ? 'display:none; ' : ''}width:100%; margin-top:8px; padding:10px; border:0; background:transparent; color:#64748b; font-size:13px; cursor:pointer;">${obligatoria ? 'El servidor no responde: marcar de todos modos' : 'Ahora no'}</button>
+        <button type="button" data-sfb-omitir style="${obligatoria ? 'display:none; ' : ''}width:100%; margin-top:8px; padding:10px; border:0; background:transparent; color:#64748b; font-size:13px; cursor:pointer;">${obligatoria ? textoOmitir || 'El servidor no responde: marcar de todos modos' : 'Ahora no'}</button>
         ${recuperable ? '<button type="button" data-sfb-recuperar style="width:100%; margin-top:8px; padding:11px; border:1.5px solid #2563eb; border-radius:10px; background:#eff6ff; color:#1d4ed8; font-size:14px; font-weight:700; cursor:pointer;">Olvidé mi contraseña</button>' : ''}
         ${obligatoria && !terminal ? '<button type="button" data-sfb-cancelar style="width:100%; margin-top:8px; padding:10px; border:1px solid #cbd5e1; border-radius:10px; background:#fff; color:#334155; font-size:13px; cursor:pointer;">Cancelar</button>' : ''}
         ${terminal ? '<p style="margin:8px 0 0; font-size:11.5px; color:#5b6b82; text-align:center;">¿No la tienes? Pídela a tu supervisor.</p>'
@@ -214,7 +214,8 @@
     for (const k of claves.length ? claves : ['SUPERVISOR_SESSION']) {
       try {
         const s = JSON.parse(localStorage.getItem(k) || 'null');
-        if (s && s.id) { setTimeout(() => asegurar(s.id), 2500); return; }
+        const id = s && (s.empleadoId || s.id);
+        if (id) { exigir(id, { recargar: true }); return; }
       } catch (e) { }
     }
   }
@@ -244,5 +245,18 @@
     return true;
   }
 
-  window.SesionFirebase = { abrir, abrirTerminal, usarPermiso, cerrar, estado, asegurar, asegurarDesdeSesionGuardada, pedirPorPermiso };
+  // Fase 2 de las reglas: las lecturas exigen sesión. Si esta página ya tiene un ingreso guardado pero no
+  // sesión de Firebase, se pide la contraseña (sin "Ahora no") antes de consultar. Se cumple con true si
+  // hay sesión o no hace falta. 'recargar' vuelve a cargar la página para repetir las consultas rechazadas.
+  async function exigir(id, opts) {
+    const terminal = !!(opts && opts.terminal);
+    if (!auth() || (!terminal && !id) || !navigator.onLine) return true;   // sin ingreso o sin red: nada que pedir
+    const u = await usuarioGuardado();
+    if (u && u.uid === (terminal ? UID_TERMINAL : String(id))) return true;
+    const r = await asegurar(id, { terminal, siempre: true, obligatoria: true, motivo: opts && opts.motivo, textoOmitir: 'El servidor no responde: continuar' });
+    if (r.ok && opts && opts.recargar) location.reload();
+    return r.ok || !!r.tecnico;                                          // servidor caído: se sigue como hasta ahora
+  }
+
+  window.SesionFirebase = { abrir, abrirTerminal, usarPermiso, cerrar, estado, asegurar, asegurarDesdeSesionGuardada, pedirPorPermiso, exigir };
 })();

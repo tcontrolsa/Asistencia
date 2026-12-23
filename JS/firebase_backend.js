@@ -72,6 +72,16 @@ try {
 } catch (e) { console.warn('No se pudo renovar la caché del histórico:', e); }
 
 // Variable global para usar desde INDEX_PRUEBAS.html
+// Ficha guardada con otro ID de documento (campo 'id'). Antes de ingresar las reglas solo dejan consultar la
+// ficha por su ID de documento: ese rechazo equivale a "no encontrado".
+async function empleadoPorCampoId(valor) {
+    try { return await db.collection('empleados').where('id', '==', valor).limit(1).get(); }
+    catch (e) {
+        if (e && e.code === 'permission-denied') return { empty: true, docs: [] };
+        throw e;
+    }
+}
+
 window.FirebaseBackend = {
 
     // ==========================================
@@ -427,7 +437,7 @@ window.FirebaseBackend = {
         const empleadoId = dispDoc.data().id_empleado;
         let empDoc = await db.collection('empleados').doc(empleadoId.toString()).get();
         if (!empDoc.exists) {
-            const snapStr = await db.collection('empleados').where('id', '==', empleadoId.toString()).limit(1).get();
+            const snapStr = await empleadoPorCampoId(empleadoId.toString());
             if (!snapStr.empty) empDoc = snapStr.docs[0];
         }
 
@@ -513,13 +523,13 @@ window.FirebaseBackend = {
             console.log("🔍 Buscando empleado por ID específico:", idRequerido);
             let doc = await db.collection('empleados').doc(idRequerido).get();
             if (!doc.exists) {
-                const snapStr = await db.collection('empleados').where('id', '==', idRequerido).limit(1).get();
+                const snapStr = await empleadoPorCampoId(idRequerido);
                 if (!snapStr.empty) {
                     doc = snapStr.docs[0];
                 } else {
                     const num = parseInt(idRequerido, 10);
                     if (!isNaN(num)) {
-                        const snapNum = await db.collection('empleados').where('id', '==', num).limit(1).get();
+                        const snapNum = await empleadoPorCampoId(num);
                         if (!snapNum.empty) doc = snapNum.docs[0];
                     }
                 }
@@ -687,13 +697,13 @@ window.FirebaseBackend = {
 
         let empDoc = await db.collection('empleados').doc(empleadoId).get();
         if (!empDoc.exists) {
-            const snapStr = await db.collection('empleados').where('id', '==', empleadoId).limit(1).get();
+            const snapStr = await empleadoPorCampoId(empleadoId);
             if (!snapStr.empty) {
                 empDoc = snapStr.docs[0];
             } else {
                 const num = parseInt(empleadoId, 10);
                 if (!isNaN(num)) {
-                    const snapNum = await db.collection('empleados').where('id', '==', num).limit(1).get();
+                    const snapNum = await empleadoPorCampoId(num);
                     if (!snapNum.empty) {
                         empDoc = snapNum.docs[0];
                     }
@@ -734,14 +744,14 @@ window.FirebaseBackend = {
         let empRef = db.collection('empleados').doc(empleadoId);
         let empDoc = await empRef.get();
         if (!empDoc.exists) {
-            const snapStr = await db.collection('empleados').where('id', '==', empleadoId).limit(1).get();
+            const snapStr = await empleadoPorCampoId(empleadoId);
             if (!snapStr.empty) {
                 empDoc = snapStr.docs[0];
                 empRef = empDoc.ref;
             } else {
                 const num = parseInt(empleadoId, 10);
                 if (!isNaN(num)) {
-                    const snapNum = await db.collection('empleados').where('id', '==', num).limit(1).get();
+                    const snapNum = await empleadoPorCampoId(num);
                     if (!snapNum.empty) {
                         empDoc = snapNum.docs[0];
                         empRef = empDoc.ref;
@@ -836,14 +846,14 @@ window.FirebaseBackend = {
         let empRef = db.collection('empleados').doc(empleadoId);
         let empDoc = await empRef.get();
         if (!empDoc.exists) {
-            const snapStr = await db.collection('empleados').where('id', '==', empleadoId).limit(1).get();
+            const snapStr = await empleadoPorCampoId(empleadoId);
             if (!snapStr.empty) {
                 empDoc = snapStr.docs[0];
                 empRef = empDoc.ref;
             } else {
                 const num = parseInt(empleadoId, 10);
                 if (!isNaN(num)) {
-                    const snapNum = await db.collection('empleados').where('id', '==', num).limit(1).get();
+                    const snapNum = await empleadoPorCampoId(num);
                     if (!snapNum.empty) {
                         empDoc = snapNum.docs[0];
                         empRef = empDoc.ref;
@@ -1237,12 +1247,12 @@ window.FirebaseBackend = {
         if (!empleadoId) return { error: "ID de empleado faltante" };
         let empDoc = await db.collection('empleados').doc(empleadoId).get();
         if (!empDoc.exists) {
-            const snap = await db.collection('empleados').where('id', '==', empleadoId).limit(1).get();
+            const snap = await empleadoPorCampoId(empleadoId);
             if (!snap.empty) empDoc = snap.docs[0];
             else {
                 const num = Number(empleadoId);
                 if (!isNaN(num)) {
-                    const snapNum = await db.collection('empleados').where('id', '==', num).limit(1).get();
+                    const snapNum = await empleadoPorCampoId(num);
                     if (!snapNum.empty) empDoc = snapNum.docs[0];
                 }
             }

@@ -9332,6 +9332,13 @@ async function verificarEstadoInicial() {
             if (data.empleadoId && data.token === deviceToken) {
                 // Sin internet: abrir directo la credencial de campo guardada en el teléfono
                 if (!navigator.onLine && abrirCarneSinConexion(data.empleadoId)) return;
+                // La sesión de Firebase va antes de cualquier consulta (las lecturas la exigen)
+                if (window.SesionFirebase && !(await window.SesionFirebase.exigir(data.empleadoId))) {
+                    quitarSplashPronto();
+                    isAuthenticated = false;
+                    renderAuthScreen();
+                    return;
+                }
                 if (!mostrarEsqueletoArranque()) showLoading(true);
 
                 // ✨ PARALELO: config + estado + verificación de PIN activo al mismo tiempo.
@@ -9402,9 +9409,6 @@ async function verificarEstadoInicial() {
 
                     actualizarInterfazSegunCargo();
                     isAuthenticated = true;
-                    // Seguridad etapa 1: sin sesión de Firebase en este teléfono, se pide la contraseña una sola vez
-                    if (window.SesionFirebase) setTimeout(() => window.SesionFirebase.asegurar(estadoRes.id || data.empleadoId), 2500);
-
                     // Cargar registros históricos en segundo plano
                     obtenerRegistrosEmpleado();
 
