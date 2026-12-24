@@ -4729,8 +4729,8 @@ function tiempoTranscurrido(desde, hasta) {
 const LINEA_PIEZAS = ['Gabinete', 'Placa de montaje', 'Protecciones', 'Cableado', 'Puerta y pilotos'];
 const LINEA_UMBRAL = [0, 15, 35, 60, 82];   // % de la jornada en que entra cada pieza
 // En Navidad el tablero lleva una sexta pieza: la estrella que luego se coloca en el árbol
-const piezasLinea = () => { const e = escenaHoy(); return e === 'navidad' ? [...LINEA_PIEZAS, 'Estrella de Navidad'] : esFiestaAnio() ? [...LINEA_PIEZAS, 'Palanca de año nuevo'] : LINEA_PIEZAS; };
-const umbralesLinea = () => (esFiestaNavidad() || esFiestaAnio()) ? [...LINEA_UMBRAL, 92] : LINEA_UMBRAL;
+const piezasLinea = () => { const e = escenaHoy(); return e === 'navidad' ? [...LINEA_PIEZAS, 'Estrella de Navidad'] : esFiestaAnio() ? [...LINEA_PIEZAS, 'Palanca de año nuevo'] : esFiestaReyes() ? [...LINEA_PIEZAS, 'Estrella de Oriente'] : LINEA_PIEZAS; };
+const umbralesLinea = () => (esFiestaNavidad() || esFiestaAnio() || esFiestaReyes()) ? [...LINEA_UMBRAL, 92] : LINEA_UMBRAL;
 
 // Avance: desde la entrada hasta la hora de salida del horario propio. Con la salida marcada, el tablero queda listo.
 function estadoLinea(d) {
@@ -4781,6 +4781,9 @@ function tecnicoSvg(tec, i, arbol, extra) {
                 <g class="h h-estrella"><path d="${estrellaD(27, 49, 10, 4.2)}"/></g>
                 <g class="h h-enchufe"><rect x="20" y="58" width="8" height="9" rx="1.6"/><path d="M28 60.5h4M28 64.5h4"/></g>
                 <g class="h h-palanca"><rect x="17" y="61" width="11" height="4.5" rx="1.6"/><path d="M22.5 61V48"/><circle cx="22.5" cy="46" r="3.4"/></g>
+                <g class="h h-lampara"><g transform="translate(21 62)"><rect x="-5" y="-1" width="10" height="3" rx="1"/><path d="M0 -1V-9"/><path d="M-5 -9H5L2.500 -17h-5z"/></g></g>
+                <g class="h h-bateria"><g transform="translate(21 62)"><rect x="-6" y="-13" width="12" height="12" rx="2"/><rect x="-2" y="-15.500" width="4" height="2.600" rx=".6"/><path d="M.8 -11l-3.400 4.400h2.700l-1.100 4.400 4.400-5.200H1.800z"/></g></g>
+                <g class="h h-panel"><g transform="translate(21 62)"><path d="M-7 -3L7 -6L9 -15L-5 -12Z"/><path d="M-3 -4.500L-1 -13M2 -5.300L4 -14M-6 -7.500L8 -10.500"/></g></g>
                 <g class="h h-bengala"><path class="bg-palo" d="M21 63L33 47"/><g class="bg-chispas"><path d="M33 47v-6M33 47l5-4M33 47l6 1M33 47l-5-4M33 47l4 5"/></g></g>
                 <g class="tc-chispa"><path d="M42 58l4-4M43 61h6M42 64l4 4M39 55l1-5"/></g>
             </g>
@@ -5005,7 +5008,7 @@ const ESCENA_NAVIDAD = {
     fases: [['estrella', 1700], ['pan', 1300], ['ruta', 3200], ['llega', 1300], ['entra', 2800], ['sube', 3500], ['coloca', 1600], ['conecta', 2400], ['enciende', 8000], ['vuelve', 2600]]
 };
 function secuenciaNavidad(el) {
-    const E = esFiestaAnio() ? ESCENA_ANIOS : ESCENA_NAVIDAD;
+    const E = esFiestaAnio() ? ESCENA_ANIOS : esFiestaReyes() ? ESCENA_REYES : ESCENA_NAVIDAD;
     if (el._sec || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     el._sec = true;
     const activo = () => el.isConnected && (el.classList.contains('activa') || el.classList.contains('listo'));
@@ -5028,6 +5031,7 @@ function secuenciaNavidad(el) {
 const escenaHoy = () => (window.EscenasInicio ? window.EscenasInicio.escenaDe() : '');
 const esFiestaNavidad = () => escenaHoy() === 'navidad';
 const esFiestaAnio = () => escenaHoy() === 'anios_viejos' && typeof escenaAnioSvg === 'function';
+const esFiestaReyes = () => escenaHoy() === 'reyes' && typeof escenaReyesSvg === 'function';
 
 function lineaHoyHtml(d) {
     const s = estadoLinea(d);
@@ -5038,7 +5042,7 @@ function lineaHoyHtml(d) {
             <g clip-path="url(#lnRecorte)">
             <g class="esc-linea">
             ${lineaTallerSvg()}
-            ${esFiestaNavidad() ? navidadSvg() : esFiestaAnio() ? anioFabricaSvg() : ''}
+            ${esFiestaNavidad() ? navidadSvg() : esFiestaAnio() ? anioFabricaSvg() : esFiestaReyes() ? reyesFabricaSvg() : ''}
             ${LINEA_TECNICOS.map((tec, i) => tecnicoSvg(tec, i)).join('')}
             <path class="ln-riel" d="M8 -20H312"/>
             <g class="ln-producto" style="transform: translateX(${s.pct * 1.9}px)">
@@ -5050,7 +5054,7 @@ function lineaHoyHtml(d) {
                 <g class="ln-pieza" style="--n:3"><path class="ln-cable-r" d="M37 57v10q0 5 8 5h8"/><path class="ln-cable-a" d="M49 57v22"/><path class="ln-cable-v" d="M61 57v10q0 8-12 12"/><rect class="ln-bornes" x="34" y="78" width="30" height="6"/></g>
                 <g class="ln-pieza" style="--n:4"><rect class="ln-puerta" x="24" y="34" width="50" height="58" rx="4"/><circle class="ln-piloto a" cx="37" cy="47" r="4"/><circle class="ln-piloto b" cx="49" cy="47" r="4"/><circle class="ln-piloto c" cx="61" cy="47" r="4"/><rect class="ln-visor" x="35" y="57" width="28" height="13" rx="2"/><path class="ln-rayo" d="M51 73l-7 9h5l-2 8 8-11h-5z"/></g>
                 ${esFiestaNavidad() ? `<g class="ln-pieza ln-pieza-estrella" style="--n:5"><path class="ln-estrella-p" d="${estrellaD(49, 21, 12, 5)}"/></g><g class="ln-brillos">${[[30, 20, 0], [68, 18, .35], [40, 6, .7], [60, 4, 1.05], [49, -4, 1.4]].map(([x, y, d]) => `<path style="--d:${d}s" d="${estrellaD(x, y, 3.6, 1.5)}"/>`).join('')}</g>` : ''}
-                ${esFiestaAnio() ? piezaAnioSvg() : ''}
+                ${esFiestaAnio() ? piezaAnioSvg() : ''}${esFiestaReyes() ? piezaReyesSvg() : ''}
                 <g class="ln-carga"></g>
                 <g class="ln-fogonazo"><path d="M49 34v-9M36 37l-7-7M62 37l7-7M28 48h-9M70 48h9"/></g>
             </g></g>
@@ -5063,7 +5067,7 @@ function lineaHoyHtml(d) {
             ${rodillos}
             ${fiestaSvg()}
             </g>
-            ${esFiestaNavidad() ? rutaSvg() + escenaArbolSvg() : esFiestaAnio() ? escenaAnioSvg() : ''}
+            ${esFiestaNavidad() ? rutaSvg() + escenaArbolSvg() : esFiestaAnio() ? escenaAnioSvg() : esFiestaReyes() ? escenaReyesSvg() : ''}
             </g>
         </svg>
         <div class="ln-pie"><span id="lineaTexto">${s.texto}</span><b id="lineaPct">${s.pct}%</b></div>
@@ -5104,7 +5108,7 @@ function actualizarLinea() {
         }
     });
     el.classList.toggle('fiesta', s.pct >= 100);
-    if ((esFiestaNavidad() || esFiestaAnio()) && (modo === 'activa' || modo === 'listo')) secuenciaNavidad(el);
+    if ((esFiestaNavidad() || esFiestaAnio() || esFiestaReyes()) && (modo === 'activa' || modo === 'listo')) secuenciaNavidad(el);
     const actual = el.querySelectorAll('.ln-pieza')[s.piezas - 1], carga = el.querySelector('.ln-carga');
     el.querySelectorAll('.ln-pieza').forEach(p => p.classList.toggle('montando', p === actual));
     if (carga && carga.dataset.pieza !== String(s.piezas)) {       // copia de la pieza en curso, colgada del gancho

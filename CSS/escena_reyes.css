@@ -1,0 +1,120 @@
+/* Escena «Reyes Magos» del Inicio → Hoy (JS/escena_reyes.js). Fases: rm-pieza → rm-pan → rm-llega → rm-regalos →
+   rm-instala → rm-enciende → rm-vuelve. Reutiliza técnicos, caja, cable y pesebre de la escena de Navidad (index.css). */
+
+/* Tablero: la sexta pieza es la estrella guía con su cola (sale con el mismo efecto que la estrella de Navidad) */
+.pr-cola { fill: #fde047; opacity: .55; }
+.hoy-linea[data-fase="rm-pieza"] .ln-pieza-estrella.on { animation: lnEstrellaSale 1.6s ease-in forwards; }
+.hoy-linea:is([data-fase="rm-pan"], [data-fase="rm-llega"], [data-fase="rm-regalos"], [data-fase="rm-instala"], [data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .ln-pieza-estrella { opacity: 0; transition: none; }
+
+/* Cámara: el desierto está a la derecha de la fábrica */
+.esc-reyes { transform: translateX(330px); pointer-events: none; }
+.hoy-linea:is([data-fase="rm-pan"], [data-fase="rm-llega"], [data-fase="rm-regalos"], [data-fase="rm-instala"], [data-fase="rm-enciende"]) .esc-linea { transform: translateX(-330px); }
+.hoy-linea:is([data-fase="rm-pan"], [data-fase="rm-llega"], [data-fase="rm-regalos"], [data-fase="rm-instala"], [data-fase="rm-enciende"]) .esc-reyes { transform: translateX(0); }
+.hoy-linea[data-fase="rm-pan"] .esc-linea, .hoy-linea[data-fase="rm-pan"] .esc-reyes { transition: transform 1.3s ease-in-out; }
+.hoy-linea[data-fase="rm-vuelve"] .esc-linea, .hoy-linea[data-fase="rm-vuelve"] .esc-reyes { transition: transform 2.4s ease-in-out; }
+
+/* Caravana lejana: cruza las dunas durante toda la escena */
+.rm-caravana { transform: translateX(-130px); }
+/* Reyes y caravana esperan a la izquierda del desierto, que en la fábrica cae a la vista: se ocultan hasta que llega la cámara */
+.rm-rey, .rm-caravana { visibility: hidden; }
+.hoy-linea:is([data-fase="rm-llega"], [data-fase="rm-regalos"], [data-fase="rm-instala"], [data-fase="rm-enciende"], [data-fase="rm-vuelve"]) :is(.rm-rey, .rm-caravana) { visibility: visible; }
+.hoy-linea:is([data-fase="rm-llega"], [data-fase="rm-regalos"], [data-fase="rm-instala"], [data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .rm-caravana { animation: rmCaravana 17s linear both; }
+.rm-pata { transform-box: fill-box; transform-origin: top center; }
+.rm-pata.p1 { animation: rmPata .7s ease-in-out infinite alternate; }
+.rm-pata.p2 { animation: rmPata .7s ease-in-out infinite alternate-reverse; }
+@keyframes rmCaravana { from { transform: translateX(-130px); } to { transform: translateX(340px); } }
+@keyframes rmPata { from { transform: rotate(14deg); } to { transform: rotate(-14deg); } }
+
+/* Estrella guía sobre el establo */
+.rm-estrella { opacity: 0; }
+.rm-estrella-p { fill: #fde047; stroke: #a16207; stroke-width: .8; stroke-linejoin: round; animation: arBrilla 1.8s ease-in-out infinite; }
+.rm-halo { opacity: .55; }
+.rm-onda { fill: none; stroke: #fde047; stroke-width: 1.4; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.hoy-linea[data-fase="rm-llega"] .rm-estrella { opacity: 1; transition: opacity 1s ease .3s; }
+.hoy-linea:is([data-fase="rm-regalos"], [data-fase="rm-instala"], [data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .rm-estrella { opacity: 1; }
+.hoy-linea:is([data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .rm-halo { opacity: 1; transition: opacity .8s ease 1.8s; }
+.hoy-linea[data-fase="rm-enciende"] .rm-onda { animation: arOnda 1.2s ease-out 1.8s both; }
+
+/* Establo: tenue hasta que llega la energía; luego se enciende, la estrella manda su luz al niño */
+.rm-pesebre { opacity: .55; transition: opacity 1.4s ease 1.8s; }
+.rm-aureola, .rm-haz { opacity: 0; transition: opacity 1.4s ease 1.8s; }
+.hoy-linea:is([data-fase="rm-enciende"], [data-fase="rm-vuelve"]) :is(.rm-pesebre, .rm-aureola, .rm-haz) { opacity: 1; }
+.hoy-linea[data-fase="rm-enciende"] .rm-aureola { animation: arBrilla 2.4s ease-in-out 3.3s infinite; }
+.rm-brillo { fill: #fef08a; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.hoy-linea:is([data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .rm-brillo { animation: lnBrillo 2.4s ease-out calc(var(--d) + 2s) infinite; }
+
+/* Lámpara colgada, panel solar en el techo y batería sobre la caja */
+.rm-lampara, .rm-panel, .rm-bateria { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.rm-bombilla { fill: #475569; stroke: #1f2937; stroke-width: .7; }
+.rm-lampara-halo { opacity: 0; }
+.rm-destello-panel { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; opacity: 0; }
+.hoy-linea[data-fase="rm-instala"] .rm-bateria { animation: rmPon .4s ease-out 2.3s both; }
+.hoy-linea[data-fase="rm-instala"] .rm-lampara { animation: rmPon .4s ease-out 2.5s both; }
+.hoy-linea[data-fase="rm-instala"] .rm-panel { animation: rmPon .4s ease-out 2.7s both; }
+.hoy-linea:is([data-fase="rm-enciende"], [data-fase="rm-vuelve"]) :is(.rm-bateria, .rm-lampara, .rm-panel) { opacity: 1; }
+.hoy-linea:is([data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .rm-bombilla { fill: #fde047; transition: fill .3s ease 1.2s; }
+.hoy-linea:is([data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .rm-lampara-halo { opacity: .9; transition: opacity .4s ease 1.2s; animation: arBrilla 1.6s ease-in-out 1.6s infinite; }
+.hoy-linea[data-fase="rm-enciende"] .rm-destello-panel { animation: rmDestello 1.6s ease-in-out .8s infinite; }
+@keyframes rmPon { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: none; } }
+@keyframes rmDestello { 0%, 60%, 100% { opacity: 0; } 75% { opacity: .95; } }
+.hoy-linea[data-fase="rm-instala"] .esc-reyes .ar-cable { stroke-dashoffset: 0; transition: stroke-dashoffset .8s linear 2.3s; }
+.hoy-linea:is([data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .esc-reyes .ar-cable { stroke-dashoffset: 0; }
+.esc-reyes .ar-cable { stroke: #94a3b8; stroke-width: 2.2; }
+.hoy-linea:is([data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .esc-reyes .ar-flujo { opacity: 1; transition: opacity .1s linear .5s; animation: arFlujo .9s linear infinite; }
+/* la caja de TCONTROL se enciende */
+.hoy-linea:is([data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .tec-y1 .ca-luz { opacity: 1; transition: opacity .4s ease .3s; animation: arBrilla 1.2s ease-in-out .8s infinite; }
+.hoy-linea:is([data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .tec-y1 .ca-led { fill: #22c55e; transition: fill .3s ease .3s; }
+.hoy-linea:is([data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .tec-y1 .ca-rayo { opacity: 1; animation: lnLuz 1.1s ease-in-out infinite; }
+.hoy-linea:is([data-fase="rm-regalos"], [data-fase="rm-instala"]) .tec-y1 .ca-rueda { animation: lnGira .7s linear infinite; }
+
+/* Los Reyes: entran por la izquierda (al fondo), entregan sus regalos y hacen reverencia */
+.rm-r0 { transform: translate(-90px, 43px) scale(.52); }
+.rm-r1 { transform: translate(-56px, 43px) scale(.52); }
+.rm-r2 { transform: translate(-22px, 43px) scale(.52); }
+.hoy-linea[data-fase="rm-llega"] .rm-r0 { transform: translate(62px, 43px) scale(.52); transition: transform 2.8s linear; }
+.hoy-linea[data-fase="rm-llega"] .rm-r1 { transform: translate(96px, 43px) scale(.52); transition: transform 2.8s linear; }
+.hoy-linea[data-fase="rm-llega"] .rm-r2 { transform: translate(130px, 43px) scale(.52); transition: transform 2.8s linear; }
+.hoy-linea:is([data-fase="rm-regalos"], [data-fase="rm-instala"], [data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .rm-r0 { transform: translate(62px, 43px) scale(.52); }
+.hoy-linea:is([data-fase="rm-regalos"], [data-fase="rm-instala"], [data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .rm-r1 { transform: translate(96px, 43px) scale(.52); }
+.hoy-linea:is([data-fase="rm-regalos"], [data-fase="rm-instala"], [data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .rm-r2 { transform: translate(130px, 43px) scale(.52); }
+.hoy-linea[data-fase="rm-llega"] .rm-camina { animation: rmPaso .5s ease-in-out infinite alternate; }
+@keyframes rmPaso { from { transform: translateY(0) rotate(-2deg); } to { transform: translateY(-2px) rotate(2deg); } }
+.rm-camina { transform-origin: 1px 97px; }
+.hoy-linea[data-fase="rm-regalos"] .rm-regalo { animation: avSumeH .01s linear 1.6s forwards; }
+.hoy-linea:is([data-fase="rm-instala"], [data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .rm-regalo { opacity: 0; }
+.hoy-linea:is([data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .rm-camina { transform-origin: 1px 70px; transform: rotate(13deg); transition: transform .9s ease-in-out .8s; }
+
+/* Técnicos: esperan a la derecha, salen a recibir los regalos y los llevan al establo */
+.tec-y0 { transform: translate(345px, 41px) scale(.6); }
+.tec-y1 { transform: translate(372px, 41px) scale(.6); }
+.tec-y2 { transform: translate(399px, 41px) scale(.6); }
+.hoy-linea[data-fase="rm-regalos"] .tec-y0 { transform: translate(152px, 41px) scale(.6); transition: transform 2.6s linear; }
+.hoy-linea[data-fase="rm-regalos"] .tec-y1 { transform: translate(118px, 41px) scale(.6); transition: transform 2.6s linear; }
+.hoy-linea[data-fase="rm-regalos"] .tec-y2 { transform: translate(84px, 41px) scale(.6); transition: transform 2.6s linear; }
+.hoy-linea[data-fase="rm-instala"] .tec-y0 { transform: translate(224px, 41px) scale(.6); transition: transform 2.4s linear; }
+.hoy-linea[data-fase="rm-instala"] .tec-y1 { transform: translate(196px, 41px) scale(.6); transition: transform 2.4s linear; }
+.hoy-linea[data-fase="rm-instala"] .tec-y2 { transform: translate(300px, 41px) scale(.6); transition: transform 2.4s linear; }
+.hoy-linea:is([data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .tec-y0 { transform: translate(224px, 41px) scale(.6); }
+.hoy-linea:is([data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .tec-y1 { transform: translate(196px, 41px) scale(.6); }
+.hoy-linea:is([data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .tec-y2 { transform: translate(300px, 41px) scale(.6); }
+.hoy-linea:is([data-fase="rm-regalos"], [data-fase="rm-instala"]) .tec-arbol .tc-pierna.delante { animation: tcPaso .7s ease-in-out infinite alternate; }
+.hoy-linea:is([data-fase="rm-regalos"], [data-fase="rm-instala"]) .tec-arbol .tc-pierna.atras { animation: tcPaso .7s ease-in-out infinite alternate-reverse; }
+.hoy-linea:is([data-fase="rm-regalos"], [data-fase="rm-instala"]) .tec-arbol .tc-brazo-atras { animation: tcPaso .7s ease-in-out infinite alternate-reverse; }
+/* lo que llevan en la mano: aparece cuando el Rey se lo entrega y desaparece cuando lo colocan */
+.h-lampara rect { fill: #475569; } .h-lampara path:first-of-type { stroke: #94a3b8; stroke-width: 1.5; fill: none; } .h-lampara path:last-of-type { fill: #fde047; stroke: #a16207; stroke-width: .8; }
+.h-bateria rect:first-child { fill: #1f2937; stroke: #22c55e; stroke-width: 1; } .h-bateria rect:nth-child(2) { fill: #94a3b8; } .h-bateria path { fill: #fde047; }
+.h-panel path:first-child { fill: #1d4ed8; stroke: #bfdbfe; stroke-width: .8; } .h-panel path:last-child { stroke: #bfdbfe; stroke-width: .6; fill: none; }
+.hoy-linea:is([data-fase="rm-regalos"], [data-fase="rm-instala"]) .tec-y0 .h-lampara,
+.hoy-linea:is([data-fase="rm-regalos"], [data-fase="rm-instala"]) .tec-y1 .h-bateria,
+.hoy-linea:is([data-fase="rm-regalos"], [data-fase="rm-instala"]) .tec-y2 .h-panel { display: inline; }
+.hoy-linea[data-fase="rm-regalos"] :is(.tec-y0 .h-lampara, .tec-y1 .h-bateria, .tec-y2 .h-panel) { opacity: 0; animation: rmAparece .01s linear 1.7s forwards; }
+.hoy-linea[data-fase="rm-instala"] .tec-y0 .h-lampara { animation: avSumeH .01s linear 2.5s forwards; }
+.hoy-linea[data-fase="rm-instala"] .tec-y1 .h-bateria { animation: avSumeH .01s linear 2.3s forwards; }
+.hoy-linea[data-fase="rm-instala"] .tec-y2 .h-panel { animation: avSumeH .01s linear 2.7s forwards; }
+@keyframes rmAparece { to { opacity: 1; } }
+/* gestos */
+.hoy-linea[data-fase="rm-instala"] .tec-y2 .tc-ante { animation: tcCablea 1s ease-in-out 1.6s 2; }
+.hoy-linea:is([data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .tec-arbol .tc-brazo { animation: tcCelebra .9s ease-in-out infinite; animation-delay: calc(var(--o) * .2s); }
+.hoy-linea:is([data-fase="rm-enciende"], [data-fase="rm-vuelve"]) .tec-arbol .tc-brazo-atras { transform-origin: -5px 54px; animation: tcCelebraAtras .9s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) { .esc-reyes *, .ln-navidad * { animation: none !important; transition: none !important; } }

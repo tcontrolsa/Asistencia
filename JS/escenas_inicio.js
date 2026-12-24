@@ -4,12 +4,11 @@
 // la configuración y deja una copia local, así la escena correcta sale al instante la próxima vez, incluso sin señal.
 // Para sumar una fiesta nueva: dibujar la escena (JS/escena_*.js + CSS), agregarla a CATALOGO y mostrarla en index_core.js.
 (() => {
-  // El orden es la prioridad: si dos periodos coinciden gana el primero. Años viejos va antes que Navidad para que
-  // Navidad cubra del 1 de diciembre al 6 de enero (mientras Reyes no exista) y deje libres los días 26 a 31.
+  // El orden es la prioridad: si dos periodos coinciden gana el primero.
   const CATALOGO = [
     { id: 'anios_viejos', nombre: 'Años viejos', detalle: 'Palanca de TCONTROL, marcador 2026 → 2027 y fuegos artificiales', desde: '12-26', hasta: '12-31', lista: true },
-    { id: 'navidad', nombre: 'Navidad', detalle: 'Estrella, camión de TCONTROL, árbol con luces y pesebre', desde: '12-01', hasta: '01-06', lista: true },
-    { id: 'reyes', nombre: 'Reyes Magos', detalle: 'En preparación', desde: '01-01', hasta: '01-06', lista: false }
+    { id: 'navidad', nombre: 'Navidad', detalle: 'Estrella, camión de TCONTROL, árbol con luces y pesebre', desde: '12-01', hasta: '12-25', lista: true },
+    { id: 'reyes', nombre: 'Reyes Magos', detalle: 'Estrella guía, los tres Reyes con regalos de energía y el establo', desde: '01-01', hasta: '01-06', lista: true }
   ];
   const CLAVE = 'ESCENAS_INICIO';
   const valido = md => /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(String(md || ''));
