@@ -1866,44 +1866,6 @@
             transform: scale(0.95);
         }
 
-        .whatsapp-tooltip {
-            background-color: #ffffff;
-            color: #1e293b;
-            padding: 8px 16px;
-            border-radius: 20px;
-            font-size: 13px;
-            font-weight: 600;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.12);
-            white-space: nowrap;
-            pointer-events: auto;
-            position: relative;
-            opacity: 0;
-            visibility: hidden;
-            transform: translateX(10px);
-            transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), visibility 0.3s;
-            border: 1px solid rgba(37, 211, 102, 0.15);
-            animation: tooltip-auto-reveal 6s ease-in-out 2s 1;
-        }
-
-        /* Tooltip arrow pointing to the button on the right */
-        .whatsapp-tooltip::after {
-            content: '';
-            position: absolute;
-            right: -6px;
-            top: 50%;
-            transform: translateY(-50%);
-            border-width: 6px 0 6px 6px;
-            border-style: solid;
-            border-color: transparent transparent transparent #ffffff;
-        }
-
-        /* When hovering either the button or the tooltip, display the tooltip */
-        .fab-whatsapp:hover .whatsapp-tooltip {
-            opacity: 1 !important;
-            visibility: visible !important;
-            transform: translateX(0) !important;
-        }
-
         .whatsapp-pulse {
             position: absolute;
             top: 0;
