@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "id": "2026-12-23-desarrollo-pausa",
+      "fecha": "2026-12-23",
+      "titulo": "Desarrollo en pausa hasta el 31 de diciembre",
+      "texto": "La evaluación de desempeño queda cerrada hasta fin de año y se abre sola el 1 de enero de 2027. Las evaluaciones ya registradas se conservan; las de diciembre se pueden completar hasta el 10 de enero.",
+      "para": "todos",
+      "tarjeta": false
+    },
+    {
       "id": "2026-12-22-permisos-guardiania",
       "fecha": "2026-12-22",
       "titulo": "Comparte tu permiso con guardianía",

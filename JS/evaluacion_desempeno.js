@@ -628,19 +628,33 @@
       '',
       '¡Gracias por su compromiso y participación! 🙌'].join('\n')
   };
+  // Pausa programada (2026-12-23): cerrado hasta el 31/12/2026 y se abre solo el 01/01/2027. Si el admin master
+  // bloquea o desbloquea desde el panel después de `desde`, manda lo que haya guardado él.
+  const PAUSA = {
+    desde: '2026-12-23T21:21:05.000Z', hasta: '2027-01-01',
+    mensaje: ['Desarrollo está en pausa hasta el 31 de diciembre. 🎄',
+      '',
+      'Desde el 1 de enero de 2027 podrás ingresar otra vez y completar las evaluaciones de diciembre (plazo: 10 de enero).',
+      '',
+      'Las evaluaciones ya registradas se conservan.',
+      '',
+      '¡Gracias y felices fiestas! 🙌'].join('\n')
+  };
+  const conPausa = (b, actualizado) => hoyLocal() < PAUSA.hasta && !(String(actualizado || '') > PAUSA.desde)
+    ? { activo: true, mensaje: PAUSA.mensaje, permitidos: [], hasta: PAUSA.hasta } : b;
   let bloqueo = null;              // null = todavía no se sabe
   let bloqueoEscucha = false;
   const bloqueoOyentes = new Set();
   const CLAVE_BLOQUEO = 'tcontrol_eval_bloqueo';
   // Excepción por persona (2026-11-27): configuracion/bloqueo_desarrollo.permitidos = ['2030', …] → esas personas
   // ven Desarrollo abierto aunque el módulo esté bloqueado para los demás.
-  const estaBloqueado = st => !!(bloqueo && bloqueo.activo && !((bloqueo.permitidos || []).map(String).includes(String((st && st.emp && st.emp.id) || ''))));
+  const estaBloqueado = st => !!(bloqueo && bloqueo.activo && !(bloqueo.hasta && hoyLocal() >= bloqueo.hasta) && !((bloqueo.permitidos || []).map(String).includes(String((st && st.emp && st.emp.id) || ''))));
   function bloqueoGuardado() {
     try { return JSON.parse(localStorage.getItem(CLAVE_BLOQUEO) || 'null'); } catch (e) { return null; }
   }
   function aplicarBloqueo(b) {
     bloqueo = b;
-    try { localStorage.setItem(CLAVE_BLOQUEO, JSON.stringify({ activo: b.activo, mensaje: b.mensaje, permitidos: b.permitidos || [] })); } catch (e) { }
+    try { localStorage.setItem(CLAVE_BLOQUEO, JSON.stringify({ activo: b.activo, mensaje: b.mensaje, permitidos: b.permitidos || [], hasta: b.hasta || '' })); } catch (e) { }
     bloqueoOyentes.forEach(o => { if (o.cont.isConnected) o.f(); else bloqueoOyentes.delete(o); });
   }
   const refBloqueo = () => firebase.firestore().collection('configuracion').doc('bloqueo_desarrollo');
@@ -651,13 +665,18 @@
     if (bloqueoEscucha) return;
     bloqueoEscucha = true;
     // Sin respuesta de Firestore se usa el último estado conocido en este equipo
-    const sinRespuesta = () => { if (!bloqueo) aplicarBloqueo(bloqueoGuardado() || { activo: false, mensaje: '' }); };
+    const sinRespuesta = () => {
+      if (bloqueo) return;
+      let g = bloqueoGuardado() || { activo: false, mensaje: '' };
+      if (g.hasta && hoyLocal() >= g.hasta) g = { activo: false, mensaje: '' };
+      aplicarBloqueo(hoyLocal() < PAUSA.hasta && !g.activo ? conPausa(g) : g);
+    };
     try {
       setTimeout(sinRespuesta, 6000);
       refBloqueo().onSnapshot(d => {
-        if (!d.exists) { if (!d.metadata.fromCache) aplicarBloqueo(Object.assign({}, BLOQUEO_BASE)); return; }
+        if (!d.exists) { if (!d.metadata.fromCache) aplicarBloqueo(conPausa(Object.assign({}, BLOQUEO_BASE))); return; }
         const x = d.data() || {};
-        aplicarBloqueo({ activo: x.activo === true, mensaje: String(x.mensaje || BLOQUEO_BASE.mensaje), permitidos: Array.isArray(x.permitidos) ? x.permitidos.map(String) : [] });
+        aplicarBloqueo(conPausa({ activo: x.activo === true, mensaje: String(x.mensaje || BLOQUEO_BASE.mensaje), permitidos: Array.isArray(x.permitidos) ? x.permitidos.map(String) : [] }, x.actualizado_en));
       }, e => { bloqueoEscucha = false; console.warn('Evaluaciones: no se pudo leer el bloqueo', e); sinRespuesta(); });
     } catch (e) { bloqueoEscucha = false; sinRespuesta(); }
   }
@@ -681,7 +700,7 @@
           : '<button class="ev-btn ev-btn-sm" data-b="editar"><i class="fas fa-lock"></i> Bloquear</button>';
       cont.innerHTML = `<div class="ev-card ev-barra-blq ${on ? 'ev-barra-blq-on' : ''}">
         <div class="ev-barra-blq-fila"><i class="fas fa-${on ? 'lock' : 'lock-open'}"></i>
-          <span><strong>${on ? 'Desarrollo está bloqueado' : 'Desarrollo está abierto'}</strong>${on ? '<span class="ev-small ev-muted"> · La app muestra el mensaje y los recordatorios diarios están en pausa. Resultados sigue disponible.</span>' : ''}</span>
+          <span><strong>${on ? 'Desarrollo está bloqueado' + (bloqueo.hasta ? ' hasta el 31/12 (se abre solo el 01/01/2027)' : '') : 'Desarrollo está abierto'}</strong>${on ? '<span class="ev-small ev-muted"> · La app muestra el mensaje y los recordatorios diarios están en pausa. Resultados sigue disponible.</span>' : ''}</span>
           <span class="ev-barra-blq-bot">${botones}</span></div>
         ${modo === 'editar' && opts.esMaster ? `<label class="ev-campo ev-mt"><span>Mensaje que verá el personal</span><textarea data-b="texto" rows="9" maxlength="1500">${esc(texto)}</textarea></label>
           <div class="ev-actions"><button class="ev-btn ev-btn-sm" data-b="no">Cancelar</button><button class="ev-btn ev-btn-sm ev-btn-primary" data-b="guardar" ${ocupado ? 'disabled' : ''}>${on ? 'Guardar mensaje' : 'Bloquear Desarrollo'}</button></div>` : ''}

@@ -461,9 +461,12 @@ function diasCubiertosHoy_() {
 // Firestore configuracion/bloqueo_desarrollo (lo maneja el panel). Sin documento = bloqueado, igual que en la app.
 function desarrolloBloqueado_() {
   var res = fetchFirestore_(notifBaseFirestore_() + '/configuracion/bloqueo_desarrollo?key=' + EVAL_API_KEY_FIREBASE, { muteHttpExceptions: true });
+  // Pausa programada hasta el 31/12/2026 (igual que PAUSA en JS/evaluacion_desempeno.js)
+  var enPausa = Utilities.formatDate(new Date(), NOTIF_TZ, 'yyyy-MM-dd') < '2027-01-01';
   if (res.getResponseCode() === 404) return true;
-  if (res.getResponseCode() !== 200) return false;
+  if (res.getResponseCode() !== 200) return enPausa;
   var f = JSON.parse(res.getContentText()).fields || {};
+  if (enPausa && !(String((f.actualizado_en || {}).stringValue || '') > '2026-12-23T21:21:05.000Z')) return true;
   return !!(f.activo && f.activo.booleanValue === true);
 }
 
