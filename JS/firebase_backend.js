@@ -2390,6 +2390,28 @@ window.FirebaseBackend = {
         return { ok: true, cambios };
     },
 
+    // Calendario de escenas del Inicio → Hoy: configuracion/escenas_inicio { escenas: [{ id, desde, hasta, activa }], por, en }
+    // con desde/hasta en 'MM-DD' (se repite cada año). La app deja una copia local; sin documento rigen las fechas de fábrica.
+    async cargarEscenasInicio() {
+        try {
+            const snap = await db.collection('configuracion').doc('escenas_inicio').get();
+            if (snap.exists && window.EscenasInicio) window.EscenasInicio.aplicar(snap.data().escenas || []);
+        } catch (e) {
+            console.warn('No se pudo leer el calendario de escenas:', e.message || e);
+        }
+    },
+
+    async guardarEscenasInicio({ escenas, supervisor }) {
+        const E = window.EscenasInicio;
+        const limpio = (escenas || []).filter(e => e && E.CATALOGO.some(c => c.id === e.id)).map(e => {
+            if (!E.valido(e.desde) || !E.valido(e.hasta)) throw new Error('Fecha no válida en ' + e.id);
+            return { id: e.id, desde: e.desde, hasta: e.hasta, activa: e.activa !== false };
+        });
+        await db.collection('configuracion').doc('escenas_inicio').set({ escenas: limpio, por: String(supervisor || ''), en: new Date().toISOString() });
+        E.aplicar(limpio);
+        return { ok: true, escenas: limpio };
+    },
+
     // Permisos por horas aprobados o registrados, para no contar como atraso la hora del permiso.
     // Gestores: los de todos; el resto: solo los suyos (lo que permiten las reglas).
     async cargarPermisosHoras() {
@@ -2413,7 +2435,7 @@ window.FirebaseBackend = {
     },
 
     async cargarAjustesDescanso() {
-        await Promise.all([this.cargarToleranciaAtraso(), this.cargarPermisosHoras()]);
+        await Promise.all([this.cargarToleranciaAtraso(), this.cargarPermisosHoras(), this.cargarEscenasInicio()]);
         try {
             const snap = await db.collection('configuracion').doc('ajustes_descanso').get();
             window._ajustesDescanso = (snap.exists && snap.data().dias) || {};

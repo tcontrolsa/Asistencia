@@ -4729,8 +4729,8 @@ function tiempoTranscurrido(desde, hasta) {
 const LINEA_PIEZAS = ['Gabinete', 'Placa de montaje', 'Protecciones', 'Cableado', 'Puerta y pilotos'];
 const LINEA_UMBRAL = [0, 15, 35, 60, 82];   // % de la jornada en que entra cada pieza
 // En Navidad el tablero lleva una sexta pieza: la estrella que luego se coloca en el árbol
-const piezasLinea = () => esFiestaNavidad() ? [...LINEA_PIEZAS, 'Estrella de Navidad'] : LINEA_PIEZAS;
-const umbralesLinea = () => esFiestaNavidad() ? [...LINEA_UMBRAL, 92] : LINEA_UMBRAL;
+const piezasLinea = () => { const e = escenaHoy(); return e === 'navidad' ? [...LINEA_PIEZAS, 'Estrella de Navidad'] : esFiestaAnio() ? [...LINEA_PIEZAS, 'Palanca de año nuevo'] : LINEA_PIEZAS; };
+const umbralesLinea = () => (esFiestaNavidad() || esFiestaAnio()) ? [...LINEA_UMBRAL, 92] : LINEA_UMBRAL;
 
 // Avance: desde la entrada hasta la hora de salida del horario propio. Con la salida marcada, el tablero queda listo.
 function estadoLinea(d) {
@@ -4780,6 +4780,8 @@ function tecnicoSvg(tec, i, arbol, extra) {
                 <g class="h h-taladro"><path class="tl-cuerpo" d="M19 56h13v7h-6l-2 8h-5l2-9z"/><path class="tl-broca" d="M32 59.5h8"/></g>
                 <g class="h h-estrella"><path d="${estrellaD(27, 49, 10, 4.2)}"/></g>
                 <g class="h h-enchufe"><rect x="20" y="58" width="8" height="9" rx="1.6"/><path d="M28 60.5h4M28 64.5h4"/></g>
+                <g class="h h-palanca"><rect x="17" y="61" width="11" height="4.5" rx="1.6"/><path d="M22.5 61V48"/><circle cx="22.5" cy="46" r="3.4"/></g>
+                <g class="h h-bengala"><path class="bg-palo" d="M21 63L33 47"/><g class="bg-chispas"><path d="M33 47v-6M33 47l5-4M33 47l6 1M33 47l-5-4M33 47l4 5"/></g></g>
                 <g class="tc-chispa"><path d="M42 58l4-4M43 61h6M42 64l4 4M39 55l1-5"/></g>
             </g>
         </g>
@@ -5003,25 +5005,29 @@ const ESCENA_NAVIDAD = {
     fases: [['estrella', 1700], ['pan', 1300], ['ruta', 3200], ['llega', 1300], ['entra', 2800], ['sube', 3500], ['coloca', 1600], ['conecta', 2400], ['enciende', 8000], ['vuelve', 2600]]
 };
 function secuenciaNavidad(el) {
+    const E = esFiestaAnio() ? ESCENA_ANIOS : ESCENA_NAVIDAD;
     if (el._sec || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     el._sec = true;
     const activo = () => el.isConnected && (el.classList.contains('activa') || el.classList.contains('listo'));
     const parar = () => { el._sec = false; delete el.dataset.fase; };
     const correr = (lista, i) => {
         if (!activo()) return parar();
-        if (i >= lista.length) return reposo(ESCENA_NAVIDAD.pausa);
+        if (i >= lista.length) return reposo(E.pausa);
         el.dataset.fase = lista[i][0];
         setTimeout(() => correr(lista, i + 1), lista[i][1]);
     };
     const reposo = ms => {
         if (!activo()) return parar();
         el.dataset.fase = 'reposo';
-        setTimeout(() => correr(ESCENA_NAVIDAD.fases.filter(([f]) => f !== 'estrella' || el.querySelector('.ln-pieza-estrella.on')), 0), ms);   // sin estrella en el tablero se salta su salida
+        setTimeout(() => correr(E.fases.filter(([f], k) => k > 0 || el.querySelector('.ln-pieza-estrella.on')), 0), ms);   // sin la pieza en el tablero se salta su salida
     };
-    reposo(ESCENA_NAVIDAD.primera);
+    reposo(E.primera);
 }
 
-const esFiestaNavidad = () => { const h = new Date(); return h.getMonth() === 11 || (h.getMonth() === 0 && h.getDate() <= 6); };
+// Escena del día según el calendario (JS/escenas_inicio.js, configurable en el panel): 'navidad', 'anios_viejos' o '' (ninguna)
+const escenaHoy = () => (window.EscenasInicio ? window.EscenasInicio.escenaDe() : '');
+const esFiestaNavidad = () => escenaHoy() === 'navidad';
+const esFiestaAnio = () => escenaHoy() === 'anios_viejos' && typeof escenaAnioSvg === 'function';
 
 function lineaHoyHtml(d) {
     const s = estadoLinea(d);
@@ -5032,7 +5038,7 @@ function lineaHoyHtml(d) {
             <g clip-path="url(#lnRecorte)">
             <g class="esc-linea">
             ${lineaTallerSvg()}
-            ${esFiestaNavidad() ? navidadSvg() : ''}
+            ${esFiestaNavidad() ? navidadSvg() : esFiestaAnio() ? anioFabricaSvg() : ''}
             ${LINEA_TECNICOS.map((tec, i) => tecnicoSvg(tec, i)).join('')}
             <path class="ln-riel" d="M8 -20H312"/>
             <g class="ln-producto" style="transform: translateX(${s.pct * 1.9}px)">
@@ -5044,6 +5050,7 @@ function lineaHoyHtml(d) {
                 <g class="ln-pieza" style="--n:3"><path class="ln-cable-r" d="M37 57v10q0 5 8 5h8"/><path class="ln-cable-a" d="M49 57v22"/><path class="ln-cable-v" d="M61 57v10q0 8-12 12"/><rect class="ln-bornes" x="34" y="78" width="30" height="6"/></g>
                 <g class="ln-pieza" style="--n:4"><rect class="ln-puerta" x="24" y="34" width="50" height="58" rx="4"/><circle class="ln-piloto a" cx="37" cy="47" r="4"/><circle class="ln-piloto b" cx="49" cy="47" r="4"/><circle class="ln-piloto c" cx="61" cy="47" r="4"/><rect class="ln-visor" x="35" y="57" width="28" height="13" rx="2"/><path class="ln-rayo" d="M51 73l-7 9h5l-2 8 8-11h-5z"/></g>
                 ${esFiestaNavidad() ? `<g class="ln-pieza ln-pieza-estrella" style="--n:5"><path class="ln-estrella-p" d="${estrellaD(49, 21, 12, 5)}"/></g><g class="ln-brillos">${[[30, 20, 0], [68, 18, .35], [40, 6, .7], [60, 4, 1.05], [49, -4, 1.4]].map(([x, y, d]) => `<path style="--d:${d}s" d="${estrellaD(x, y, 3.6, 1.5)}"/>`).join('')}</g>` : ''}
+                ${esFiestaAnio() ? piezaAnioSvg() : ''}
                 <g class="ln-carga"></g>
                 <g class="ln-fogonazo"><path d="M49 34v-9M36 37l-7-7M62 37l7-7M28 48h-9M70 48h9"/></g>
             </g></g>
@@ -5056,7 +5063,7 @@ function lineaHoyHtml(d) {
             ${rodillos}
             ${fiestaSvg()}
             </g>
-            ${esFiestaNavidad() ? rutaSvg() + escenaArbolSvg() : ''}
+            ${esFiestaNavidad() ? rutaSvg() + escenaArbolSvg() : esFiestaAnio() ? escenaAnioSvg() : ''}
             </g>
         </svg>
         <div class="ln-pie"><span id="lineaTexto">${s.texto}</span><b id="lineaPct">${s.pct}%</b></div>
@@ -5097,7 +5104,7 @@ function actualizarLinea() {
         }
     });
     el.classList.toggle('fiesta', s.pct >= 100);
-    if (esFiestaNavidad() && (modo === 'activa' || modo === 'listo')) secuenciaNavidad(el);
+    if ((esFiestaNavidad() || esFiestaAnio()) && (modo === 'activa' || modo === 'listo')) secuenciaNavidad(el);
     const actual = el.querySelectorAll('.ln-pieza')[s.piezas - 1], carga = el.querySelector('.ln-carga');
     el.querySelectorAll('.ln-pieza').forEach(p => p.classList.toggle('montando', p === actual));
     if (carga && carga.dataset.pieza !== String(s.piezas)) {       // copia de la pieza en curso, colgada del gancho

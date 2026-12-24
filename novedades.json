@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "id": "2026-12-24-escena-anios-viejos",
+      "fecha": "2026-12-24",
+      "titulo": "Años viejos: la palanca de TCONTROL enciende el 2027",
+      "texto": "Del 26 al 31 de diciembre, la línea de producción del Inicio cambia de escena: los técnicos instalan la palanca de año nuevo en el tablero de TCONTROL, el marcador pasa de 2026 a 2027 y hay fuegos artificiales. La escena de Navidad sigue del 1 de diciembre al 6 de enero. Las fechas de cada escena se pueden cambiar desde el panel.",
+      "para": "todos",
+      "tarjeta": false
+    },
+    {
       "id": "2026-12-23-desarrollo-pausa",
       "fecha": "2026-12-23",
       "titulo": "Desarrollo en pausa hasta el 31 de diciembre",

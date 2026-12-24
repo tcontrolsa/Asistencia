@@ -1,0 +1,119 @@
+/* Escena «Años viejos» del Inicio → Hoy (JS/escena_anios_viejos.js). Fases: av-pieza → av-pan → av-entra → av-instala →
+   av-cuenta → av-nuevo → av-vuelve. Reutiliza los técnicos, cables y animaciones de la escena de Navidad (index.css). */
+
+/* Tablero: la sexta pieza es la palanca de año nuevo (sale con el mismo efecto que la estrella) */
+.pa-base { fill: #64748b; stroke: #1e293b; stroke-width: .8; }
+.pa-brazo { stroke: #e2e8f0; stroke-width: 3; stroke-linecap: round; fill: none; }
+.pa-pomo { fill: #dc2626; stroke: #7f1d1d; stroke-width: .8; animation: arBrilla 1.6s ease-in-out infinite; }
+.hoy-linea[data-fase="av-pieza"] .ln-pieza-estrella.on { animation: lnEstrellaSale 1.6s ease-in forwards; }
+.hoy-linea:is([data-fase="av-pan"], [data-fase="av-entra"], [data-fase="av-instala"], [data-fase="av-cuenta"], [data-fase="av-nuevo"], [data-fase="av-vuelve"]) .ln-pieza-estrella { opacity: 0; transition: none; }
+.ln-anio { pointer-events: none; }
+
+/* Cámara: la escena de la planta está a la derecha de la fábrica */
+.esc-anio { transform: translateX(330px); pointer-events: none; }
+.hoy-linea:is([data-fase="av-pan"], [data-fase="av-entra"], [data-fase="av-instala"], [data-fase="av-cuenta"], [data-fase="av-nuevo"]) .esc-linea { transform: translateX(-330px); }
+.hoy-linea:is([data-fase="av-pan"], [data-fase="av-entra"], [data-fase="av-instala"], [data-fase="av-cuenta"], [data-fase="av-nuevo"]) .esc-anio { transform: translateX(0); }
+.hoy-linea[data-fase="av-pan"] .esc-linea, .hoy-linea[data-fase="av-pan"] .esc-anio { transition: transform 1.3s ease-in-out; }
+.hoy-linea[data-fase="av-vuelve"] .esc-linea, .hoy-linea[data-fase="av-vuelve"] .esc-anio { transition: transform 2.4s ease-in-out; }
+
+/* Planta de noche */
+.av-rayas { fill: none; stroke: #eab308; stroke-width: 1.4; stroke-dasharray: 9 7; opacity: .55; }
+.av-vent { fill: #fde68a; animation: avVentana 4s ease-in-out infinite; }
+.av-vent.v1 { animation-delay: -1.3s; } .av-vent.v2 { fill: #334155; animation: none; }
+.av-baliza { fill: #ef4444; animation: arParpadea 1.2s ease-in-out infinite; }
+@keyframes avVentana { 0%, 100% { opacity: 1; } 45% { opacity: .75; } 50% { opacity: .5; } 55% { opacity: .9; } }
+
+/* Tablero de TCONTROL, palanca y cableado */
+.av-led { fill: #dc2626; }
+.av-pal-pon { opacity: 0; }
+.av-palanca { transform-origin: 85px 84px; }
+.av-enchufe-fijo, .av-chispa { opacity: 0; }
+.esc-anio .ar-cable { stroke: #8195ad; stroke-width: 2.2; }
+.av-chispa { fill: none; stroke: #fde047; stroke-width: 1.3; stroke-linecap: round; transform-box: fill-box; transform-origin: center; }
+.hoy-linea[data-fase="av-instala"] .ar-cable { stroke-dashoffset: 0; transition: stroke-dashoffset 1.4s linear; }
+.hoy-linea:is([data-fase="av-cuenta"], [data-fase="av-nuevo"], [data-fase="av-vuelve"]) .ar-cable { stroke-dashoffset: 0; }
+.hoy-linea[data-fase="av-instala"] .av-pal-pon { animation: arPon .4s ease-out 1.1s both; }
+.hoy-linea:is([data-fase="av-cuenta"], [data-fase="av-nuevo"], [data-fase="av-vuelve"]) .av-pal-pon { opacity: 1; }
+.hoy-linea[data-fase="av-instala"] .av-enchufe-fijo { animation: arPon .4s ease-out 1.5s both; }
+.hoy-linea:is([data-fase="av-cuenta"], [data-fase="av-nuevo"], [data-fase="av-vuelve"]) .av-enchufe-fijo { opacity: 1; }
+.hoy-linea[data-fase="av-instala"] .av-chispa { animation: arChispa .7s ease-out 1.6s both; }
+/* la palanca baja: se encienden los pilotos y la energía sube por el poste hasta el marcador */
+.hoy-linea[data-fase="av-cuenta"] .av-palanca { transform: rotate(70deg); transition: transform .7s cubic-bezier(.5, 0, .3, 1) .8s; }
+.hoy-linea:is([data-fase="av-nuevo"], [data-fase="av-vuelve"]) .av-palanca { transform: rotate(70deg); }
+.hoy-linea[data-fase="av-cuenta"] .av-led { fill: #22c55e; transition: fill .3s ease 1.3s; }
+.hoy-linea:is([data-fase="av-nuevo"], [data-fase="av-vuelve"]) .av-led { fill: #22c55e; }
+.hoy-linea:is([data-fase="av-cuenta"], [data-fase="av-nuevo"], [data-fase="av-vuelve"]) .ar-flujo { opacity: 1; transition: opacity .1s linear 1.4s; animation: arFlujo .9s linear infinite; }
+
+/* Marcador del año: apagado hasta que llega la energía; luego rueda de 2026 a 2027 */
+.av-dig { font-size: 29px; font-weight: 800; font-family: ui-monospace, "Courier New", monospace; letter-spacing: 3px; fill: #3b4a63; }
+.av-dig27 { transform: translateY(36px); }
+.av-bomb { fill: #475569; }
+.hoy-linea[data-fase="av-cuenta"] .av-dig { fill: #fde047; transition: fill .5s ease 1.8s; }
+.hoy-linea:is([data-fase="av-nuevo"], [data-fase="av-vuelve"]) .av-dig { fill: #fde047; }
+.hoy-linea:is([data-fase="av-cuenta"], [data-fase="av-nuevo"], [data-fase="av-vuelve"]) .av-digitos { filter: drop-shadow(0 0 2.5px #facc15); }
+.hoy-linea:is([data-fase="av-cuenta"], [data-fase="av-nuevo"], [data-fase="av-vuelve"]) .av-bomb { fill: #fef08a; animation: avBombilla 1s steps(1) infinite; }
+.hoy-linea:is([data-fase="av-cuenta"], [data-fase="av-nuevo"], [data-fase="av-vuelve"]) .av-bomb.b1 { animation-delay: -.5s; }
+.hoy-linea[data-fase="av-nuevo"] .av-dig26 { transform: translateY(-36px); transition: transform .9s ease-in-out .5s; }
+.hoy-linea[data-fase="av-nuevo"] .av-dig27 { transform: none; transition: transform .9s ease-in-out .5s; }
+.hoy-linea[data-fase="av-vuelve"] .av-dig26 { transform: translateY(-36px); }
+.hoy-linea[data-fase="av-vuelve"] .av-dig27 { transform: none; }
+@keyframes avBombilla { 50% { opacity: .25; } }
+.av-feliz { font-size: 10.5px; font-weight: 900; fill: #fde047; stroke: #92400e; stroke-width: .7; paint-order: stroke; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.hoy-linea[data-fase="av-nuevo"] .av-feliz { animation: avFeliz .6s cubic-bezier(.3, 1.6, .5, 1) 1.9s both; }
+.hoy-linea[data-fase="av-vuelve"] .av-feliz { opacity: 1; }
+@keyframes avFeliz { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+
+/* Fuegos artificiales: suben y estallan, en tandas escalonadas */
+.av-subida { fill: var(--c); opacity: 0; }
+.av-estalla { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.av-estalla path { stroke: var(--c); stroke-width: 1.6; stroke-linecap: round; fill: none; }
+.av-estalla circle { fill: var(--c); }
+.hoy-linea[data-fase="av-nuevo"] .av-subida, .hoy-linea[data-fase="av-vuelve"] .av-subida { animation: avSubida 2.4s ease-out calc(var(--d) + .6s) infinite; }
+.hoy-linea[data-fase="av-nuevo"] .av-estalla, .hoy-linea[data-fase="av-vuelve"] .av-estalla { animation: avEstalla 2.4s ease-out calc(var(--d) + .6s) infinite; }
+@keyframes avSubida { 0% { opacity: 0; transform: translateY(34px); } 5% { opacity: 1; } 22% { opacity: 1; transform: translateY(0); } 23%, 100% { opacity: 0; transform: translateY(0); } }
+@keyframes avEstalla { 0%, 21% { opacity: 0; transform: scale(.1); } 24% { opacity: 1; transform: scale(.4); } 70% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.15); } }
+
+/* El año viejo, con su bengala, se despide y se desvanece cuando llega el año nuevo */
+.av-viejo { transform-box: fill-box; transform-origin: bottom center; }
+.av-bengala path { stroke: #fde68a; stroke-width: 1.2; stroke-linecap: round; fill: none; }
+.av-bengala { opacity: .35; transform-box: fill-box; transform-origin: center; animation: avChispea .35s steps(2) infinite; }
+.av-viejo-brazo { transform-box: fill-box; transform-origin: left bottom; }
+.hoy-linea[data-fase="av-nuevo"] .av-viejo-brazo { animation: avSaluda .6s ease-in-out infinite alternate; }
+.hoy-linea[data-fase="av-nuevo"] .av-viejo { animation: avDespide 2.8s ease-in 3.4s forwards; }
+.hoy-linea[data-fase="av-vuelve"] .av-viejo { opacity: 0; }
+@keyframes avChispea { 0% { opacity: 1; transform: scale(1) rotate(0); } 100% { opacity: .55; transform: scale(.8) rotate(25deg); } }
+@keyframes avSaluda { from { transform: rotate(-18deg); } to { transform: rotate(14deg); } }
+@keyframes avDespide { to { opacity: 0; transform: translateY(6px) scale(.88); } }
+
+/* Técnicos de la planta: entran por la derecha; A instala y acciona la palanca, B enchufa el marcador, C trae la bengala */
+.tec-x0 { transform: translate(345px, 41px) scale(.6); }
+.tec-x1 { transform: translate(372px, 41px) scale(.6); }
+.tec-x2 { transform: translate(399px, 41px) scale(.6); }
+.hoy-linea[data-fase="av-entra"] .tec-x0 { transform: translate(102px, 41px) scale(.6); transition: transform 2.8s linear; }
+.hoy-linea[data-fase="av-entra"] .tec-x1 { transform: translate(166px, 41px) scale(.6); transition: transform 2.8s linear; }
+.hoy-linea[data-fase="av-entra"] .tec-x2 { transform: translate(192px, 41px) scale(.6); transition: transform 2.8s linear; }
+.hoy-linea:is([data-fase="av-instala"], [data-fase="av-cuenta"], [data-fase="av-nuevo"], [data-fase="av-vuelve"]) .tec-x0 { transform: translate(102px, 41px) scale(.6); }
+.hoy-linea:is([data-fase="av-instala"], [data-fase="av-cuenta"], [data-fase="av-nuevo"], [data-fase="av-vuelve"]) .tec-x1 { transform: translate(166px, 41px) scale(.6); }
+.hoy-linea:is([data-fase="av-instala"], [data-fase="av-cuenta"], [data-fase="av-nuevo"], [data-fase="av-vuelve"]) .tec-x2 { transform: translate(192px, 41px) scale(.6); }
+.hoy-linea[data-fase="av-entra"] .tec-arbol .tc-pierna.delante { animation: tcPaso .7s ease-in-out infinite alternate; }
+.hoy-linea[data-fase="av-entra"] .tec-arbol .tc-pierna.atras { animation: tcPaso .7s ease-in-out infinite alternate-reverse; }
+.hoy-linea[data-fase="av-entra"] .tec-arbol .tc-brazo-atras { animation: tcPaso .7s ease-in-out infinite alternate-reverse; }
+/* lo que llevan en la mano */
+.h-palanca rect { fill: #64748b; stroke: #0f172a; stroke-width: .8; } .h-palanca path { stroke: #e2e8f0; stroke-width: 2.4; stroke-linecap: round; fill: none; } .h-palanca circle { fill: #dc2626; stroke: #7f1d1d; stroke-width: .8; }
+.h-bengala .bg-palo { stroke: #94a3b8; stroke-width: 1.6; stroke-linecap: round; fill: none; }
+.bg-chispas { opacity: 0; transform-box: fill-box; transform-origin: center; } .bg-chispas path { stroke: #fde68a; stroke-width: 1.3; stroke-linecap: round; fill: none; }
+.hoy-linea:is([data-fase="av-entra"], [data-fase="av-instala"]) .tec-x0 .h-palanca { display: inline; }
+.hoy-linea[data-fase="av-instala"] .tec-x0 .h-palanca { animation: avSumeH .01s linear 1.1s forwards; }
+.hoy-linea:is([data-fase="av-entra"], [data-fase="av-instala"]) .tec-x1 .h-enchufe { display: inline; }
+.hoy-linea[data-fase="av-instala"] .tec-x1 .h-enchufe { animation: avSumeH .01s linear 1.5s forwards; }
+.hoy-linea:is([data-fase="av-entra"], [data-fase="av-instala"], [data-fase="av-cuenta"], [data-fase="av-nuevo"], [data-fase="av-vuelve"]) .tec-x2 .h-bengala { display: inline; }
+.hoy-linea:is([data-fase="av-nuevo"], [data-fase="av-vuelve"]) .tec-x2 .bg-chispas { opacity: 1; animation: avChispea .3s steps(2) infinite; }
+@keyframes avSumeH { to { opacity: 0; } }
+/* gestos de trabajo */
+.hoy-linea[data-fase="av-instala"] .tec-x0 .tc-ante { animation: tcAtornilla .5s ease-in-out 2; }
+.hoy-linea[data-fase="av-instala"] .tec-x1 .tc-ante { animation: tcAtornilla .5s ease-in-out 3; }
+.hoy-linea[data-fase="av-cuenta"] .tec-x0 .tc-ante { animation: tcCablea 1s ease-in-out .5s 2; }
+.hoy-linea:is([data-fase="av-nuevo"], [data-fase="av-vuelve"]) .tec-arbol .tc-brazo { animation: tcCelebra .9s ease-in-out infinite; animation-delay: calc(var(--o) * .2s); }
+.hoy-linea:is([data-fase="av-nuevo"], [data-fase="av-vuelve"]) .tec-arbol .tc-brazo-atras { transform-origin: -5px 54px; animation: tcCelebraAtras .9s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) { .esc-anio *, .ln-anio * { animation: none !important; transition: none !important; } }
