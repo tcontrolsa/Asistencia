@@ -2395,21 +2395,22 @@ window.FirebaseBackend = {
     async cargarEscenasInicio() {
         try {
             const snap = await db.collection('configuracion').doc('escenas_inicio').get();
-            if (snap.exists && window.EscenasInicio) window.EscenasInicio.aplicar(snap.data().escenas || []);
+            if (snap.exists && window.EscenasInicio) { const d = snap.data(); window.EscenasInicio.aplicar(d.escenas || [], { activa: d.activa, pausa: d.pausa }); }
         } catch (e) {
             console.warn('No se pudo leer el calendario de escenas:', e.message || e);
         }
     },
 
-    async guardarEscenasInicio({ escenas, supervisor }) {
+    async guardarEscenasInicio({ escenas, activa, pausa, supervisor }) {
         const E = window.EscenasInicio;
         const limpio = (escenas || []).filter(e => e && E.CATALOGO.some(c => c.id === e.id)).map(e => {
             if (!E.valido(e.desde) || !E.valido(e.hasta)) throw new Error('Fecha no válida en ' + e.id);
             return { id: e.id, desde: e.desde, hasta: e.hasta, activa: e.activa !== false };
         });
-        await db.collection('configuracion').doc('escenas_inicio').set({ escenas: limpio, por: String(supervisor || ''), en: new Date().toISOString() });
-        E.aplicar(limpio);
-        return { ok: true, escenas: limpio };
+        const opc = E.limpiarOpc({ activa, pausa });
+        await db.collection('configuracion').doc('escenas_inicio').set({ escenas: limpio, activa: opc.activa, pausa: opc.pausa, por: String(supervisor || ''), en: new Date().toISOString() });
+        E.aplicar(limpio, opc);
+        return { ok: true, escenas: limpio, ...opc };
     },
 
     // Permisos por horas aprobados o registrados, para no contar como atraso la hora del permiso.

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Vista previa de escena · TCONTROL</title>
+    <!-- Vista previa de las escenas del Inicio (la usa el panel: Opciones adicionales → Calendario de escenas).
+         Dibuja la misma «línea de producción» de la app, forzada a la escena de ?escena=ID, sin sesión ni datos reales.
+         Al cambiar un archivo de la escena, subir su ?v= aquí también. -->
+    <link rel="stylesheet" href="./CSS/index.css?v=20261225_vp1">
+    <link rel="stylesheet" href="./CSS/escena_anios_viejos.css?v=20261225_vp1">
+    <link rel="stylesheet" href="./CSS/escena_reyes.css?v=20261225_vp1">
+    <style>
+        body { margin: 0; padding: 10px; background: #f1f5f9; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #334155; }
+        #vpCaja { max-width: 400px; margin: 0 auto; }
+        /* tamaño normal de teléfono, aunque el marco de la vista previa sea bajo (la app achica la escena en pantallas de poca altura) */
+        .hoy-linea { padding: 8px 12px 10px !important; border-radius: 18px !important; }
+        .hoy-linea svg { max-height: 138px !important; }
+        .ln-pie { margin: 6px 0 !important; }
+        .vp-barra { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0 2px 8px; font-size: 12px; }
+        .vp-fase { font-weight: 700; color: #475569; min-height: 16px; }
+        .vp-btn { border: 0; border-radius: 8px; background: #2563eb; color: #fff; font-size: 12px; font-weight: 700; padding: 7px 14px; cursor: pointer; }
+        .vp-vacio { text-align: center; color: #64748b; font-size: 13px; padding: 30px 10px; }
+    </style>
+</head>
+<body>
+    <div id="vpCaja">
+        <div class="vp-barra"><span class="vp-fase" id="vpFase">&nbsp;</span><button class="vp-btn" id="vpRepetir" type="button">↻ Ver de nuevo</button></div>
+        <div id="vpEscena"></div>
+    </div>
+    <script src="./JS/escenas_inicio.js?v=20261225_vp1"></script>
+    <script src="./JS/linea_produccion.js?v=20261225_vp1"></script>
+    <script src="./JS/escena_anios_viejos.js?v=20261225_vp1"></script>
+    <script src="./JS/escena_reyes.js?v=20261225_vp1"></script>
+    <script>
+    (() => {
+        const ETIQUETAS = {
+            reposo: 'Fábrica: el tablero está terminado',
+            estrella: 'La estrella sale del tablero', pan: 'La cámara viaja', ruta: 'El camión de TCONTROL cruza la carretera', llega: 'Llegamos al pesebre y al árbol',
+            entra: 'Entran los técnicos con la caja', sube: 'Suben la estrella al árbol', coloca: 'Colocan la estrella', conecta: 'Conectan el árbol a la caja', enciende: '¡Se enciende todo!', vuelve: 'Regresa la cámara a la fábrica',
+            'av-pieza': 'La palanca sale del tablero', 'av-pan': 'La cámara viaja a la planta', 'av-entra': 'Entran los técnicos', 'av-instala': 'Instalan la palanca y enchufan el marcador',
+            'av-cuenta': 'Bajan la palanca', 'av-nuevo': '¡Feliz año nuevo!', 'av-vuelve': 'Regresa la cámara a la fábrica',
+            'rm-pieza': 'La estrella guía sale del tablero', 'rm-pan': 'La cámara viaja al desierto', 'rm-llega': 'Llegan los Reyes Magos', 'rm-regalos': 'Los técnicos reciben los regalos',
+            'rm-instala': 'Instalan la lámpara, la batería y el panel', 'rm-enciende': '¡Se enciende el establo!', 'rm-vuelve': 'Regresa la cámara a la fábrica'
+        };
+        const q = new URLSearchParams(location.search), id = q.get('escena') || '';
+        const E = window.EscenasInicio, caja = document.getElementById('vpEscena'), etiqueta = document.getElementById('vpFase');
+        // en la vista previa la primera escena arranca enseguida
+        [typeof ESCENA_NAVIDAD !== 'undefined' && ESCENA_NAVIDAD, typeof ESCENA_ANIOS !== 'undefined' && ESCENA_ANIOS, typeof ESCENA_REYES !== 'undefined' && ESCENA_REYES]
+            .filter(Boolean).forEach(e => { e.primera = 500; });
+        let obs = null;
+        function dibujar() {
+            if (obs) obs.disconnect();
+            if (!E || !E.CATALOGO.some(c => c.id === id && c.lista)) { caja.innerHTML = '<div class="vp-vacio">Esta escena todavía no está disponible.</div>'; etiqueta.textContent = ''; return; }
+            caja.innerHTML = lineaHoyHtml({ modo: 'listo', desde: '07:30', hasta: '16:30', meta: 990 });
+            const el = caja.querySelector('.hoy-linea');
+            actualizarLinea();
+            const poner = () => { etiqueta.textContent = ETIQUETAS[el.dataset.fase || 'reposo'] || ''; };
+            obs = new MutationObserver(poner); obs.observe(el, { attributes: true, attributeFilter: ['data-fase'] }); poner();
+        }
+        document.getElementById('vpRepetir').addEventListener('click', dibujar);
+        dibujar();
+    })();
+    </script>
+</body>
+</html>
