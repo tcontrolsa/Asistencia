@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "id": "2026-12-24-boton-a-la-vista",
+      "fecha": "2026-12-24",
+      "titulo": "El botón de marcar, a la vista",
+      "texto": "En Inicio, el botón para registrar entrada o salida ahora está arriba, sin tener que desplazar. «Pagos» aparece en Más solo si tienes tu enlace de rol.",
+      "para": "todos",
+      "tarjeta": false
+    },
+    {
       "id": "2026-12-25-escena-reyes-magos",
       "fecha": "2026-12-25",
       "titulo": "Reyes Magos: regalos de energía para el pesebre",

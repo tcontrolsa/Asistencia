@@ -4905,20 +4905,9 @@ function renderHomePage() {
     mainContent.innerHTML = `
             <div class="credencial-wrapper">
                 ${!empleado.foto_url || empleado.foto_url.trim() === '' ? `
-                <div class="glass-card mb-3" style="background: rgba(239, 68, 68, 0.08); border: 1.5px solid rgba(239, 68, 68, 0.25); border-radius: 20px; padding: 14px 16px; animation: pulseGlowRed 2.5s infinite ease-in-out; margin: 0 10px 15px; box-sizing: border-box; text-align: left;">
-                    <div style="display: flex; gap: 12px; align-items: flex-start;">
-                        <div style="background: #ef4444; color: white; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; box-shadow: 0 4px 10px rgba(239,68,68,0.2);">
-                            <i class="fas fa-camera"></i>
-                        </div>
-                        <div style="flex: 1;">
-                            <h6 class="fw-bold mb-1" style="color: #991b1b; font-size: 14px; margin: 0 0 4px 0; font-family: inherit;">Falta Foto de Perfil</h6>
-                            <p style="color: #7f1d1d; font-size: 11.5px; margin: 0 0 10px 0; line-height: 1.4; font-weight: 500;">Para validar tu identidad corporativa es obligatorio subir una foto de perfil clara.</p>
-                            <div style="font-size: 11px; color: #7f1d1d; background: rgba(239, 68, 68, 0.04); border-radius: 8px; padding: 8px 10px; border-left: 3px solid #ef4444; font-weight: 600; line-height: 1.4;">
-                                💡 <strong>Cómo quitar este aviso:</strong> abre la pestaña <strong>Mi credencial</strong>, toca el botón de cámara azul <i class="fas fa-camera"></i> sobre tu foto y elige la imagen.
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <button type="button" class="aviso-foto" onclick="document.querySelector('.tcp-tab[data-id=credencial]').click()">
+                    <i class="fas fa-camera" aria-hidden="true"></i><span>Falta tu foto de perfil</span><b>Subirla</b>
+                </button>
                 ` : ''}
                 ${window.TcPestanas.barra('inicio', [
                     { id: 'hoy', texto: 'Hoy', icono: 'fa-clock' },
@@ -4927,12 +4916,6 @@ function renderHomePage() {
                 ${tarjetaHoyHtml({ primerNombre, tieneEntrada, tieneSalida, horaEntradaMostrar, horaSalidaMostrar,
                     ausente: Boolean(configEstado && !tieneEntrada && !tieneSalida), actual: statusActual.label,
                     compEntrada: tieneEntrada ? comprobanteHoyHtml('ENTRADA', entradaHoyReg) : '', compSalida: tieneSalida ? comprobanteHoyHtml('SALIDA', salidaHoyReg) : '' })}
-                ${lineaHoyHtml({
-                    modo: (configEstado && !tieneEntrada && !tieneSalida) || (tieneEntrada && statusActual.label.includes('PERMISO')) ? 'pausa'
-                        : tieneSalida ? 'listo' : tieneEntrada ? 'activa' : 'espera',
-                    desde: /^\d{1,2}:\d{2}/.test(horaEntradaMostrar) ? horaEntradaMostrar.slice(0, 5) : '',
-                    hasta: tieneSalida && /^\d{1,2}:\d{2}/.test(horaSalidaMostrar) ? horaSalidaMostrar.slice(0, 5) : '',
-                    meta: horarioPropioApp().salida })}
                 <!-- SECCIÓN REPORTE FUERA DE ÁREA / ESTADO DE HOY -->
                 ${(configEstado && !tieneEntrada && !tieneSalida) ? `
                     <div class="card-reporte-fuera-confirmado" style="margin-top: 14px; margin-bottom: 8px; border-radius: 16px; border: 1.5px solid ${configEstado.border}; background: ${configEstado.bg}; padding: 14px 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.04); text-align: left;">
@@ -5006,6 +4989,12 @@ function renderHomePage() {
         })()}
                 </div>
                 
+                ${lineaHoyHtml({
+                    modo: (configEstado && !tieneEntrada && !tieneSalida) || (tieneEntrada && statusActual.label.includes('PERMISO')) ? 'pausa'
+                        : tieneSalida ? 'listo' : tieneEntrada ? 'activa' : 'espera',
+                    desde: /^\d{1,2}:\d{2}/.test(horaEntradaMostrar) ? horaEntradaMostrar.slice(0, 5) : '',
+                    hasta: tieneSalida && /^\d{1,2}:\d{2}/.test(horaSalidaMostrar) ? horaSalidaMostrar.slice(0, 5) : '',
+                    meta: horarioPropioApp().salida })}
                 ${esCumpleanosHoy ? `
                     <div class="birthday-banner glass-card" style="margin-top: 16px; margin-bottom: 8px; border: 1px solid #f472b6; background: linear-gradient(135deg, #fdf2f8, #fbcfe8);">
                         <div class="birthday-banner-content">
@@ -8484,7 +8473,12 @@ async function refrescarDatosPrivados() {
         if (p.id_dispositivo) empleado.pagos_url = p.id_dispositivo;
         if (p.baseLat !== undefined) empleado.baseLat = p.baseLat;
         if (p.baseLng !== undefined) empleado.baseLng = p.baseLng;
+        actualizarMenuPagos();
     } catch (e) { }
+}
+// «Pagos» aparece en «Más» solo si la persona tiene enlace de rol (llega con su sesión)
+function actualizarMenuPagos() {
+    document.body.classList.toggle('sin-rol', !String((empleado && empleado.pagos_url) || '').trim());
 }
 if (window.EmpPrivado) window.EmpPrivado.alAbrirSesion(() => refrescarDatosPrivados());
 
@@ -8574,6 +8568,8 @@ async function navigateTo(page) {
     if (mainContent && page !== anterior) { mainContent.scrollTop = 0; window.scrollTo(0, 0); }
 
     const doRender = async () => {
+        actualizarMenuPagos();
+        if (page === 'home' && document.body.classList.contains('sin-rol')) refrescarDatosPrivados();
         if (page === 'home') {
             renderHomePage();
         } else if (page === 'history') {
