@@ -408,8 +408,6 @@ function ajustarLayout() {
                 const bottomBarHeight = Math.max(0, originalHeight - newHeight);
                 if (bottomBarHeight > 10) {
                     bottomNav.style.paddingBottom = (bottomBarHeight + 8) + 'px';
-                    const fab = document.querySelector('.fab-whatsapp');
-                    if (fab) fab.style.bottom = (bottomBarHeight + 80) + 'px';
                 }
             }, 100);
         }
@@ -3934,8 +3932,6 @@ let _recTimer = null;
 function renderAuthScreen() {
     const bottomNav = document.querySelector('.bottom-nav');
     if (bottomNav) bottomNav.style.display = 'none';
-    const fabWhatsApp = document.getElementById('fabWhatsApp');
-    if (fabWhatsApp) fabWhatsApp.style.display = 'none';
     const emBarra = document.getElementById('emBarraApp');
     if (emBarra) { emBarra.hidden = true; emBarra.innerHTML = ''; emBarra.dataset.k = ''; }
 
@@ -4730,8 +4726,6 @@ function renderHomePage() {
     currentPage = 'home';
     const bottomNav = document.querySelector('.bottom-nav');
     if (bottomNav) bottomNav.style.display = 'flex';
-    const fabWhatsApp = document.getElementById('fabWhatsApp');
-    if (fabWhatsApp) fabWhatsApp.style.display = 'flex';
 
     const mainContent = document.getElementById('mainContent');
     const nombreCompleto = (empleado.nombre || 'EMPLEADO').trim();
@@ -8552,10 +8546,6 @@ async function navigateTo(page) {
     // EPP ocupa la pantalla completa: trae su propio menú y botón «Inicio»; el pie de la app se oculta
     document.body.classList.toggle('epp-completa', page === 'epp' || page === 'eppdespacho');
 
-    const fabWhatsApp = document.getElementById('fabWhatsApp');
-    if (fabWhatsApp) {
-        fabWhatsApp.style.display = (page === 'home' && isAuthenticated) ? 'flex' : 'none';
-    }
 
     if (typeof emPintarBarra === 'function') emPintarBarra();
 
@@ -9587,10 +9577,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-nav-mas-cerrar]').forEach(el => el.addEventListener('click', cerrarMenuMas));
     document.addEventListener('keydown', ev => { if (ev.key === 'Escape') cerrarMenuMas(); });
 
-    const fabWhatsApp = document.getElementById('fabWhatsApp');
-    if (fabWhatsApp) {
-        fabWhatsApp.addEventListener('click', abrirWhatsAppSoporte);
-    }
 
     verificarEstadoInicial();
 

@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "id": "2026-12-24-soporte-en-mas",
+      "fecha": "2026-12-24",
+      "titulo": "Soporte por WhatsApp, ahora en Más",
+      "texto": "El botón verde que flotaba en Inicio pasó a Más → Soporte. Así no tapa la pantalla y lo tienes desde cualquier sección.",
+      "para": "todos",
+      "tarjeta": false
+    },
+    {
       "id": "2026-12-24-boton-a-la-vista",
       "fecha": "2026-12-24",
       "titulo": "El botón de marcar, a la vista",
